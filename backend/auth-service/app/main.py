@@ -14,6 +14,7 @@ from app.api.v1 import auth
 from app.api.v1 import shop
 from app.api.v1 import admin
 from app.api.v1 import team
+from app.api.v1 import activity
 from app.api.v1 import tax_clients
 from app.api.v1 import tax_contracts
 from app.api.v1 import tax_income
@@ -21,6 +22,7 @@ from app.api.v1 import tax_stamps
 from app.api.v1 import mfa as mfa_routes
 from app.models.admin_mfa import AdminMfa
 from app.models.admin_audit import AdminAudit
+from app.models.staff_activity import StaffActivity
 from app.models.tax_client import TaxClient
 from app.models.tax_contract import TaxContract
 from app.models.tax_payment import TaxPayment
@@ -137,6 +139,12 @@ app.include_router(
     tags=["Team"]
 )
 
+app.include_router(
+    activity.router,
+    prefix="/api/v1",
+    tags=["Activity"]
+)
+
 
 _MIGRATIONS = [
     "ALTER TABLE shops ADD COLUMN IF NOT EXISTS last_seen_at TIMESTAMP",
@@ -165,6 +173,7 @@ def on_startup():
             if engine is auth_engine:
                 AdminMfa.__table__.create(bind=engine, checkfirst=True)  # new table, nothing existing changes
                 AdminAudit.__table__.create(bind=engine, checkfirst=True)  # new table, rows only added
+                StaffActivity.__table__.create(bind=engine, checkfirst=True)  # new table, rows only added
                 TaxClient.__table__.create(bind=engine, checkfirst=True)  # new table, nothing existing changes
                 TaxContract.__table__.create(bind=engine, checkfirst=True)  # new table, nothing existing changes
                 TaxPayment.__table__.create(bind=engine, checkfirst=True)  # new table, nothing existing changes

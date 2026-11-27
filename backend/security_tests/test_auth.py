@@ -708,3 +708,61 @@ def test_tax_clients_are_admin_only(client):
     assert client.get("/api/v1/admin/tax-clients", headers=auth(access)).status_code == 403
     assert client.post("/api/v1/admin/tax-clients", headers=auth(access), json={"name": "X"}).status_code == 403
     assert client.post("/api/v1/admin/tax-clients/import", headers=auth(access), json={"rows": [{"name": "X"}]}).status_code == 403
+
+
+# ── The accountant's activity, for the owner ─────────────────────────────────
+
+def _staff_tokens(client, email):
+    r = _login(client, email, "Staff-Pass-123")
+    assert r.status_code == 200, r.text[:200]
+    return r.json()["access_token"], r.json()["refresh_token"]
+
+
+def _acc_events(client, access, uid):
+    r = client.get(f"/api/v1/activity?user_id={uid}", headers=auth(access))
+    assert r.status_code == 200, r.text[:200]
+    return r.json()["data"]["items"]
+
+
+def test_owner_sees_accountant_activity(client):
+    _, owner = _company()
+    access, _ = _tokens(client, owner)
+    uid, email = _staff(client, access, role="accountant")
+    acc, refresh = _staff_tokens(client, email)
+    r = client.post("/api/v1/activity", headers=auth(acc), json={"events": [
+        {"action": "page", "detail": {"path": "/expenses", "secret": "dropped"}},
+        {"action": "download", "detail": {"file": "expenses_2026-11-27.xlsx"}},
+        {"action": "login"},            # only the server records sign-ins
+    ]})
+    assert r.status_code == 200 and r.json()["saved"] == 2, r.text[:200]
+    client.post("/api/v1/auth/logout", json={"refresh_token": refresh})
+    items = _acc_events(client, access, uid)
+    assert [i["action"] for i in items].count("login") == 1
+    assert {"logout", "page", "download"} <= {i["action"] for i in items}
+    page = next(i for i in items if i["action"] == "page")
+    assert page["detail"] == {"path": "/expenses"}
+
+
+def test_only_owner_of_that_company_reads_activity(client):
+    _, owner = _company()
+    access, _ = _tokens(client, owner)
+    uid, email = _staff(client, access, role="accountant")
+    acc, _ = _staff_tokens(client, email)
+    cashier_id, cashier = _staff(client, access, role="cashier")
+    cash, _ = _staff_tokens(client, cashier)
+    # The accountant, a colleague and another company: no.
+    assert client.get(f"/api/v1/activity?user_id={uid}", headers=auth(acc)).status_code == 403
+    assert client.get(f"/api/v1/activity?user_id={uid}", headers=auth(cash)).status_code == 403
+    _, other = _company()
+    other_access, _ = _tokens(client, other)
+    assert client.get(f"/api/v1/activity?user_id={uid}", headers=auth(other_access)).status_code == 404
+
+
+def test_other_roles_are_not_recorded(client):
+    _, owner = _company()
+    access, _ = _tokens(client, owner)
+    cashier_id, cashier = _staff(client, access, role="cashier")
+    cash, _ = _staff_tokens(client, cashier)
+    r = client.post("/api/v1/activity", headers=auth(cash), json={"events": [{"action": "page", "detail": {"path": "/sales"}}]})
+    assert r.status_code == 200 and r.json()["saved"] == 0
+    assert _acc_events(client, access, cashier_id) == []

@@ -13,6 +13,7 @@ from app.core.throttle import (
     client_ip, login_failures, login_failures_any_ip, reset_failures, reset_requests, reset_requests_daily, too_many,
 )
 from app.db.deps import get_db, get_shop_db
+from app.api.v1.activity import record as record_activity
 from app.models.password_reset import PasswordReset
 from app.models.shop import Shop
 from app.models.user import User
@@ -50,6 +51,9 @@ def login(data: LoginRequest, request: Request, db: Session = Depends(get_db), s
             login_failures_any_ip.hit(email)
         raise
     login_failures.clear(key)
+    if isinstance(result, dict) and result.get("access_token"):
+        who = db.query(User).filter(User.email == data.email).first()
+        record_activity(db, who, "login", request)
     return result
 
 # ----------------------------
@@ -63,8 +67,10 @@ def refresh(payload: RefreshRequest, db: Session = Depends(get_db), shop_db: Ses
 # LOGOUT — revoke the refresh token
 # ----------------------------
 @router.post("/logout")
-def logout(payload: LogoutRequest, db: Session = Depends(get_db)):
-    logout_user(db, payload.refresh_token)
+def logout(payload: LogoutRequest, request: Request, db: Session = Depends(get_db)):
+    owner = logout_user(db, payload.refresh_token)
+    if owner:
+        record_activity(db, db.query(User).filter(User.id == owner).first(), "logout", request)
     return {"success": True, "message": "Logged out"}
 
 # ----------------------------
@@ -73,6 +79,7 @@ def logout(payload: LogoutRequest, db: Session = Depends(get_db)):
 @router.put("/change-password")
 def change_password(
     payload: ChangePasswordRequest,
+    request: Request,
     db: Session = Depends(get_db),
     shop_db: Session = Depends(get_shop_db),
     current_user=Depends(get_current_user),
@@ -87,6 +94,7 @@ def change_password(
     # this device gets a new session in the reply.
     revoke_all_sessions(db, current_user.id)
     logger.info("security: password changed user=%s", current_user.id)
+    record_activity(db, current_user, "password", request)
     return {"success": True, "message": "Password changed successfully", **issue_tokens(db, shop_db, current_user)}
 
 

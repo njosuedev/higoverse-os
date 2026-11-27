@@ -3,7 +3,10 @@
 // script opens the print dialog once, and the frame is removed afterwards.
 // So only the print dialog shows, not a second window behind it.
 
+import { logActivity } from "./activity";
+
 export function printHtml(html: string) {
+  logActivity("print", { title: /<title>([^<]*)<\/title>/i.exec(html)?.[1]?.trim() || undefined });
   const frame = document.createElement("iframe");
   frame.setAttribute("aria-hidden", "true");
   frame.tabIndex = -1;

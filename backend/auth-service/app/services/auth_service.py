@@ -170,9 +170,11 @@ def issue_tokens(db: Session, shop_db: Session, user: User) -> dict:
 # ----------------------------
 # LOGOUT — revoke a refresh token
 # ----------------------------
-def logout_user(db: Session, raw_refresh_token: str) -> None:
+def logout_user(db: Session, raw_refresh_token: str):
+    """Ends this device's session; returns whose it was (or None)."""
     token_hash = _hash_token(raw_refresh_token)
     record = db.query(RefreshToken).filter(RefreshToken.token == token_hash).first()
+    owner = record.user_id if record else None
     if record:
         # The whole chain on this device: its predecessor and unused successor too.
         db.query(RefreshToken).filter(RefreshToken.replaced_by == record.id).delete()
@@ -180,3 +182,4 @@ def logout_user(db: Session, raw_refresh_token: str) -> None:
             db.query(RefreshToken).filter(RefreshToken.id == record.replaced_by).delete()
         db.delete(record)
     db.commit()
+    return owner

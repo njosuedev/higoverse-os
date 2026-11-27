@@ -1,6 +1,7 @@
 import { clearAuth, getRefreshToken, getToken, setAuth } from "@/lib/auth";
 import { AUTH_API } from "@/lib/api-config";
 import { reportNetworkFailure } from "./connection";
+import { logWrite } from "./activity";
 
 // Access tokens live 60 minutes; the refresh token is rotated on every
 // /auth/refresh and each renewal starts a new 365-day period, so people stay
@@ -124,6 +125,8 @@ export async function authFetch(input: string, init: RequestInit = {}): Promise<
     // runRefresh; any other failure (offline, server restarting) keeps it.
     else if (!getRefreshToken() && isExpired(token) && getToken() === token) expireSession();
   }
+  // The accountant's saved changes, for the owner's activity view.
+  logWrite(input, (init.method || "GET").toUpperCase(), res.ok);
   return res;
 }
 

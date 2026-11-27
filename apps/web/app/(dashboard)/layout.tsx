@@ -5,6 +5,7 @@ import ClientProviders from "@/app/components/dashboard/ClientProviders";
 import DashboardHeader from "@/app/components/dashboard/DashboardHeader";
 import TableCards from "@/app/components/dashboard/TableCards";
 import ExpensesOnlyGuard from "@/app/components/dashboard/ExpensesOnlyGuard";
+import ActivityTracker from "@/app/components/dashboard/ActivityTracker";
 
 export const metadata: Metadata = {
   robots: { index: false, follow: false },
@@ -23,6 +24,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
     <AuthGuard>
       <ClientProviders>
         <HeartbeatManager />
+        <ActivityTracker />
         <TableCards />
         <DashboardHeader />
         <ExpensesOnlyGuard>{children}</ExpensesOnlyGuard>

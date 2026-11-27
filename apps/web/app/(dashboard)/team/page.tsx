@@ -6,11 +6,13 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { MessageCircle, MoreVertical, UserPlus, X } from "lucide-react";
+import { History, MessageCircle, MoreVertical, UserPlus, X } from "lucide-react";
 import { useLanguage } from "@/lib/language-context";
 import { addEmployee, changeEmployee, loadTeam, removeEmployee, setEmployeePassword, startChat, useChat } from "@/lib/chat";
 import SetPasswordDialog from "@/app/components/ui/SetPasswordDialog";
 import { askConfirm, notify } from "@/lib/dialogs";
+import { TRACKED_ROLES } from "@/lib/activity";
+import ActivityDialog from "@/app/components/team/ActivityDialog";
 
 const ROLES = ["manager", "cashier", "storekeeper", "accountant"];
 const inputCls = "border border-slate-200 text-gray-800 placeholder:text-gray-400 rounded-lg px-3 py-2 w-full text-sm focus:outline-none focus:ring-2 focus:ring-[#0a66c2]/30 focus:border-[#0a66c2] transition";
@@ -22,6 +24,7 @@ export default function TeamPage() {
   const [adding, setAdding] = useState(false);
   const [menu, setMenu] = useState<string | null>(null);
   const [pwFor, setPwFor] = useState<{ id: string; name: string } | null>(null);
+  const [activityOf, setActivityOf] = useState<{ id: string; name: string } | null>(null);
 
   useEffect(() => { void startChat(); void loadTeam().catch(() => {}); }, []);
 
@@ -60,6 +63,12 @@ export default function TeamPage() {
                   {t(`role.${m.role}`)}{m.email ? ` · ${m.email}` : ""}{!m.is_active ? ` · ${t("team.off")}` : ""}
                 </p>
               </div>
+              {chat.canManage && TRACKED_ROLES.has(m.role) && (
+                <button type="button" onClick={() => setActivityOf({ id: m.id, name: m.name })} title={t("team.activity")}
+                  className="flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold text-ink hover:bg-ink-soft">
+                  <History size={16} /> <span className="hidden sm:inline">{t("team.activity")}</span>
+                </button>
+              )}
               {isCar && m.id !== chat.me && (
                 <Link href={`/messages?with=${m.id}`} title={t("nav.messages")} className="rounded-full p-2 text-ink hover:bg-ink-soft"><MessageCircle size={18} /></Link>
               )}
@@ -94,6 +103,7 @@ export default function TeamPage() {
       </div>
       {pwFor && <SetPasswordDialog name={pwFor.name} onClose={() => setPwFor(null)} onSave={(pw) => setEmployeePassword(pwFor.id, pw)} />}
       {adding && <AddEmployee onClose={() => setAdding(false)} />}
+      {activityOf && <ActivityDialog userId={activityOf.id} name={activityOf.name} onClose={() => setActivityOf(null)} />}
     </div>
   );
 }
