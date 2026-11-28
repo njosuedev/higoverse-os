@@ -25,9 +25,6 @@ from datetime import datetime, timezone
 
 import anyio
 from jose import JWTError, jwt
-from sqlalchemy import create_engine, text
-from sqlalchemy.pool import NullPool
-
 from app.core.config import settings
 
 logger = logging.getLogger("activity-log")
@@ -67,6 +64,9 @@ def _get_engine():
         url = _auth_db_url()
         if not url:
             return None
+        # Imported here: a missing database driver must never stop a service starting.
+        from sqlalchemy import create_engine
+        from sqlalchemy.pool import NullPool
         _engine = create_engine(url, poolclass=NullPool)
     return _engine
 
@@ -115,10 +115,15 @@ def _json(raw: bytes):
 
 
 def _write_row(row: dict) -> None:
-    eng = _get_engine()
+    try:
+        eng = _get_engine()
+    except Exception:
+        logger.exception("activity log: no database")
+        return
     if eng is None:
         return
     try:
+        from sqlalchemy import text
         with eng.begin() as conn:
             conn.execute(text(
                 "INSERT INTO staff_activity (id, at, shop_id, user_id, role, action, detail, ip, device) "

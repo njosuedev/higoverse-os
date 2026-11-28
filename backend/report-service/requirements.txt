@@ -5,3 +5,5 @@ python-jose[cryptography]
 pydantic
 pydantic-settings
 requests
+sqlalchemy
+psycopg2-binary
