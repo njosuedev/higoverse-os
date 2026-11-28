@@ -4,23 +4,13 @@
 // admins: sign-ins, pages opened, files downloaded or printed, changes saved.
 
 import { useCallback, useEffect, useState } from "react";
-import { Download, Eye, KeyRound, LogIn, LogOut, Pencil, Plus, Printer, Trash2, X } from "lucide-react";
+import { X } from "lucide-react";
 import { useLanguage } from "@/lib/language-context";
 import { loadActivity, type ActivityItem } from "@/lib/activity";
+import { describeActivity, deviceName, isAccess } from "./activity-format";
 
 type Filter = "" | "access" | "page" | "download" | "write";
 const FILTER_ACTION: Record<Filter, string | undefined> = { "": undefined, access: "login", page: "page", download: "download", write: "write" };
-
-/** "Chrome on Windows" from a browser's user agent. */
-function deviceName(ua?: string | null): string {
-  if (!ua) return "";
-  if (/HigoverseApp|Dart/i.test(ua)) return "Higoverse app";
-  const browser = /Edg\//.test(ua) ? "Edge" : /OPR\//.test(ua) ? "Opera" : /Chrome\//.test(ua) ? "Chrome"
-    : /Firefox\//.test(ua) ? "Firefox" : /Safari\//.test(ua) ? "Safari" : "";
-  const os = /Android/.test(ua) ? "Android" : /iPhone|iPad/.test(ua) ? "iPhone" : /Windows/.test(ua) ? "Windows"
-    : /Mac OS X/.test(ua) ? "Mac" : /Linux/.test(ua) ? "Linux" : "";
-  return [browser, os].filter(Boolean).join(" · ");
-}
 
 export default function ActivityDialog({ userId, name, onClose }: { userId: string; name: string; onClose: () => void }) {
   const { t, lang } = useLanguage();
@@ -44,33 +34,7 @@ export default function ActivityDialog({ userId, name, onClose }: { userId: stri
   // eslint-disable-next-line react-hooks/set-state-in-effect -- loads when the window opens or a filter changes
   useEffect(() => { void fetchPage(); }, [fetchPage]);
 
-  /** A page or a resource ("expenses/…") by its name in the menu. */
-  const place = (p?: string) => {
-    const seg = (p || "").replace(/^\/+/, "").split(/[/?]/)[0];
-    if (!seg) return t("nav.dashboard");
-    const k = `nav.${seg.replace(/-/g, "_")}`;
-    const v = t(k);
-    return v === k ? seg : v;
-  };
-
-  const describe = (a: ActivityItem): { icon: React.ReactNode; text: string; sub?: string } => {
-    const d = a.detail || {};
-    switch (a.action) {
-      case "login": return { icon: <LogIn size={15} />, text: t("actlog.login") };
-      case "logout": return { icon: <LogOut size={15} />, text: t("actlog.logout") };
-      case "password": return { icon: <KeyRound size={15} />, text: t("actlog.password") };
-      case "page": return { icon: <Eye size={15} />, text: `${t("actlog.page")} · ${place(d.path)}`, sub: d.path };
-      case "download": return { icon: <Download size={15} />, text: `${t("actlog.download")} · ${d.file || ""}` };
-      case "print": return { icon: <Printer size={15} />, text: `${t("actlog.print")}${d.title ? ` · ${d.title}` : ""}` };
-      case "write": {
-        const m = (d.method || "").toUpperCase();
-        const verb = m === "POST" ? "actlog.added" : m === "DELETE" ? "actlog.deleted" : "actlog.changed";
-        const icon = m === "POST" ? <Plus size={15} /> : m === "DELETE" ? <Trash2 size={15} /> : <Pencil size={15} />;
-        return { icon, text: `${t(verb)} · ${place(d.what)}`, sub: d.what };
-      }
-      default: return { icon: <Eye size={15} />, text: a.action };
-    }
-  };
+  const describe = (a: ActivityItem) => describeActivity(a, t);
 
   const locale = lang === "fr" ? "fr-FR" : lang === "zh" ? "zh-CN" : "en-GB";
   const dayOf = (iso: string) => new Date(iso).toLocaleDateString(locale, { weekday: "long", day: "numeric", month: "long", year: "numeric" });
@@ -127,7 +91,7 @@ export default function ActivityDialog({ userId, name, onClose }: { userId: stri
                       <span className={`mt-0.5 shrink-0 ${a.action === "write" ? "text-amber-600" : a.action === "login" || a.action === "logout" ? "text-ink" : "text-slate-400"}`}>{d.icon}</span>
                       <div className="min-w-0 flex-1">
                         <p className="break-words text-sm text-slate-700">{d.text}</p>
-                        {(a.action === "login" || a.action === "logout" || a.action === "password") && (dev || a.ip) && (
+                        {isAccess(a.action) && (dev || a.ip) && (
                           <p className="text-xs text-slate-400">{[dev, a.ip].filter(Boolean).join(" · ")}</p>
                         )}
                       </div>

@@ -49,6 +49,8 @@ def login(data: LoginRequest, request: Request, db: Session = Depends(get_db), s
         if exc.status_code == 401:
             login_failures.hit(key)
             login_failures_any_ip.hit(email)
+            # A wrong password on a real account, for the system log.
+            record_activity(db, db.query(User).filter(User.email == data.email).first(), "login_failed", request)
         raise
     login_failures.clear(key)
     if isinstance(result, dict) and result.get("access_token"):

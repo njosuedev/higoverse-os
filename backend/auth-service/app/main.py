@@ -181,6 +181,9 @@ def on_startup():
                 with engine.connect() as conn:
                     conn.execute(text("ALTER TABLE tax_clients ADD COLUMN IF NOT EXISTS monthly_fee NUMERIC(14,2)"))
                     conn.execute(text("ALTER TABLE tax_clients ADD COLUMN IF NOT EXISTS stamp TEXT"))
+                    # The system log: the platform admin's sign-ins too (no company), read by date.
+                    conn.execute(text("ALTER TABLE staff_activity ALTER COLUMN shop_id DROP NOT NULL"))
+                    conn.execute(text("CREATE INDEX IF NOT EXISTS ix_staff_activity_at ON staff_activity (at)"))
                     conn.commit()
             with engine.connect() as conn:
                 for sql in _MIGRATIONS:

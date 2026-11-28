@@ -34,6 +34,7 @@ import PasswordCard from "@/app/components/admin/PasswordCard";
 import GrowthPanel from "@/app/components/admin/GrowthPanel";
 import CompanyDetail from "@/app/components/admin/CompanyDetail";
 import AuditLog from "@/app/components/admin/AuditLog";
+import SystemLogs from "@/app/components/admin/SystemLogs";
 import TaxClients from "@/app/components/admin/TaxClients";
 import EditUserDialog from "@/app/components/admin/EditUserDialog";
 import { HealthBadge, ago } from "@/app/components/admin/insight-ui";
@@ -1126,6 +1127,9 @@ function AdminPanel() {
           <TaxClients t={t} shops={shops} onOpenCompany={setDetailId} initialQuery={params.get("tin") ?? ""}
             onRows={onTaxRows} />
         )}
+
+        {/* ══ SYSTEM LOGS: what everyone did (accountants first) ═════════════ */}
+        {tab === "logs" && <SystemLogs t={t} lang={lang} shops={shops} />}
 
         {/* ══ ACTIVITY: what the admins did ═════════════════════════════════ */}
         {tab === "activity" && <AuditLog t={t} lang={lang} />}

@@ -758,11 +758,67 @@ def test_only_owner_of_that_company_reads_activity(client):
     assert client.get(f"/api/v1/activity?user_id={uid}", headers=auth(other_access)).status_code == 404
 
 
-def test_other_roles_are_not_recorded(client):
+def test_owner_sees_only_the_accountants_activity(client):
+    # Everyone is recorded (for the platform admin), but a business sees
+    # only its accountant's.
     _, owner = _company()
     access, _ = _tokens(client, owner)
     cashier_id, cashier = _staff(client, access, role="cashier")
     cash, _ = _staff_tokens(client, cashier)
     r = client.post("/api/v1/activity", headers=auth(cash), json={"events": [{"action": "page", "detail": {"path": "/sales"}}]})
-    assert r.status_code == 200 and r.json()["saved"] == 0
+    assert r.status_code == 200 and r.json()["saved"] == 1
     assert _acc_events(client, access, cashier_id) == []
+
+
+# ── The system log, for the platform admin ──────────────────────────────────
+
+def test_admin_reads_everyones_activity(client):
+    _, owner = _company()
+    access, _ = _tokens(client, owner)
+    acc_id, acc_email = _staff(client, access, role="accountant")
+    cash_id, cash_email = _staff(client, access, role="cashier")
+    acc, _ = _staff_tokens(client, acc_email)
+    cash, _ = _staff_tokens(client, cash_email)
+    client.post("/api/v1/activity", headers=auth(acc), json={"events": [{"action": "download", "detail": {"file": "ledger.xlsx"}}]})
+    client.post("/api/v1/activity", headers=auth(cash), json={"events": [{"action": "page", "detail": {"path": "/sales"}}]})
+    assert _login(client, cash_email, "Wrong-Pass-999").status_code == 401
+
+    h = _admin_h(client)
+    r = client.get(f"/api/v1/admin/activity?user_id={acc_id}", headers=h)
+    assert r.status_code == 200, r.text[:200]
+    items = r.json()["data"]["items"]
+    assert {"login", "download"} <= {i["action"] for i in items}
+    assert all(i["user_email"] == acc_email and i["role"] == "accountant" for i in items)
+
+    r = client.get(f"/api/v1/admin/activity?user_id={cash_id}&action=access", headers=h)
+    assert {i["action"] for i in r.json()["data"]["items"]} == {"login", "login_failed"}
+
+    r = client.get(f"/api/v1/admin/activity?role=accountant&q={acc_email}", headers=h)
+    assert {i["user_id"] for i in r.json()["data"]["items"]} == {acc_id}
+
+    r = client.get(f"/api/v1/admin/activity/people?q={cash_email}", headers=h)
+    assert r.status_code == 200, r.text[:200]
+    (row,) = r.json()["data"]["people"]
+    assert row["user_id"] == cash_id and row["logins"] == 1 and row["failed"] == 1 and row["pages"] == 1
+
+
+def test_admin_sign_in_is_in_the_system_log(client):
+    email = _admin()
+    h = auth(_tokens(client, email)[0])
+    r = client.get(f"/api/v1/admin/activity?role=admin&q={email}", headers=h)
+    items = r.json()["data"]["items"]
+    assert [i["action"] for i in items] == ["login"] and items[0]["shop_id"] is None
+    # The admin's own browsing isn't recorded (admin_audit has their changes).
+    r = client.post("/api/v1/activity", headers=h, json={"events": [{"action": "page", "detail": {"path": "/admin"}}]})
+    assert r.json()["saved"] == 0
+
+
+def test_system_log_is_admin_only(client):
+    _, owner = _company()
+    access, _ = _tokens(client, owner)
+    acc_id, acc_email = _staff(client, access, role="accountant")
+    acc, _ = _staff_tokens(client, acc_email)
+    for tok in (access, acc):
+        assert client.get("/api/v1/admin/activity", headers=auth(tok)).status_code == 403
+        assert client.get("/api/v1/admin/activity/people", headers=auth(tok)).status_code == 403
+    assert client.get("/api/v1/admin/activity").status_code in (401, 403)

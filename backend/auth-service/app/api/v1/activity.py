@@ -1,11 +1,16 @@
-"""The accountant's activity, for the business's owner and admins.
+"""Everyone's activity on Higoverse (the system log).
 
-What is tracked: sign-in, sign-out and password changes (recorded here, on
-the server), and from the web app the pages opened, documents downloaded or
-printed and changes saved (sent by the accountant's own browser).
+What is recorded, for every account: sign-in, failed sign-in, sign-out and
+password changes (here, on the server), and from the web app the pages
+opened, documents downloaded or printed and changes saved (sent by the
+person's own browser; a company's people only, not the platform admin,
+whose changes are in admin_audit).
 
-POST /api/v1/activity                  the signed-in employee's own events (ignored for roles not tracked)
-GET  /api/v1/activity?user_id=…        one employee's activity, newest first (owner/admin of that business)
+Who reads it: the platform admin reads everyone's (GET /api/v1/admin/activity);
+a business's owner and admins read only their accountant's.
+
+POST /api/v1/activity                  the signed-in person's own events
+GET  /api/v1/activity?user_id=…        one employee's activity, newest first (owner/admin of that business; accountant only)
 """
 import logging
 import uuid
@@ -24,16 +29,25 @@ from app.models.user import User
 logger = logging.getLogger("auth-service")
 router = APIRouter()
 
-# Whose actions are recorded. The owner and admins see them.
+# Whose activity a business's owner and admins may read (the platform admin
+# reads everyone's).
 TRACKED_ROLES = {"accountant"}
 VIEWERS = {"owner", "admin"}
 # Sent by the browser; login/logout/password are only ever recorded here.
 CLIENT_ACTIONS = {"page", "download", "print", "write"}
+SERVER_ACTIONS = {"login", "login_failed", "logout", "password"}
 _DETAIL_KEYS = {"path", "file", "title", "method", "what"}
 
 
 def tracked(user) -> bool:
-    return bool(user and getattr(user, "shop_id", None) and getattr(user, "role", None) in TRACKED_ROLES)
+    """Everyone with an account is recorded."""
+    return bool(user and getattr(user, "id", None) and getattr(user, "role", None))
+
+
+def _browser_tracked(user) -> bool:
+    """The pages, files and changes of a company's people (not the platform
+    admin's browsing: what the admin changes is in admin_audit)."""
+    return bool(tracked(user) and getattr(user, "shop_id", None))
 
 
 def record(db: Session, user, action: str, request: Request | None = None, **detail) -> None:
@@ -72,7 +86,7 @@ def _clean(detail: dict | None) -> dict | None:
 
 @router.post("/activity")
 def add_activity(payload: Events, request: Request, db: Session = Depends(get_db), me: User = Depends(get_current_user)):
-    if not tracked(me):
+    if not _browser_tracked(me):
         return {"success": True, "saved": 0}
     now = datetime.now(timezone.utc)
     ip = client_ip(request)[:64]
@@ -113,6 +127,9 @@ def list_activity(
     person = db.query(User).filter(User.id == uid, User.shop_id == me.shop_id).first()
     if not person:
         raise HTTPException(status_code=404, detail="Employee not found.")
+    if person.role not in TRACKED_ROLES:
+        # Everyone is recorded, but a business sees only its accountant's.
+        return {"success": True, "data": {"tracked": False, "items": [], "more": False}}
 
     q = db.query(StaffActivity).filter(StaffActivity.shop_id == me.shop_id, StaffActivity.user_id == uid)
     # Days are Rwanda's (UTC+2), like the rest of the app.

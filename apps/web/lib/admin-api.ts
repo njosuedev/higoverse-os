@@ -281,6 +281,61 @@ export async function getAdminAudit(opts: { limit?: number; targetId?: string } 
   return res?.data ?? [];
 }
 
+// ── The system log: what everyone did (platform admin only) ───────────────
+
+export interface SystemLogEntry {
+  id: string;
+  at: string;
+  action: "login" | "login_failed" | "logout" | "password" | "page" | "download" | "print" | "write";
+  detail: { path?: string; file?: string; title?: string; method?: string; what?: string };
+  ip: string | null;
+  device: string | null;
+  role: string | null;
+  user_id: string;
+  user_email: string | null;
+  user_name: string | null;
+  shop_id: string | null;
+  shop_name: string | null;
+}
+
+export interface SystemLogPerson {
+  user_id: string; user_email: string | null; user_name: string | null;
+  shop_id: string | null; shop_name: string | null; role: string | null;
+  events: number; last_at: string | null; last_login: string | null;
+  logins: number; failed: number; pages: number; downloads: number; prints: number; changes: number;
+}
+
+export interface SystemLogFilter {
+  shopId?: string; userId?: string; role?: string; action?: string;
+  from?: string; to?: string; q?: string;
+}
+
+function logQuery(f: SystemLogFilter, extra: Record<string, string> = {}) {
+  const q = new URLSearchParams(extra);
+  if (f.shopId) q.set("shop_id", f.shopId);
+  if (f.userId) q.set("user_id", f.userId);
+  if (f.role) q.set("role", f.role);
+  if (f.action) q.set("action", f.action);
+  if (f.from) q.set("from", f.from);
+  if (f.to) q.set("to", f.to);
+  if (f.q) q.set("q", f.q);
+  return q;
+}
+
+/** Everyone's activity, newest first. */
+export async function getSystemLog(f: SystemLogFilter & { before?: string; limit?: number } = {}): Promise<{ items: SystemLogEntry[]; more: boolean }> {
+  const q = logQuery(f, { limit: String(f.limit ?? 200) });
+  if (f.before) q.set("before", f.before);
+  const res = await adminRequest(`/api/v1/admin/activity?${q}`);
+  return res?.data ?? { items: [], more: false };
+}
+
+/** One line per person over the chosen days (the last 7 when none). */
+export async function getSystemLogPeople(f: SystemLogFilter = {}): Promise<{ from: string | null; to: string | null; people: SystemLogPerson[] }> {
+  const res = await adminRequest(`/api/v1/admin/activity/people?${logQuery({ ...f, userId: undefined, action: undefined })}`);
+  return res?.data ?? { from: null, to: null, people: [] };
+}
+
 // ── Higoverse's own tax clients (platform admin only) ──────────────────────
 
 export interface TaxClient {

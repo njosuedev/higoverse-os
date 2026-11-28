@@ -1,11 +1,11 @@
 import logging
 import uuid as _uuid
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, EmailStr, Field
-from sqlalchemy import func, text
+from sqlalchemy import case, func, text
 from sqlalchemy.orm import Session
 
 from app.core.auth_bearer import get_current_user
@@ -16,6 +16,7 @@ from app.services import admin_insights
 from app.db.deps import get_db, get_shop_db
 from app.models.admin_audit import AdminAudit
 from app.models.refresh_token import RefreshToken
+from app.models.staff_activity import StaffActivity
 from app.models.shop import Shop
 from app.models.user import User
 from app.schemas.shop import AdminCreateShopRequest, AdminShopPatch
@@ -620,3 +621,131 @@ def admin_update_user_role(
     db.commit()
     db.refresh(user)
     return {"success": True, "data": _fmt_user(user, _shop_name(shop_db, user.shop_id))}
+
+
+# ── The system log: what everyone did ─────────────────────
+# Sign-ins (and failed ones), sign-outs, password changes, pages opened, files
+# downloaded or printed and changes saved, for every account on Higoverse
+# (recorded by app.api.v1.activity). Read-only; rows are never changed.
+
+_RW = timezone(timedelta(hours=2))   # days are Rwanda's, like the rest of the app
+
+
+def _day_start(day: str) -> datetime:
+    return datetime.fromisoformat(day).replace(tzinfo=_RW)
+
+
+def _activity_filters(q, db: Session, shop_id, user_id, role, action, day_from, day_to, search):
+    if shop_id:
+        try:
+            q = q.filter(StaffActivity.shop_id == _uuid.UUID(shop_id))
+        except ValueError:
+            raise HTTPException(status_code=422, detail="Unknown company.")
+    if user_id:
+        try:
+            q = q.filter(StaffActivity.user_id == _uuid.UUID(user_id))
+        except ValueError:
+            raise HTTPException(status_code=422, detail="Unknown person.")
+    if role:
+        q = q.filter(StaffActivity.role == role)
+    if action == "access":
+        q = q.filter(StaffActivity.action.in_(["login", "login_failed", "logout", "password"]))
+    elif action:
+        q = q.filter(StaffActivity.action == action)
+    if day_from:
+        q = q.filter(StaffActivity.at >= _day_start(day_from))
+    if day_to:
+        q = q.filter(StaffActivity.at < _day_start(day_to) + timedelta(days=1))
+    if search:
+        s = f"%{search.strip().lower()}%"
+        ids = [u for (u,) in db.query(User.id).filter(
+            func.lower(User.email).like(s) | func.lower(func.coalesce(User.name, "")).like(s)).all()]
+        q = q.filter(StaffActivity.user_id.in_(ids or [_uuid.uuid4()]))
+    return q
+
+
+def _people(db: Session, shop_db: Session, user_ids, shop_ids):
+    users = {u.id: u for u in db.query(User).filter(User.id.in_(list(user_ids))).all()} if user_ids else {}
+    shops = {s.id: s.name for s in shop_db.query(Shop).filter(Shop.id.in_(list(shop_ids))).all()} if shop_ids else {}
+    return users, shops
+
+
+_DAY = r"^\d{4}-\d{2}-\d{2}$"
+
+
+@router.get("/activity")
+def admin_activity(
+    shop_id: Optional[str] = None,
+    user_id: Optional[str] = None,
+    role: Optional[str] = Query(None, max_length=20),
+    action: Optional[str] = Query(None, max_length=20),
+    day_from: Optional[str] = Query(None, alias="from", pattern=_DAY),
+    day_to: Optional[str] = Query(None, alias="to", pattern=_DAY),
+    q: Optional[str] = Query(None, max_length=100),
+    before: Optional[datetime] = None,
+    limit: int = Query(200, ge=1, le=1000),
+    db: Session = Depends(get_db),
+    shop_db: Session = Depends(get_shop_db),
+    _: User = Depends(require_admin),
+):
+    rows_q = _activity_filters(db.query(StaffActivity), db, shop_id, user_id, role, action, day_from, day_to, q)
+    if before:
+        rows_q = rows_q.filter(StaffActivity.at < before)
+    rows = rows_q.order_by(StaffActivity.at.desc()).limit(limit + 1).all()
+    more = len(rows) > limit
+    rows = rows[:limit]
+    users, shops = _people(db, shop_db, {r.user_id for r in rows}, {r.shop_id for r in rows if r.shop_id})
+    return {"success": True, "data": {
+        "items": [{
+            "id": str(r.id), "at": r.at.isoformat(), "action": r.action, "detail": r.detail or {},
+            "ip": r.ip, "device": r.device, "role": r.role,
+            "user_id": str(r.user_id),
+            "user_email": users[r.user_id].email if r.user_id in users else None,
+            "user_name": users[r.user_id].name if r.user_id in users else None,
+            "shop_id": str(r.shop_id) if r.shop_id else None,
+            "shop_name": shops.get(r.shop_id) if r.shop_id else None,
+        } for r in rows],
+        "more": more,
+    }}
+
+
+@router.get("/activity/people")
+def admin_activity_people(
+    shop_id: Optional[str] = None,
+    role: Optional[str] = Query(None, max_length=20),
+    day_from: Optional[str] = Query(None, alias="from", pattern=_DAY),
+    day_to: Optional[str] = Query(None, alias="to", pattern=_DAY),
+    q: Optional[str] = Query(None, max_length=100),
+    db: Session = Depends(get_db),
+    shop_db: Session = Depends(get_shop_db),
+    _: User = Depends(require_admin),
+):
+    """Per person, over the chosen days: how much they did and when last."""
+    if not day_from and not day_to:
+        day_from = (datetime.now(_RW) - timedelta(days=6)).date().isoformat()
+    base = _activity_filters(db.query(StaffActivity), db, shop_id, None, role, None, day_from, day_to, q)
+    sub = base.subquery()
+    count = lambda a: func.sum(case((sub.c.action == a, 1), else_=0))  # noqa: E731
+    rows = (db.query(
+        sub.c.user_id, sub.c.shop_id, sub.c.role, func.count().label("events"), func.max(sub.c.at).label("last_at"),
+        func.max(case((sub.c.action == "login", sub.c.at))).label("last_login"),
+        count("login").label("logins"), count("login_failed").label("failed"),
+        count("page").label("pages"), count("download").label("downloads"),
+        count("print").label("prints"), count("write").label("changes"),
+    ).group_by(sub.c.user_id, sub.c.shop_id, sub.c.role).order_by(func.max(sub.c.at).desc()).limit(500).all())
+    users, shops = _people(db, shop_db, {r.user_id for r in rows}, {r.shop_id for r in rows if r.shop_id})
+    return {"success": True, "data": {
+        "from": day_from, "to": day_to,
+        "people": [{
+            "user_id": str(r.user_id),
+            "user_email": users[r.user_id].email if r.user_id in users else None,
+            "user_name": users[r.user_id].name if r.user_id in users else None,
+            "shop_id": str(r.shop_id) if r.shop_id else None,
+            "shop_name": shops.get(r.shop_id) if r.shop_id else None,
+            "role": r.role, "events": int(r.events),
+            "last_at": r.last_at.isoformat() if r.last_at else None,
+            "last_login": r.last_login.isoformat() if r.last_login else None,
+            "logins": int(r.logins or 0), "failed": int(r.failed or 0), "pages": int(r.pages or 0),
+            "downloads": int(r.downloads or 0), "prints": int(r.prints or 0), "changes": int(r.changes or 0),
+        } for r in rows],
+    }}

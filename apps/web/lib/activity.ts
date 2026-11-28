@@ -1,16 +1,17 @@
-// The accountant's activity, for the business's owner and admins
-// (auth-service /api/v1/activity). Sign-in, sign-out and password changes
-// are recorded by the server; this records, from the accountant's browser,
-// the pages they open, the files they download or print and the changes
-// they save. Everyone else's browser records nothing.
+// Everyone's activity (auth-service /api/v1/activity), the system log the
+// platform admin reads; a business's owner and admins read their
+// accountant's. Sign-in, sign-out and password changes are recorded by the
+// server; this records, from the browser of anyone in a company, the pages
+// they open, the files they download or print and the changes they save.
+// The platform admin's browser records nothing (admin_audit has their changes).
 
 import { AUTH_API } from "@/lib/api-config";
 import { authFetch } from "@/lib/session";
 
-/** Whose actions are recorded (mirrors TRACKED_ROLES in auth-service). */
+/** Whose activity a business's owner sees (mirrors TRACKED_ROLES in auth-service). */
 export const TRACKED_ROLES = new Set(["accountant"]);
 
-export type ActivityAction = "login" | "logout" | "password" | "page" | "download" | "print" | "write";
+export type ActivityAction = "login" | "login_failed" | "logout" | "password" | "page" | "download" | "print" | "write";
 export interface ActivityItem {
   id: string;
   at: string;
@@ -30,7 +31,7 @@ const URL_ = () => `${AUTH_API}/api/v1/activity`;
 
 /** Starts (or stops) recording for the signed-in user. */
 export function setActivityTracking(role: string | null | undefined) {
-  on = TRACKED_ROLES.has(role ?? "");
+  on = !!role && role !== "admin";
   if (on) patchDownloads();
   else queue = [];
 }
