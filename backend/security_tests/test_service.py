@@ -482,3 +482,74 @@ def test_reports_forward_only_the_callers_token(client, monkeypatch):
         for h in seen:
             assert h.get("Authorization") == f"Bearer {B_OWNER}", f"{path} forwarded another credential"
             assert not any(k.lower() == "x-higoverse-internal" for k in h), f"{path} sent the internal-service key"
+
+
+# ── The system log: every service records the changes made ───────────────────
+
+_LOG_DDL = """CREATE TABLE IF NOT EXISTS staff_activity (
+    id UUID PRIMARY KEY, at TIMESTAMPTZ NOT NULL, shop_id UUID, user_id UUID NOT NULL, role VARCHAR(20),
+    action VARCHAR(20) NOT NULL, detail JSON, ip VARCHAR(64), device VARCHAR(160))"""
+
+
+def _log_rows(user_id):
+    from sqlalchemy import create_engine, text
+    eng = create_engine(os.environ["AUTH_DB_URL"])
+    with eng.begin() as c:
+        c.execute(text(_LOG_DDL))
+        rows = c.execute(text("SELECT action, role, shop_id, detail, ip FROM staff_activity WHERE user_id = :u ORDER BY at"),
+                         {"u": user_id}).all()
+    eng.dispose()
+    return rows
+
+
+def test_service_records_changes_in_the_system_log():
+    """Every service has the recorder; it notes changes, refusals and
+    exports by signed-in people, never reads, other services' calls or
+    anonymous requests, and copies no amounts."""
+    from fastapi import FastAPI, HTTPException
+    from app.core.activity_log import ActivityLogMiddleware
+    assert any(m.cls is ActivityLogMiddleware for m in APP.user_middleware), "recorder not installed"
+    _log_rows(str(uuid.uuid4()))  # the table exists
+
+    mini = FastAPI()
+    mini.add_middleware(ActivityLogMiddleware, service=SERVICE)
+
+    @mini.post("/things")
+    def add(body: dict):
+        return {"success": True, "data": {"id": str(uuid.uuid4()), "reference": "EXP-0007"}}
+
+    @mini.put("/things/{tid}")
+    def edit(tid: str, body: dict):
+        raise HTTPException(status_code=403, detail="no")
+
+    @mini.get("/things")
+    def read():
+        return {"data": []}
+
+    @mini.get("/things/export/pdf")
+    def export():
+        return {"ok": True}
+
+    uid = str(uuid.uuid4())
+    h = {**auth(token(SHOP_A, "accountant", user_id=uid)), "X-Real-IP": "41.186.0.9", "User-Agent": "HigoverseApp/2.0"}
+    with TestClient(mini) as c:
+        c.post("/things", json={"name": "RAD 123A", "amount": 999999, "notes": "x"}, headers=h)
+        c.put(f"/things/{uuid.uuid4()}", json={"amount": 1}, headers=h)
+        c.get("/things", headers=h)
+        c.get("/things/export/pdf", headers=h)
+        c.post("/things", json={"name": "anon"})                        # not signed in
+        c.post("/api/v1/activity", json={}, headers=h)                  # the browser's own reports
+    rows = _log_rows(uid)
+    assert [r.action for r in rows] == ["write", "denied", "download"], rows
+    w = rows[0].detail
+    assert w["service"] == SERVICE and w["method"] == "POST" and w["status"] == 200
+    assert w["label"] == {"name": "RAD 123A", "reference": "EXP-0007"}
+    assert w["fields"] == ["name", "amount", "notes"] and "999999" not in str(w)
+    assert rows[0].role == "accountant" and str(rows[0].shop_id) == SHOP_A and rows[0].ip == "41.186.0.9"
+    assert rows[1].detail["what"] == "things/…"
+
+    # Another Higoverse service calling from the same machine: not again.
+    uid2 = str(uuid.uuid4())
+    with TestClient(mini, client=("127.0.0.1", 5000)) as c:
+        c.post("/things", json={"name": "x"}, headers=auth(token(SHOP_A, "owner", user_id=uid2)))
+    assert _log_rows(uid2) == []

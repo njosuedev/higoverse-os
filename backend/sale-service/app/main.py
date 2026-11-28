@@ -37,6 +37,10 @@ async def unhandled_exception_handler(request: Request, exc: Exception):
     return JSONResponse(status_code=500, content={"detail": "Internal server error"}, headers=extra)
 
 
+# The system log: every change made with a signed-in account (app/core/activity_log.py).
+from app.core.activity_log import ActivityLogMiddleware  # noqa: E402
+app.add_middleware(ActivityLogMiddleware, service="sale-service")
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=list(_ALLOWED_ORIGINS),

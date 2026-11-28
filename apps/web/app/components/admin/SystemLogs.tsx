@@ -2,7 +2,8 @@
 
 // The system log, for the platform admin: what everyone on Higoverse did —
 // sign-ins (and failed ones), sign-outs, password changes, pages opened,
-// files downloaded or printed, changes saved. Opens on the accountants;
+// files downloaded or printed, every change saved or refused (recorded by the
+// services, from any app). Opens on the accountants;
 // "Everyone" shows all. Two views: the timeline, and one line per person.
 
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -15,7 +16,7 @@ import { describeActivity, deviceName, isAccess } from "@/app/components/team/ac
 const ROLES = ["accountant", "", "owner", "manager", "cashier", "storekeeper", "admin"] as const;
 const ACTIONS: [string, string][] = [
   ["", "actlog.all"], ["access", "actlog.f_access"], ["login_failed", "syslog.f_failed"], ["page", "actlog.f_pages"],
-  ["download", "actlog.f_files"], ["print", "syslog.f_prints"], ["write", "actlog.f_changes"],
+  ["download", "actlog.f_files"], ["print", "syslog.f_prints"], ["write", "actlog.f_changes"], ["denied", "syslog.f_denied"],
 ];
 
 /** Rwanda's date (UTC+2), as the server counts days. */
@@ -89,13 +90,13 @@ export default function SystemLogs({ t, lang, shops }: { t: (k: string) => strin
     const cell = (v: unknown) => `"${String(v ?? "").replace(/"/g, '""')}"`;
     const lines: string[] = [];
     if (view === "people") {
-      lines.push(["Person", "Email", "Company", "Role", "Events", "Sign-ins", "Failed sign-ins", "Pages", "Downloads", "Prints", "Changes", "Last sign-in", "Last seen"].map(cell).join(","));
-      for (const p of people ?? []) lines.push([p.user_name, p.user_email, p.shop_name ?? (p.shop_id ? "" : "Higoverse"), p.role, p.events, p.logins, p.failed, p.pages, p.downloads, p.prints, p.changes, p.last_login, p.last_at].map(cell).join(","));
+      lines.push(["Person", "Email", "Company", "Role", "Events", "Sign-ins", "Failed sign-ins", "Pages", "Downloads", "Prints", "Changes", "Refused", "Last sign-in", "Last seen"].map(cell).join(","));
+      for (const p of people ?? []) lines.push([p.user_name, p.user_email, p.shop_name ?? (p.shop_id ? "" : "Higoverse"), p.role, p.events, p.logins, p.failed, p.pages, p.downloads, p.prints, p.changes, p.denied, p.last_login, p.last_at].map(cell).join(","));
     } else {
-      lines.push(["Time", "Person", "Email", "Company", "Role", "Action", "What", "Device", "IP"].map(cell).join(","));
+      lines.push(["Time", "Person", "Email", "Company", "Role", "Action", "What", "Details", "Device", "IP"].map(cell).join(","));
       for (const r of items ?? []) {
         lines.push([r.at, r.user_name, r.user_email, r.shop_name ?? (r.shop_id ? "" : "Higoverse"), r.role, r.action,
-          describeActivity(r, t).text, deviceName(r.device), r.ip].map(cell).join(","));
+          describeActivity(r, t).text, describeActivity(r, t).sub, deviceName(r.device), r.ip].map(cell).join(","));
       }
     }
     const blob = new Blob(["﻿" + lines.join("\r\n")], { type: "text/csv;charset=utf-8" });
@@ -200,6 +201,7 @@ export default function SystemLogs({ t, lang, shops }: { t: (k: string) => strin
                         <span className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ${TONE[d.tone]}`}>{d.icon}</span>
                         <span className="min-w-0 flex-1">
                           <span className="block break-words text-[13px] text-gray-800">{d.text}</span>
+                          {d.sub && r.action !== "page" && <span className="block break-all font-mono text-[10.5px] text-gray-400">{d.sub}</span>}
                           <span className="block text-[11px] text-gray-400">
                             <button onClick={() => setPerson({ id: r.user_id, label: who(r) })} className="font-semibold text-gray-600 hover:underline">{who(r)}</button>
                             {" · "}{roleName(r.role)}{" · "}
@@ -229,7 +231,7 @@ export default function SystemLogs({ t, lang, shops }: { t: (k: string) => strin
             <thead className="bg-slate-50 text-left text-[11px] uppercase tracking-wider text-gray-500">
               <tr>
                 {[t("common.user"), t("admin.shop_label"), t("syslog.col_signins"), t("syslog.f_failed"), t("actlog.f_pages"),
-                  t("actlog.f_files"), t("actlog.f_changes"), t("syslog.col_last_login"), t("syslog.col_last_seen")].map((h) => (
+                  t("actlog.f_files"), t("actlog.f_changes"), t("syslog.f_denied"), t("syslog.col_last_login"), t("syslog.col_last_seen")].map((h) => (
                   <th key={h} className="px-3 py-2 font-semibold">{h}</th>
                 ))}
               </tr>
@@ -248,6 +250,7 @@ export default function SystemLogs({ t, lang, shops }: { t: (k: string) => strin
                   <td className="px-3 py-2 tabular-nums">{p.pages}</td>
                   <td className="px-3 py-2 tabular-nums">{p.downloads + p.prints}</td>
                   <td className="px-3 py-2 tabular-nums">{p.changes}</td>
+                  <td className={`px-3 py-2 tabular-nums ${p.denied ? "font-semibold text-accent-dark" : "text-gray-400"}`}>{p.denied}</td>
                   <td className="px-3 py-2 text-gray-500">{whenOf(p.last_login)}</td>
                   <td className="px-3 py-2 text-gray-500">{whenOf(p.last_at)}</td>
                 </tr>

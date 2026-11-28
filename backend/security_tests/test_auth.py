@@ -822,3 +822,20 @@ def test_system_log_is_admin_only(client):
         assert client.get("/api/v1/admin/activity", headers=auth(tok)).status_code == 403
         assert client.get("/api/v1/admin/activity/people", headers=auth(tok)).status_code == 403
     assert client.get("/api/v1/admin/activity").status_code in (401, 403)
+
+
+def test_changes_are_recorded_by_the_server(client):
+    # The owner adds an employee (from any app): the admin sees the change.
+    _, owner = _company()
+    access, _ = _tokens(client, owner)
+    _staff(client, access, role="cashier")
+    h = _admin_h(client)
+    r = client.get(f"/api/v1/admin/activity?user_id={_uid(owner)}&action=write", headers=h)
+    items = r.json()["data"]["items"]
+    assert items and items[0]["detail"]["service"] == "auth-service" and items[0]["detail"]["method"] == "POST"
+    assert "password" not in str(items[0]["detail"].get("label", {}))
+    # A browser can't send changes of its own any more (the server records them).
+    acc_id, acc_email = _staff(client, access, role="accountant")
+    acc, _ = _staff_tokens(client, acc_email)
+    r = client.post("/api/v1/activity", headers=auth(acc), json={"events": [{"action": "write", "detail": {"method": "POST"}}]})
+    assert r.json()["saved"] == 0

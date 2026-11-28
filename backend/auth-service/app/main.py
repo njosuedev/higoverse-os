@@ -77,6 +77,10 @@ async def unhandled_exception_handler(request: Request, exc: Exception):
 # allow_credentials=False because auth here is a Bearer token in the
 # Authorization header, not cookies — so a browser never needs to send
 # credentials cross-origin, and we're free to match origins broadly.
+# The system log: every change made with a signed-in account (app/core/activity_log.py).
+from app.core.activity_log import ActivityLogMiddleware  # noqa: E402
+app.add_middleware(ActivityLogMiddleware, service="auth-service")
+
 app.add_middleware(
     CORSMiddleware,
     allow_origin_regex=CORS_ORIGIN_REGEX,

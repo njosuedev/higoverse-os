@@ -1,9 +1,9 @@
 // Everyone's activity (auth-service /api/v1/activity), the system log the
 // platform admin reads; a business's owner and admins read their
-// accountant's. Sign-in, sign-out and password changes are recorded by the
-// server; this records, from the browser of anyone in a company, the pages
-// they open, the files they download or print and the changes they save.
-// The platform admin's browser records nothing (admin_audit has their changes).
+// accountant's. Sign-ins, every change, refusal and export are recorded by
+// the services themselves (whatever app was used); this records, from the
+// browser of anyone in a company, the pages they open and the files they
+// download or print. The platform admin's browser records nothing.
 
 import { AUTH_API } from "@/lib/api-config";
 import { authFetch } from "@/lib/session";
@@ -11,14 +11,25 @@ import { authFetch } from "@/lib/session";
 /** Whose activity a business's owner sees (mirrors TRACKED_ROLES in auth-service). */
 export const TRACKED_ROLES = new Set(["accountant"]);
 
-export type ActivityAction = "login" | "login_failed" | "logout" | "password" | "page" | "download" | "print" | "write";
+export type ActivityAction = "login" | "login_failed" | "logout" | "password" | "denied" | "page" | "download" | "print" | "write";
 export interface ActivityItem {
   id: string;
   at: string;
   action: ActivityAction;
-  detail: { path?: string; file?: string; title?: string; method?: string; what?: string };
+  detail: ActivityDetail;
   ip?: string | null;
   device?: string | null;
+}
+
+/** Changes, refusals and exports come from the services (app/core/activity_log.py);
+ *  pages, downloads and prints from the browser. */
+export interface ActivityDetail {
+  path?: string; file?: string; title?: string; method?: string; what?: string;
+  route?: string; service?: string; status?: number;
+  /** Words naming the record: its name, plate, reference… */
+  label?: Record<string, string>;
+  /** The names of the fields that were sent. */
+  fields?: string[];
 }
 
 type Pending = { action: ActivityAction; at: string; detail?: ActivityItem["detail"] };
@@ -75,17 +86,6 @@ function patchDownloads() {
     if (this.download) logActivity("download", { file: this.download });
     return click.call(this);
   };
-}
-
-/** Called by authFetch after a change was saved (not for reading). */
-export function logWrite(url: string, method: string, ok: boolean) {
-  if (!on || !ok || method === "GET" || method === "HEAD" || method === "OPTIONS") return;
-  let path = url;
-  try { path = new URL(url, window.location.origin).pathname; } catch { /* keep as is */ }
-  // Its own reports, and the session's renewals, are not the accountant's doing.
-  if (/\/api\/v1\/(activity|auth\/|heartbeat)/.test(path) || /heartbeat|presence|typing|\/read$|chat\/(devices|attachments)/.test(path)) return;
-  const what = /\/api\/v\d+\/([^?]+)/.exec(path)?.[1] ?? path;
-  logActivity("write", { method, what: what.replace(/[0-9a-f]{8}-[0-9a-f-]{27,}/gi, "…") });
 }
 
 /** One employee's activity (owner/admin). */

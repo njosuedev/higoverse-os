@@ -1,6 +1,7 @@
 import type { BusinessLayout } from "@/lib/business-layout";
 import { authFetch } from "@/lib/session";
 import { AUTH_API } from "@/lib/api-config";
+import type { ActivityDetail } from "@/lib/activity";
 
 
 async function adminRequest(endpoint: string, options: RequestInit = {}) {
@@ -286,8 +287,8 @@ export async function getAdminAudit(opts: { limit?: number; targetId?: string } 
 export interface SystemLogEntry {
   id: string;
   at: string;
-  action: "login" | "login_failed" | "logout" | "password" | "page" | "download" | "print" | "write";
-  detail: { path?: string; file?: string; title?: string; method?: string; what?: string };
+  action: "login" | "login_failed" | "logout" | "password" | "denied" | "page" | "download" | "print" | "write";
+  detail: ActivityDetail;
   ip: string | null;
   device: string | null;
   role: string | null;
@@ -302,7 +303,7 @@ export interface SystemLogPerson {
   user_id: string; user_email: string | null; user_name: string | null;
   shop_id: string | null; shop_name: string | null; role: string | null;
   events: number; last_at: string | null; last_login: string | null;
-  logins: number; failed: number; pages: number; downloads: number; prints: number; changes: number;
+  logins: number; failed: number; pages: number; downloads: number; prints: number; changes: number; denied: number;
 }
 
 export interface SystemLogFilter {

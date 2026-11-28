@@ -20,7 +20,7 @@ class StaffActivity(Base):
     shop_id = Column(UUID(as_uuid=True), nullable=True)    # none for the platform admin
     user_id = Column(UUID(as_uuid=True), nullable=False)
     role = Column(String(20), nullable=True)
-    action = Column(String(20), nullable=False)    # login | login_failed | logout | password | page | download | print | write
+    action = Column(String(20), nullable=False)    # login | login_failed | logout | password | denied | page | download | print | write
     detail = Column(JSON, nullable=True)           # path, file name, method…
     ip = Column(String(64), nullable=True)
     device = Column(String(160), nullable=True)    # the browser's user agent, shortened

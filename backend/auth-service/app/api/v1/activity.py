@@ -1,10 +1,10 @@
 """Everyone's activity on Higoverse (the system log).
 
 What is recorded, for every account: sign-in, failed sign-in, sign-out and
-password changes (here, on the server), and from the web app the pages
-opened, documents downloaded or printed and changes saved (sent by the
-person's own browser; a company's people only, not the platform admin,
-whose changes are in admin_audit).
+password changes (here); every change made, change refused and export, by
+every service whatever the app used (app/core/activity_log.py, a middleware
+in each service); and from the web app the pages opened and documents
+downloaded or printed (sent by the browser of a company's people).
 
 Who reads it: the platform admin reads everyone's (GET /api/v1/admin/activity);
 a business's owner and admins read only their accountant's.
@@ -34,7 +34,8 @@ router = APIRouter()
 TRACKED_ROLES = {"accountant"}
 VIEWERS = {"owner", "admin"}
 # Sent by the browser; login/logout/password are only ever recorded here.
-CLIENT_ACTIONS = {"page", "download", "print", "write"}
+# Changes ("write") are recorded by the services themselves, never taken from a browser.
+CLIENT_ACTIONS = {"page", "download", "print"}
 SERVER_ACTIONS = {"login", "login_failed", "logout", "password"}
 _DETAIL_KEYS = {"path", "file", "title", "method", "what"}
 

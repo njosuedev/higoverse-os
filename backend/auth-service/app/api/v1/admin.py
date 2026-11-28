@@ -731,7 +731,7 @@ def admin_activity_people(
         func.max(case((sub.c.action == "login", sub.c.at))).label("last_login"),
         count("login").label("logins"), count("login_failed").label("failed"),
         count("page").label("pages"), count("download").label("downloads"),
-        count("print").label("prints"), count("write").label("changes"),
+        count("print").label("prints"), count("write").label("changes"), count("denied").label("denied"),
     ).group_by(sub.c.user_id, sub.c.shop_id, sub.c.role).order_by(func.max(sub.c.at).desc()).limit(500).all())
     users, shops = _people(db, shop_db, {r.user_id for r in rows}, {r.shop_id for r in rows if r.shop_id})
     return {"success": True, "data": {
@@ -747,5 +747,6 @@ def admin_activity_people(
             "last_login": r.last_login.isoformat() if r.last_login else None,
             "logins": int(r.logins or 0), "failed": int(r.failed or 0), "pages": int(r.pages or 0),
             "downloads": int(r.downloads or 0), "prints": int(r.prints or 0), "changes": int(r.changes or 0),
+            "denied": int(r.denied or 0),
         } for r in rows],
     }}
