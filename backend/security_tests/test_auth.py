@@ -710,6 +710,67 @@ def test_tax_clients_are_admin_only(client):
     assert client.post("/api/v1/admin/tax-clients/import", headers=auth(access), json={"rows": [{"name": "X"}]}).status_code == 403
 
 
+# ── Higoverse's own expenses: salaries and other costs ───────────────────────
+
+def test_hv_expenses_salaries_and_month_summary(client):
+    h = _admin_h(client)
+    per = "2031-03"   # a month no other test uses
+    r = client.post("/api/v1/admin/hv-employees", headers=h, json={
+        "name": " Test  Employee ", "position": "Developer", "monthly_salary": "300,000", "start_date": "2031-02-10"})
+    assert r.status_code == 201, r.text[:200]
+    e = r.json()["data"]
+    assert e["name"] == "Test Employee" and e["monthly_salary"] == 300000
+    # A salary needs its employee; another cost needs to say what it was.
+    assert client.post("/api/v1/admin/hv-expenses", headers=h, json={
+        "period": per, "category": "salary", "amount": 1, "spent_on": "2031-03-30"}).status_code == 422
+    assert client.post("/api/v1/admin/hv-expenses", headers=h, json={
+        "period": per, "category": "rent", "amount": 1, "spent_on": "2031-03-30"}).status_code == 422
+    # Nothing owed before they started.
+    assert client.post("/api/v1/admin/hv-expenses", headers=h, json={
+        "period": "2031-01", "category": "salary", "employee_id": e["id"], "amount": 1, "spent_on": "2031-01-30"}).status_code == 409
+    r = client.post("/api/v1/admin/hv-expenses", headers=h, json={
+        "period": per, "category": "salary", "employee_id": e["id"], "amount": 100000, "spent_on": "2031-03-15", "method": "mtn"})
+    assert r.status_code == 201, r.text[:200]
+    part = r.json()["data"]
+    # Over the salary is refused; the rest is paid by "pay salaries".
+    assert client.post("/api/v1/admin/hv-expenses", headers=h, json={
+        "period": per, "category": "salary", "employee_id": e["id"], "amount": 250000, "spent_on": "2031-03-30"}).status_code == 409
+    r = client.post("/api/v1/admin/hv-expenses/pay-salaries", headers=h, json={"period": per, "spent_on": "2031-03-30", "method": "bank"})
+    assert r.status_code == 200 and r.json()["data"]["total"] >= 200000
+    r = client.post("/api/v1/admin/hv-expenses", headers=h, json={
+        "period": per, "category": "rent", "description": "Office rent", "amount": 150000, "spent_on": "2031-03-05"})
+    assert r.status_code == 201
+    rent = r.json()["data"]
+    s = client.get(f"/api/v1/admin/hv-expenses/summary?period={per}", headers=h).json()["data"]
+    me = [x for x in s["staff"] if x["employee_id"] == e["id"]][0]
+    assert me == {"employee_id": e["id"], "name": "Test Employee", "owed": 300000, "paid": 300000, "status": "paid"}
+    assert s["other"] >= 150000 and s["total"] == s["salaries"] + s["other"] and s["history"][-1]["period"] == per
+    # Correcting a payment still can't go over the salary.
+    assert client.patch(f"/api/v1/admin/hv-expenses/{part['id']}", headers=h, json={
+        "period": per, "category": "salary", "employee_id": e["id"], "amount": 100001, "spent_on": "2031-03-15"}).status_code == 409
+    assert client.patch(f"/api/v1/admin/hv-expenses/{rent['id']}", headers=h, json={
+        "period": per, "category": "rent", "description": "Office rent", "amount": 160000, "spent_on": "2031-03-05"}).status_code == 200
+    ids = [x["id"] for x in client.get(f"/api/v1/admin/hv-expenses?period={per}", headers=h).json()["data"]]
+    assert part["id"] in ids and rent["id"] in ids
+    # Someone already paid stays on record (only their leaving date is set).
+    assert client.delete(f"/api/v1/admin/hv-employees/{e['id']}", headers=h).status_code == 409
+    assert client.patch(f"/api/v1/admin/hv-employees/{e['id']}", headers=h, json={"end_date": "2031-03-31"}).status_code == 200
+    assert client.post("/api/v1/admin/hv-expenses", headers=h, json={
+        "period": "2031-04", "category": "salary", "employee_id": e["id"], "amount": 1, "spent_on": "2031-04-30"}).status_code == 409
+    assert client.delete(f"/api/v1/admin/hv-expenses/{rent['id']}", headers=h).status_code == 200
+    actions = {x["action"] for x in client.get("/api/v1/admin/audit", headers=h).json()["data"]}
+    assert {"employee.create", "employee.edit", "expense.create", "expense.edit", "expense.delete"} <= actions
+
+
+def test_hv_expenses_are_admin_only(client):
+    _, owner = _company()
+    access, _ = _tokens(client, owner)
+    for path in ("/api/v1/admin/hv-employees", "/api/v1/admin/hv-expenses", "/api/v1/admin/hv-expenses/summary"):
+        assert client.get(path, headers=auth(access)).status_code == 403
+    assert client.post("/api/v1/admin/hv-employees", headers=auth(access), json={
+        "name": "X", "monthly_salary": 1, "start_date": "2031-01-01"}).status_code == 403
+
+
 # ── The accountant's activity, for the owner ─────────────────────────────────
 
 def _staff_tokens(client, email):

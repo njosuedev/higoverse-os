@@ -15,6 +15,8 @@ const ICONS: Record<string, typeof History> = {
   "client.create": Plus, "client.edit": Pencil, "client.import": ClipboardPaste, "client.delete": Trash2,
   "contract.create": Plus, "contract.edit": Pencil, "contract.delete": Trash2,
   "payment.create": Plus, "payment.edit": Pencil, "payment.delete": Trash2,
+  "employee.create": Plus, "employee.edit": Pencil, "employee.delete": Trash2,
+  "expense.create": Plus, "expense.edit": Pencil, "expense.delete": Trash2,
   "stamp.company": Plus, "stamp.company_remove": Trash2, "stamp.client": Plus, "stamp.client_remove": Trash2,
 };
 

@@ -19,6 +19,7 @@ from app.api.v1 import tax_clients
 from app.api.v1 import tax_contracts
 from app.api.v1 import tax_income
 from app.api.v1 import tax_stamps
+from app.api.v1 import hv_expenses
 from app.api.v1 import mfa as mfa_routes
 from app.models.admin_mfa import AdminMfa
 from app.models.admin_audit import AdminAudit
@@ -26,6 +27,7 @@ from app.models.staff_activity import StaffActivity
 from app.models.tax_client import TaxClient
 from app.models.tax_contract import TaxContract
 from app.models.tax_payment import TaxPayment
+from app.models.hv_expense import HvEmployee, HvExpense
 from app.models.platform_asset import PlatformAsset
 from app.db.session import engine as auth_engine
 from app.db.shop_session import shop_engine
@@ -138,6 +140,12 @@ app.include_router(
 )
 
 app.include_router(
+    hv_expenses.router,
+    prefix="/api/v1/admin",
+    tags=["Admin"]
+)
+
+app.include_router(
     team.router,
     prefix="/api/v1",
     tags=["Team"]
@@ -182,6 +190,8 @@ def on_startup():
                 TaxContract.__table__.create(bind=engine, checkfirst=True)  # new table, nothing existing changes
                 TaxPayment.__table__.create(bind=engine, checkfirst=True)  # new table, nothing existing changes
                 PlatformAsset.__table__.create(bind=engine, checkfirst=True)  # new table, nothing existing changes
+                HvEmployee.__table__.create(bind=engine, checkfirst=True)  # new table, nothing existing changes
+                HvExpense.__table__.create(bind=engine, checkfirst=True)  # new table, nothing existing changes
                 with engine.connect() as conn:
                     conn.execute(text("ALTER TABLE tax_clients ADD COLUMN IF NOT EXISTS monthly_fee NUMERIC(14,2)"))
                     conn.execute(text("ALTER TABLE tax_clients ADD COLUMN IF NOT EXISTS stamp TEXT"))

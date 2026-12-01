@@ -513,3 +513,67 @@ export async function getClientStamp(clientId: string): Promise<string | null> {
 export async function setClientStamp(clientId: string, data: string | null): Promise<void> {
   await adminRequest(`/api/v1/admin/tax-clients/${clientId}/stamp`, data ? { method: "PUT", body: JSON.stringify({ data }) } : { method: "DELETE" });
 }
+
+// ── Higoverse's own expenses: its employees' salaries and other costs ──────
+
+export interface HvEmployee {
+  id: string; name: string; position: string | null; phone: string | null;
+  monthly_salary: number; start_date: string; end_date: string | null; notes: string | null;
+}
+
+export const HV_CATEGORIES = ["salary", "rent", "internet", "utilities", "transport", "equipment", "marketing", "tax", "fees", "other"] as const;
+export type HvCategory = (typeof HV_CATEGORIES)[number];
+
+export interface HvExpense {
+  id: string; period: string; category: HvCategory; employee_id: string | null; employee_name: string | null;
+  description: string | null; amount: number; spent_on: string; method: "cash" | "mtn" | "bank" | null;
+  reference: string | null; notes: string | null; created_by: string | null; created_at: string | null;
+}
+
+export type HvExpenseIn = Pick<HvExpense, "period" | "category" | "employee_id" | "description" | "amount" | "spent_on" | "method" | "reference" | "notes">;
+
+export interface HvSummary {
+  period: string;
+  total: number; salaries: number; other: number;
+  income: number; net: number;
+  salaries_owed: number; salaries_left: number;
+  by_category: [HvCategory, number][];
+  staff: { employee_id: string; name: string; owed: number; paid: number; status: "paid" | "partial" | "unpaid" }[];
+  history: { period: string; salaries: number; other: number; total: number; income: number }[];
+}
+
+export async function getHvEmployees(): Promise<HvEmployee[]> {
+  const res = await adminRequest("/api/v1/admin/hv-employees");
+  return res?.data ?? [];
+}
+export async function saveHvEmployee(id: string | null, e: Omit<HvEmployee, "id">): Promise<HvEmployee> {
+  const res = await adminRequest(id ? `/api/v1/admin/hv-employees/${id}` : "/api/v1/admin/hv-employees",
+    { method: id ? "PATCH" : "POST", body: JSON.stringify(e) });
+  return res.data;
+}
+export async function deleteHvEmployee(id: string): Promise<void> {
+  await adminRequest(`/api/v1/admin/hv-employees/${id}`, { method: "DELETE" });
+}
+
+export async function getHvSummary(period: string, months = 6): Promise<HvSummary> {
+  const res = await adminRequest(`/api/v1/admin/hv-expenses/summary?period=${period}&months=${months}`);
+  return res.data;
+}
+export async function getHvExpenses(period: string): Promise<HvExpense[]> {
+  const res = await adminRequest(`/api/v1/admin/hv-expenses?period=${period}`);
+  return res?.data ?? [];
+}
+/** Records an expense, or corrects one ([id]); a salary can't go over the month's salary. */
+export async function saveHvExpense(id: string | null, x: HvExpenseIn): Promise<HvExpense> {
+  const res = await adminRequest(id ? `/api/v1/admin/hv-expenses/${id}` : "/api/v1/admin/hv-expenses",
+    { method: id ? "PATCH" : "POST", body: JSON.stringify(x) });
+  return res.data;
+}
+export async function deleteHvExpense(id: string): Promise<void> {
+  await adminRequest(`/api/v1/admin/hv-expenses/${id}`, { method: "DELETE" });
+}
+/** Pays what is left of every salary owed for [period]. */
+export async function payHvSalaries(period: string, spent_on: string, method: HvExpense["method"]): Promise<{ paid: number; total: number }> {
+  const res = await adminRequest("/api/v1/admin/hv-expenses/pay-salaries", { method: "POST", body: JSON.stringify({ period, spent_on, method }) });
+  return res.data;
+}
