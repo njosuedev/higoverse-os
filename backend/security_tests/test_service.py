@@ -387,6 +387,42 @@ def test_rra_ledger_expenses_without_ebm(client):
     client.delete(f"/expenses/{eid}", headers=owner)
 
 
+def test_car_accountant_never_sees_salaries(client):
+    """Salaries are left out for a car company's accountant: the list, the
+    totals, the category filter and the expense itself. The owner and an
+    accountant elsewhere still see them."""
+    if SERVICE != "expense-service":
+        pytest.skip("expense-service only")
+    owner = auth(token(SHOP_A, "owner", layout="car"))
+    acct = auth(token(SHOP_A, "accountant", layout="car"))
+    base = {"category": "salaries", "amount": 777001, "expense_date": "2026-11-21T00:00:00",
+            "payment_method": "cash", "title": "Salary test"}
+    sal = client.post("/expenses", json=base, headers=owner)
+    assert sal.status_code == 200, sal.text[:200]
+    sal = sal.json()["data"]["id"]
+    other = client.post("/expenses", json={**base, "category": "supplies", "amount": 1234, "title": "Paint test"},
+                        headers=owner).json()["data"]["id"]
+    try:
+        q = "from_date=2026-11-01&to_date=2026-11-30"
+        assert sal in client.get(f"/expenses?{q}&limit=500", headers=owner).text
+        lst = client.get(f"/expenses?{q}&limit=500", headers=acct).text
+        assert sal not in lst and other in lst
+        assert sal not in client.get(f"/expenses?category=salaries&{q}", headers=acct).text
+        assert client.get(f"/expenses/{sal}", headers=acct).status_code == 404
+        assert client.get(f"/expenses/{sal}/proof", headers=acct).status_code == 404
+        assert client.get(f"/expenses/{other}", headers=acct).status_code == 200
+        cats = client.get(f"/expenses/by-category?{q}", headers=acct).json()["data"]
+        assert "salaries" not in {c["category"] for c in cats}
+        tot_o = client.get(f"/expenses/summary?{q}", headers=owner).json()["data"]["total_expenses"]
+        tot_a = client.get(f"/expenses/summary?{q}", headers=acct).json()["data"]["total_expenses"]
+        assert tot_o - tot_a >= 777001
+        retail = auth(token(SHOP_A, "accountant", layout="retail"))
+        assert client.get(f"/expenses/{sal}", headers=retail).status_code == 200
+    finally:
+        for x in (sal, other):
+            client.delete(f"/expenses/{x}", headers=owner)
+
+
 def test_expense_cannot_be_recorded_twice(client):
     """No duplication: the same document number, or the same day, amount and
     description, is refused; different payees or another company are fine."""

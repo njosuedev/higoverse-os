@@ -200,6 +200,8 @@ export default function ExpenseManagementPage() {
   // A car company's accountant only views the book: no adding, editing,
   // deleting, importing, attaching receipts or moving to Income.
   const viewOnly = useExpensesOnly();
+  // The car accountant never sees salaries (the server leaves them out too).
+  const shownCategories = viewOnly ? ALL_CATEGORIES.filter((c) => c !== "salaries") : ALL_CATEGORIES;
   const canCorrect = CORRECTION_ROLES.has(user?.role ?? "") && !viewOnly;
   const [moving, setMoving] = useState<{ e: Expense; source: IncomeSource; reason: string } | null>(null);
   const [movingBusy, setMovingBusy] = useState(false);
@@ -1152,7 +1154,7 @@ export default function ExpenseManagementPage() {
                 <select value={catFilter} onChange={(e) => { setCatFilter(e.target.value as Category | ""); setPage(1); }}
                   >
                   <option value="" className="text-gray-800">{t("expenses.all_categories")}</option>
-                  {ALL_CATEGORIES.map((c) => (
+                  {shownCategories.map((c) => (
                     <option key={c} value={c} className="text-gray-800">{t(`expenses.cat.${c}`)}</option>
                   ))}
                 </select>
@@ -1213,7 +1215,7 @@ export default function ExpenseManagementPage() {
             {
               label: t("expenses.categories_used"),
               value: String(displayByCategory.length),
-              sub: `${ALL_CATEGORIES.length} ${t("expenses.available")}`,
+              sub: `${shownCategories.length} ${t("expenses.available")}`,
               color: "text-slate-900",
             },
           ].map((card) => (

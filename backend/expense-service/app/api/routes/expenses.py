@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 from app.db.database import get_db
 from app.models.expense import Expense, ExpenseCategory
 from app.schemas.expense import ExpenseCreate, ExpenseUpdate
-from app.core.security import require_expense_access, require_expense_totals
+from app.core.security import expenses_only, require_expense_access, require_expense_totals
 from app.core.events import emit
 
 router = APIRouter(prefix="/expenses", tags=["Expenses"])
@@ -34,9 +34,18 @@ def _in_scope(q, scope: str | None):
     return q.filter(_ABROAD if scope == "abroad" else _RWANDA) if scope else q
 
 
-def _get_or_404(db: Session, expense_id: str, shop_id: str) -> Expense:
+# A car company's accountant never sees salaries: not in the list, the
+# totals, the RRA pack, nor one by one.
+_NOT_SALARY = or_(Expense.category.is_(None), Expense.category != ExpenseCategory.salaries)
+
+
+def _visible(q, user: dict):
+    return q.filter(_NOT_SALARY) if expenses_only(user) else q
+
+
+def _get_or_404(db: Session, expense_id: str, shop_id: str, user: dict | None = None) -> Expense:
     e = db.query(Expense).filter(Expense.id == expense_id, Expense.shop_id == shop_id).first()
-    if not e:
+    if not e or (user and expenses_only(user) and e.category == ExpenseCategory.salaries):
         raise HTTPException(status_code=404, detail="Expense not found")
     return e
 
@@ -91,7 +100,7 @@ def list_expenses(
     if not user["shop_id"]:
         return {"success": True, "data": {"items": [], "total": 0, "page": page, "limit": limit}}
 
-    q = db.query(Expense).filter(Expense.shop_id == user["shop_id"])
+    q = _visible(db.query(Expense).filter(Expense.shop_id == user["shop_id"]), user)
 
     if category:
         q = q.filter(Expense.category == category)
@@ -140,7 +149,7 @@ def get_summary(
         return {"success": True, "data": {"total_expenses": 0.0, "count": 0, "total_in": 0.0, "count_in": 0,
                                           "rwanda": 0.0, "abroad": 0.0}}
 
-    q = _in_scope(db.query(Expense).filter(Expense.shop_id == user["shop_id"]), scope)
+    q = _visible(_in_scope(db.query(Expense).filter(Expense.shop_id == user["shop_id"]), scope), user)
     if from_date:
         q = q.filter(Expense.expense_date >= datetime.fromisoformat(from_date + "T00:00:00"))
     if to_date:
@@ -186,7 +195,7 @@ def get_by_category(
     if not user["shop_id"]:
         return {"success": True, "data": []}
 
-    q = _in_scope(db.query(Expense).filter(Expense.shop_id == user["shop_id"]), scope)
+    q = _visible(_in_scope(db.query(Expense).filter(Expense.shop_id == user["shop_id"]), scope), user)
     if from_date:
         q = q.filter(Expense.expense_date >= datetime.fromisoformat(from_date + "T00:00:00"))
     if to_date:
@@ -225,11 +234,11 @@ def get_daily(
         return {"success": True, "data": []}
 
     since = datetime.now(timezone.utc) - timedelta(days=days)
-    q = db.query(Expense).filter(
+    q = _visible(db.query(Expense).filter(
         Expense.shop_id == user["shop_id"],
         Expense.expense_date >= since,
         _SPENT,
-    )
+    ), user)
 
     rows = q.with_entities(
         func.date(Expense.expense_date).label("day"),
@@ -385,7 +394,7 @@ def rra_ledger(
     except ValueError:
         raise HTTPException(status_code=422, detail="Dates must be YYYY-MM-DD.")
     rows = (
-        db.query(Expense)
+        _visible(db.query(Expense), user)
         .filter(Expense.shop_id == user["shop_id"], _NO_EBM, _SPENT,
                 Expense.expense_date >= start, Expense.expense_date <= end)
         .order_by(Expense.expense_date, Expense.created_at)
@@ -454,7 +463,7 @@ def get_proof(
     db: Session = Depends(get_db),
     user: dict = Depends(require_expense_access),
 ):
-    expense = _get_or_404(db, expense_id, user["shop_id"])
+    expense = _get_or_404(db, expense_id, user["shop_id"], user)
     files = json.loads(expense.proof_data) if expense.proof_data else []
     return {"success": True, "data": {"files": files}}
 
@@ -485,7 +494,7 @@ def get_expense(
     db: Session = Depends(get_db),
     user: dict = Depends(require_expense_access),
 ):
-    return {"success": True, "data": _fmt(_get_or_404(db, expense_id, user["shop_id"]), include_proof=True)}
+    return {"success": True, "data": _fmt(_get_or_404(db, expense_id, user["shop_id"], user), include_proof=True)}
 
 
 # ─────────────────────────────────────────
