@@ -7,6 +7,7 @@ import '../live/live.dart';
 import '../session.dart';
 import '../theme.dart';
 import '../widgets.dart';
+import 'member_activity_screen.dart';
 import 'messages_screen.dart';
 
 const employeeRoles = ['manager', 'cashier', 'storekeeper', 'accountant'];
@@ -98,6 +99,8 @@ class _TeamScreenState extends State<TeamScreen> {
                     onActive: (v) => _chat.setEmployee(_chat.members[i].id, active: v).catchError((Object e) => _say(errorText(t, e))),
                     onRole: (r) => _chat.setEmployee(_chat.members[i].id, role: r).catchError((Object e) => _say(errorText(t, e))),
                     onRemove: () => _remove(_chat.members[i]),
+                    onActivity: () => Navigator.of(context)
+                        .push(MaterialPageRoute<void>(builder: (_) => MemberActivityScreen(userId: _chat.members[i].id, name: _chat.members[i].name))),
                   ),
                 ],
               ]),
@@ -118,12 +121,19 @@ class _TeamScreenState extends State<TeamScreen> {
 }
 
 class _MemberRow extends StatelessWidget {
-  const _MemberRow({required this.member, required this.isMe, required this.manage, required this.onActive, required this.onRole, required this.onRemove});
+  const _MemberRow(
+      {required this.member,
+      required this.isMe,
+      required this.manage,
+      required this.onActive,
+      required this.onRole,
+      required this.onRemove,
+      required this.onActivity});
   final Member member;
   final bool isMe, manage;
   final ValueChanged<bool> onActive;
   final ValueChanged<String> onRole;
-  final VoidCallback onRemove;
+  final VoidCallback onRemove, onActivity;
 
   @override
   Widget build(BuildContext context) {
@@ -140,7 +150,9 @@ class _MemberRow extends StatelessWidget {
           : PopupMenuButton<String>(
               icon: const Icon(PhosphorIconsRegular.dotsThreeVertical),
               onSelected: (v) {
-                if (v == 'toggle') {
+                if (v == 'activity') {
+                  onActivity();
+                } else if (v == 'toggle') {
                   onActive(!member.active);
                 } else if (v == 'remove') {
                   onRemove();
@@ -149,6 +161,11 @@ class _MemberRow extends StatelessWidget {
                 }
               },
               itemBuilder: (_) => [
+                // What the accountant did (the website's Team → Activity).
+                if (member.role == 'accountant') ...[
+                  PopupMenuItem(value: 'activity', child: Text(t('team.activity'))),
+                  const PopupMenuDivider(),
+                ],
                 for (final r in employeeRoles)
                   if (r != member.role) PopupMenuItem(value: r, child: Text(t('team.make', {'role': roleLabel(t, r)}))),
                 const PopupMenuDivider(),

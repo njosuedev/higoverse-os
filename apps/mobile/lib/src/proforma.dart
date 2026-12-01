@@ -12,6 +12,7 @@ import 'forms.dart';
 import 'i18n.dart';
 import 'live/scoped_route.dart';
 import 'reservation.dart' show depositsOf;
+import 'activity_log.dart';
 import 'session.dart';
 import 'theme.dart';
 import 'widgets.dart';
@@ -278,6 +279,11 @@ class _ProformaScreenState extends State<ProformaScreen> {
     final t = T.of(context);
     final bytes = await proformaPdf(_p, s, t);
     final name = '${_p['invoice_no'] ?? 'proforma'}.pdf';
+    if (print) {
+      ActivityLog.instance.printed(name);
+    } else {
+      ActivityLog.instance.downloaded(name);
+    }
     if (print) {
       await Printing.layoutPdf(onLayout: (_) async => bytes, name: name);
     } else {

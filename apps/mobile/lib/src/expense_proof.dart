@@ -8,6 +8,7 @@ import 'config.dart';
 import 'i18n.dart';
 import 'session.dart';
 import 'theme.dart';
+import 'activity_log.dart';
 
 /// Same limits as the website and expense-service (_MAX_FILES, 5 MB each).
 const maxProofFiles = 5;
@@ -96,6 +97,7 @@ Future<void> showExpenseProof(BuildContext context, String id) async {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(t('exp.no_proof'))));
     return;
   }
+  ActivityLog.instance.page('/expenses/proof');
   await Navigator.of(context).push(MaterialPageRoute<void>(
     builder: (page) => Scaffold(
       backgroundColor: Colors.black,

@@ -27,6 +27,7 @@ import 'more_screen.dart';
 import 'products_screen.dart';
 import 'sales_screen.dart';
 import 'search_screen.dart';
+import '../activity_log.dart';
 
 /// Signed-in app: four tabs, each keeping its place when you switch, with
 /// search and notifications at the top of Home. Owns the live connection,
@@ -88,7 +89,10 @@ class _HomeShellState extends State<HomeShell> {
       },
       // In the background the connection stays (LiveService keeps the app
       // awake), so alerts ring and count as they happen.
-      onPause: () => _foreground = false,
+      onPause: () {
+        _foreground = false;
+        ActivityLog.instance.flush();
+      },
     );
     AppNotifier.instance
       ..onOpen = _openFromNotification
@@ -108,6 +112,9 @@ class _HomeShellState extends State<HomeShell> {
     super.didChangeDependencies();
     if (_live == null) {
       final s = SessionScope.of(context);
+      ActivityLog.instance
+        ..start(s)
+        ..page(_tabPaths[_tab]);
       _live = Live(s)..start();
       _feed = ActivityFeed(s, live: _live)..seed();
       _freshSub = _feed!.fresh.listen(_onFresh);
@@ -138,7 +145,11 @@ class _HomeShellState extends State<HomeShell> {
     }
   }
 
+  /// Each tab as the system log names it (the website's paths).
+  static const _tabPaths = ['/', '/products', '/messages', '/sales', '/more'];
+
   void _openTab(int i) => setState(() {
+        ActivityLog.instance.page(_tabPaths[i]);
         _tab = i;
         if (i == Tabs.home) _newHome = false;
         if (i == Tabs.stock) _newStock = 0;

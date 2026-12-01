@@ -9,6 +9,7 @@ import 'format.dart';
 import 'forms.dart';
 import 'i18n.dart';
 import 'live/scoped_route.dart';
+import 'activity_log.dart';
 import 'session.dart';
 import 'sheets.dart' show payLabel;
 import 'theme.dart';
@@ -336,6 +337,11 @@ Future<void> showReceiptDone(BuildContext context, List<Map<String, dynamic>> sa
     try {
       final bytes = await receiptPdf(sales, s, t, method: method, paid: paid, change: change, customer: customer);
       final name = 'receipt-${'${sales.first['id'] ?? ''}'.padRight(8).substring(0, 8).trim().toUpperCase()}.pdf';
+      if (print) {
+        ActivityLog.instance.printed(name);
+      } else {
+        ActivityLog.instance.downloaded(name);
+      }
       if (print) {
         await Printing.layoutPdf(onLayout: (_) async => bytes, name: name);
       } else {

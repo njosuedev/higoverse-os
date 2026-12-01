@@ -7,6 +7,7 @@ import 'package:http/http.dart' as http;
 
 import 'api.dart';
 import 'config.dart';
+import 'activity_log.dart';
 
 class User {
   User({required this.id, required this.name, required this.email, required this.role, this.shopId});
@@ -264,6 +265,7 @@ class Session extends ChangeNotifier implements TokenSource {
   /// Signs out: revokes the refresh token (best effort) and removes this
   /// account's data from the phone.
   Future<void> logout() async {
+    await ActivityLog.instance.stop(); // what is waiting goes before the session ends
     final rt = _refreshToken;
     if (rt != null) {
       unawaited(http

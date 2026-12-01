@@ -7,6 +7,7 @@ import 'package:printing/printing.dart';
 import 'i18n.dart';
 import 'media.dart';
 import 'session.dart';
+import 'activity_log.dart';
 
 // The "BOOKED" sign: one landscape A4 sheet put on (or in) a car once a
 // customer has booked it with a proforma. The same sheet as the website's
@@ -117,5 +118,6 @@ Future<Uint8List> bookedSignPdf(Map<String, dynamic> p, Session s, T t) async {
 /// Opens the phone's print dialog with the sign (it can be saved as PDF there too).
 Future<void> printBookedSign(Map<String, dynamic> p, Session s, T t) async {
   final bytes = await bookedSignPdf(p, s, t);
+  ActivityLog.instance.printed('BOOKED-${p['invoice_no'] ?? ''}');
   await Printing.layoutPdf(onLayout: (_) async => bytes, name: 'BOOKED-${p['invoice_no'] ?? ''}.pdf', format: PdfPageFormat.a4.landscape);
 }

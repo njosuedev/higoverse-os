@@ -19,6 +19,7 @@ import '../session.dart';
 import '../theme.dart';
 import '../widgets.dart';
 import 'messages_screen.dart';
+import '../activity_log.dart';
 
 /// One conversation: bubbles by day (mine on the right in blue), ✓ sent,
 /// ✓✓ read, older ones as you scroll up, and the security code behind the
@@ -563,6 +564,7 @@ class _DocTileState extends State<_DocTile> {
       }
       final name = cleanFileName('${widget.file['nm']}');
       final type = widget.file['mt'] is String ? widget.file['mt'] as String : _typeOf(name);
+      ActivityLog.instance.downloaded(name);
       await SharePlus.instance.share(ShareParams(
         files: [XFile.fromData(bytes, name: name, mimeType: type)],
         fileNameOverrides: [name],
