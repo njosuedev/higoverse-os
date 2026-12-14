@@ -5,8 +5,11 @@
 // the income from tax clients. A salary can't be paid twice for a month (the
 // server refuses going over it). Names and salaries live only in the database.
 
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { Banknote, Check, Download, Loader2, Pencil, Plus, Receipt, RefreshCw, Trash2, UserPlus, Users, X } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  Banknote, Building2, Car, Check, CreditCard, Download, Ellipsis, Landmark, Laptop, Loader2, Megaphone, Pencil, Plus, Receipt,
+  RefreshCw, Trash2, UserPlus, Users, Wifi, X, Zap,
+} from "lucide-react";
 import {
   HV_CATEGORIES, deleteHvEmployee, deleteHvExpense, getHvEmployees, getHvExpenses, getHvSummary, payHvSalaries,
   saveHvEmployee, saveHvExpense, type HvCategory, type HvEmployee, type HvExpense, type HvSummary,
@@ -54,34 +57,91 @@ function Dialog({ title, onClose, busy, children }: { title: string; onClose: ()
 
 // ── Record or correct an expense ─────────────────────────────────────────────
 
-function ExpenseDialog({ t, period, start, employees, owedLeft, onClose, onSaved }: {
-  t: T; period: string; start: HvExpense | Partial<HvExpense>; employees: HvEmployee[];
+const CAT_ICONS: Record<HvCategory, React.ComponentType<{ size?: number; className?: string }>> = {
+  salary: Banknote, rent: Building2, internet: Wifi, utilities: Zap, transport: Car,
+  equipment: Laptop, marketing: Megaphone, tax: Landmark, fees: CreditCard, other: Ellipsis,
+};
+const METHODS: { key: "mtn" | "bank" | "cash"; label: string }[] = [
+  { key: "mtn", label: "MTN MoMo" }, { key: "bank", label: "Bank" }, { key: "cash", label: "Cash" },
+];
+const prevMonth = (p: string) => {
+  const [y, m] = p.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 2, 1)).toISOString().slice(0, 7);
+};
+const same = (a?: string | null, b?: string | null) => (a ?? "").trim().toLowerCase() === (b ?? "").trim().toLowerCase();
+
+function ExpenseDialog({ t, period, start, employees, rows, owedLeft, onClose, onSaved, onSavedNext }: {
+  t: T; period: string; start: HvExpense | Partial<HvExpense>; employees: HvEmployee[]; rows: HvExpense[];
   owedLeft: (employeeId: string, period: string) => number | null; onClose: () => void; onSaved: () => void;
+  onSavedNext: (what: string) => Promise<void>;
 }) {
   const editing = "id" in start && start.id ? (start as HvExpense) : null;
-  const [f, setF] = useState({
+  const [f, setF] = useState(() => ({
     period: start.period ?? period, category: (start.category ?? "rent") as HvCategory, employee_id: start.employee_id ?? "",
-    description: start.description ?? "", amount: start.amount ? String(start.amount) : "", spent_on: start.spent_on ?? dayIn(period),
+    description: start.description ?? "", amount: start.amount ? String(start.amount) : "",
+    spent_on: start.spent_on ?? dayIn(start.period ?? period),
     method: (start.method ?? "mtn") as "" | "cash" | "mtn" | "bank", reference: start.reference ?? "", notes: start.notes ?? "",
-  });
+  }));
+  const [monthTouched, setMonthTouched] = useState(!!editing);
+  const [more, setMore] = useState(!!(start.reference || start.notes));
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<{ field?: string; text: string } | null>(null);
+  const [last, setLast] = useState<HvExpense[]>([]);
+  const amountRef = useRef<HTMLInputElement>(null);
+  const descRef = useRef<HTMLInputElement>(null);
   const salary = f.category === "salary";
   // A salary: what's left to pay that person for the month (this payment excluded while correcting it).
   const left = salary && f.employee_id ? owedLeft(f.employee_id, f.period) : null;
   const room = left === null ? null : left + (editing && editing.employee_id === f.employee_id && editing.period === f.period ? editing.amount : 0);
 
+  // Last month's costs, to repeat in one tap (rent, internet… come back every month).
+  useEffect(() => {
+    if (editing) return;
+    let live = true;
+    getHvExpenses(prevMonth(period)).then((r) => { if (live) setLast(r.filter((x) => x.category !== "salary")); }).catch(() => {});
+    return () => { live = false; };
+  }, [editing, period]);
+  const repeatable = last.filter((x, i) => !rows.some((r) => r.category === x.category && same(r.description, x.description))
+    && last.findIndex((y) => y.category === x.category && same(y.description, x.description)) === i).slice(0, 6);
+  const known = useMemo(() => Array.from(new Set([...rows, ...last]
+    .filter((x) => x.category === f.category && x.description).map((x) => x.description as string))), [rows, last, f.category]);
+
+  const focusLater = (el: React.RefObject<HTMLInputElement | null>) => setTimeout(() => el.current?.focus(), 0);
+  function pickCategory(c: HvCategory) {
+    setF((x) => ({ ...x, category: c, employee_id: c === "salary" ? x.employee_id : "" }));
+    setError(null);
+    if (c !== "salary") focusLater(descRef);
+  }
   function pickEmployee(id: string) {
-    const l = id ? owedLeft(id, f.period) : null;
+    const l = owedLeft(id, f.period);
     setF((x) => ({ ...x, employee_id: id, amount: !editing && l && l > 0 ? String(l) : x.amount }));
+    setError(null);
+    focusLater(amountRef);
+  }
+  function repeat(x: HvExpense) {
+    setF((v) => ({ ...v, category: x.category, description: x.description ?? "", amount: String(x.amount),
+      method: (x.method ?? v.method) as typeof v.method, employee_id: "" }));
+    setError(null);
+    focusLater(amountRef);
+  }
+  function setDate(d: string) {
+    // The month follows the payment date, unless set by hand (or a salary, which is for a given month).
+    setF((x) => ({ ...x, spent_on: d, period: !monthTouched && !salary && d ? d.slice(0, 7) : x.period }));
+  }
+  function describe(text: string) {
+    // A cost seen before fills its usual amount.
+    const prior = [...rows, ...last].find((x) => x.category === f.category && same(x.description, text));
+    setF((x) => ({ ...x, description: text, amount: prior && !x.amount ? String(prior.amount) : x.amount }));
   }
 
-  async function save() {
+  async function save(next: boolean) {
     const amount = Number(f.amount);
-    if (salary && !f.employee_id) { setError(t("hvx.err_employee")); return; }
-    if (!salary && !f.description.trim()) { setError(t("hvx.err_description")); return; }
-    if (!(amount > 0)) { setError(t("hvx.err_amount")); return; }
-    if (room !== null && amount > room + 0.005) { setError(t("hvx.err_over").replace("{left}", money(room))); return; }
+    if (salary && !f.employee_id) { setError({ field: "employee", text: t("hvx.err_employee") }); return; }
+    if (!salary && !f.description.trim()) { setError({ field: "description", text: t("hvx.err_description") }); descRef.current?.focus(); return; }
+    if (!(amount > 0)) { setError({ field: "amount", text: t("hvx.err_amount") }); amountRef.current?.focus(); return; }
+    if (room !== null && amount > room + 0.005) {
+      setError({ field: "amount", text: t("hvx.err_over").replace("{left}", money(room)) }); amountRef.current?.focus(); return;
+    }
     setBusy(true); setError(null);
     try {
       await saveHvExpense(editing?.id ?? null, {
@@ -89,67 +149,162 @@ function ExpenseDialog({ t, period, start, employees, owedLeft, onClose, onSaved
         description: f.description.trim() || null, amount, spent_on: f.spent_on, method: (f.method || null) as Method,
         reference: f.reference.trim() || null, notes: f.notes.trim() || null,
       });
-      onSaved();
-    } catch (e) { setError(e instanceof Error ? e.message : t("common.error")); }
+      if (!next) { onSaved(); return; }
+      const what = salary ? employees.find((e) => e.id === f.employee_id)?.name ?? "" : f.description.trim();
+      await onSavedNext(`${what} · Rwf ${money(amount)}`);
+      // Same month, date, category and payment method: only what changes is cleared.
+      setF((x) => ({ ...x, employee_id: "", description: "", amount: "", reference: "", notes: "" }));
+      if (!salary) focusLater(descRef);
+    } catch (e) { setError({ text: e instanceof Error ? e.message : t("common.error") }); }
     finally { setBusy(false); }
   }
 
   const working = employees.filter((e) => e.id === f.employee_id || (owedLeft(e.id, f.period) ?? -1) >= 0);
+  const bad = (k: string) => (error?.field === k ? "border-red-400 bg-red-50/40" : "");
+  const label = "mb-1 block text-[11px] font-medium text-slate-500";
   return (
     <Dialog title={t(editing ? "hvx.edit_expense" : "hvx.add_expense")} onClose={onClose} busy={busy}>
-      {error && <p className="mx-4 mt-3 rounded-lg bg-red-50 px-3 py-2 text-xs text-red-700">{error}</p>}
-      <div className="grid grid-cols-2 gap-2 p-4">
-        <Field label={t("hvx.category")}>
-          <select className={input} value={f.category} onChange={(e) => setF({ ...f, category: e.target.value as HvCategory })}>
-            {HV_CATEGORIES.map((c) => <option key={c} value={c}>{t(`hvx.cat_${c}`)}</option>)}
-          </select>
-        </Field>
-        <Field label={t("hvx.month")}>
-          <input type="month" className={input} value={f.period} onChange={(e) => e.target.value && setF({ ...f, period: e.target.value })} />
-        </Field>
+      <form onSubmit={(e) => { e.preventDefault(); void save(false); }} className="space-y-3 p-4">
+        {/* What kind of cost */}
+        <div>
+          <span className={label}>{t("hvx.category")}</span>
+          <div className="grid grid-cols-5 gap-1.5">
+            {HV_CATEGORIES.map((c) => {
+              const Icon = CAT_ICONS[c]; const on = f.category === c;
+              return (
+                <button key={c} type="button" onClick={() => pickCategory(c)} aria-pressed={on} title={t(`hvx.cat_${c}`)}
+                  className={`flex min-w-0 flex-col items-center gap-1 rounded-lg border px-1 py-2 text-[10.5px] font-medium leading-tight transition ${
+                    on ? "border-[#0a66c2] bg-blue-50 text-[#0a66c2]" : "border-slate-200 text-slate-600 hover:bg-slate-50"}`}>
+                  <Icon size={16} />
+                  <span className="w-full truncate text-center">{t(`hvx.cat_${c}`)}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Repeat a cost from last month */}
+        {!editing && !salary && repeatable.length > 0 && (
+          <div>
+            <span className={label}>{t("hvx.last_month")}</span>
+            <div className="flex flex-wrap gap-1.5">
+              {repeatable.map((x) => (
+                <button key={x.id} type="button" onClick={() => repeat(x)}
+                  className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11.5px] text-slate-700 hover:border-[#0a66c2] hover:bg-blue-50">
+                  {x.description} · <span className="font-semibold tabular-nums">{money(x.amount)}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Who or what */}
         {salary ? (
-          <Field label={t("hvx.employee")} wide>
-            <select className={input} value={f.employee_id} onChange={(e) => pickEmployee(e.target.value)}>
-              <option value="">{t("hvx.choose_employee")}</option>
-              {working.map((e) => <option key={e.id} value={e.id}>{e.name}{e.position ? ` · ${e.position}` : ""}</option>)}
-            </select>
-          </Field>
+          <div>
+            <span className={label}>{t("hvx.employee")}</span>
+            {working.length === 0 ? (
+              <p className="rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-500">{t("hvx.no_employees")}</p>
+            ) : (
+              <div className={`max-h-44 divide-y divide-slate-100 overflow-y-auto rounded-lg border ${error?.field === "employee" ? "border-red-400" : "border-slate-200"}`}>
+                {working.map((e) => {
+                  const l = owedLeft(e.id, f.period) ?? 0; const on = f.employee_id === e.id;
+                  const done = l <= 0 && !(editing && editing.employee_id === e.id);
+                  return (
+                    <button key={e.id} type="button" disabled={done} onClick={() => pickEmployee(e.id)} aria-pressed={on}
+                      className={`flex w-full items-center gap-2 px-3 py-2 text-left text-sm ${on ? "bg-blue-50" : "hover:bg-slate-50"} disabled:opacity-50`}>
+                      <span className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full border ${on ? "border-[#0a66c2] bg-[#0a66c2] text-white" : "border-slate-300"}`}>
+                        {on && <Check size={10} />}
+                      </span>
+                      <span className="min-w-0 flex-1 truncate">
+                        <span className="font-medium text-slate-800">{e.name}</span>
+                        {e.position && <span className="text-xs text-slate-500"> · {e.position}</span>}
+                      </span>
+                      <span className={`shrink-0 text-[11px] font-semibold tabular-nums ${done ? "text-emerald-700" : "text-slate-600"}`}>
+                        {done ? t("hvx.st_paid") : t("hvx.left_amount").replace("{left}", money(l))}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
         ) : (
-          <Field label={t("hvx.description")} wide>
-            <input className={input} value={f.description} maxLength={255} placeholder={t("hvx.description_hint")}
-              onChange={(e) => setF({ ...f, description: e.target.value })} />
+          <Field label={t("hvx.description")}>
+            <input ref={descRef} className={`${input} ${bad("description")}`} value={f.description} maxLength={255} autoFocus={!editing}
+              placeholder={t("hvx.description_hint")} list="hvx-known" onChange={(e) => describe(e.target.value)} />
+            <datalist id="hvx-known">{known.map((d) => <option key={d} value={d} />)}</datalist>
           </Field>
         )}
+
+        {/* How much */}
         <Field label={t("hvx.amount")}>
-          <AmountInput className={input} value={f.amount} onChange={(e) => setF({ ...f, amount: e.target.value })} />
-        </Field>
-        <Field label={t("hvx.spent_on")}>
-          <input type="date" className={input} value={f.spent_on} onChange={(e) => setF({ ...f, spent_on: e.target.value })} />
-        </Field>
-        <Field label={t("hvx.method")}>
-          <select className={input} value={f.method} onChange={(e) => setF({ ...f, method: e.target.value as typeof f.method })}>
-            <option value="mtn">MTN MoMo</option><option value="bank">Bank</option><option value="cash">Cash</option><option value="">-</option>
-          </select>
-        </Field>
-        <Field label={t("hvx.reference")}>
-          <input className={input} value={f.reference} maxLength={100} onChange={(e) => setF({ ...f, reference: e.target.value })} />
-        </Field>
-        <Field label={t("hvx.notes")} wide>
-          <input className={input} value={f.notes} maxLength={1000} onChange={(e) => setF({ ...f, notes: e.target.value })} />
+          <AmountInput ref={amountRef} value={f.amount} inputMode="numeric" autoFocus={!!editing}
+            className={`h-12 w-full rounded-lg border border-slate-200 px-3 text-xl font-bold tabular-nums focus:outline-none focus:border-[#0a66c2] ${bad("amount")}`}
+            onChange={(e) => setF({ ...f, amount: e.target.value })} />
         </Field>
         {room !== null && (
-          <p className={`col-span-2 rounded-lg px-3 py-2 text-xs ${room > 0 ? "bg-blue-50 text-blue-800" : "bg-emerald-50 text-emerald-800"}`}>
+          <p className={`-mt-1.5 text-xs ${room > 0 ? "text-blue-800" : "text-emerald-700"}`}>
             {room > 0 ? t("hvx.salary_left").replace("{left}", money(room)) : t("hvx.salary_paid")}
           </p>
         )}
-        <div className="col-span-2 flex justify-end gap-2 pt-1">
-          <button onClick={onClose} disabled={busy} className={btn}>{t("common.cancel")}</button>
-          <button onClick={() => void save()} disabled={busy || (room !== null && room <= 0)} className={primary}>
+
+        {/* Paid by */}
+        <div>
+          <span className={label}>{t("hvx.method")}</span>
+          <div className="grid grid-cols-3 gap-1.5">
+            {METHODS.map((m) => (
+              <button key={m.key} type="button" aria-pressed={f.method === m.key}
+                onClick={() => setF({ ...f, method: f.method === m.key ? "" : m.key })}
+                className={`h-9 rounded-lg border text-xs font-semibold ${f.method === m.key
+                  ? "border-[#0a66c2] bg-blue-50 text-[#0a66c2]" : "border-slate-200 text-slate-600 hover:bg-slate-50"}`}>
+                {m.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* When */}
+        <div className="grid grid-cols-2 gap-2">
+          <Field label={t("hvx.spent_on")}>
+            <input type="date" className={input} value={f.spent_on} onChange={(e) => setDate(e.target.value)} />
+          </Field>
+          <Field label={t("hvx.month")}>
+            <input type="month" className={input} value={f.period}
+              onChange={(e) => { if (e.target.value) { setMonthTouched(true); setF({ ...f, period: e.target.value }); } }} />
+          </Field>
+        </div>
+
+        {/* Reference and notes, when needed */}
+        {more ? (
+          <div className="grid grid-cols-2 gap-2">
+            <Field label={t("hvx.reference")}>
+              <input className={input} value={f.reference} maxLength={100} onChange={(e) => setF({ ...f, reference: e.target.value })} />
+            </Field>
+            <Field label={t("hvx.notes")}>
+              <input className={input} value={f.notes} maxLength={1000} onChange={(e) => setF({ ...f, notes: e.target.value })} />
+            </Field>
+          </div>
+        ) : (
+          <button type="button" onClick={() => setMore(true)} className="flex items-center gap-1 text-xs font-medium text-[#0a66c2] hover:underline">
+            <Plus size={12} /> {t("hvx.more")}
+          </button>
+        )}
+
+        {error && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-xs text-red-700">{error.text}</p>}
+
+        <div className="flex flex-wrap justify-end gap-2 border-t border-slate-100 pt-3">
+          <button type="button" onClick={onClose} disabled={busy} className={`${btn} mr-auto`}>{t("common.cancel")}</button>
+          {!editing && (
+            <button type="button" onClick={() => void save(true)} disabled={busy || (room !== null && room <= 0)} className={btn}>
+              {t("hvx.save_next")}
+            </button>
+          )}
+          <button type="submit" disabled={busy || (room !== null && room <= 0)} className={primary}>
             {busy ? <Loader2 size={13} className="animate-spin" /> : editing ? <Check size={13} /> : <Plus size={13} />}
             {t(editing ? "hvx.save" : "hvx.record")}
           </button>
         </div>
-      </div>
+      </form>
     </Dialog>
   );
 }
@@ -486,8 +641,9 @@ export default function HigoverseExpenses({ t }: { t: T }) {
       </div>
 
       {expense && (
-        <ExpenseDialog t={t} period={period} start={expense} employees={employees} owedLeft={owedLeft}
-          onClose={() => setExpense(null)} onSaved={() => { setExpense(null); void load(); }} />
+        <ExpenseDialog t={t} period={period} start={expense} employees={employees} rows={rows ?? []} owedLeft={owedLeft}
+          onClose={() => setExpense(null)} onSaved={() => { setExpense(null); void load(); }}
+          onSavedNext={async (what) => { setNotice(t("hvx.saved_next").replace("{what}", what)); await load(); }} />
       )}
       {employee && (
         <EmployeeDialog t={t} start={employee === "new" ? null : employee}

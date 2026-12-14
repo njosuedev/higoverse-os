@@ -264,7 +264,7 @@ def list_expenses(period: Optional[str] = None, db: Session = Depends(get_db), _
     period = _period(period) if period else date.today().strftime("%Y-%m")
     names = {e.id: e.name for e in db.query(HvEmployee).all()}
     rows = db.query(HvExpense).filter(HvExpense.period == period) \
-        .order_by(HvExpense.spent_on.desc(), HvExpense.created_at.desc()).all()
+        .order_by(HvExpense.created_at.desc(), HvExpense.spent_on.desc()).all()  # the newest recorded first
     return {"success": True, "data": [_fmt(x, names) for x in rows]}
 
 
