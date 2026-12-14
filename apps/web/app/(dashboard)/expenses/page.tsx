@@ -205,6 +205,10 @@ export default function ExpenseManagementPage() {
   const shownCategories = viewOnly ? ALL_CATEGORIES.filter((c) => c !== "salaries") : ALL_CATEGORIES;
   const canCorrect = CORRECTION_ROLES.has(user?.role ?? "") && !viewOnly;
   const [moving, setMoving] = useState<{ e: Expense; source: IncomeSource; reason: string } | null>(null);
+  // Car companies: move expenses recorded on the wrong side (Rwanda / Abroad), one or many at once.
+  const canMoveScope = isCar && !viewOnly;
+  const [picked, setPicked] = useState<Set<string>>(() => new Set());
+  const [scopeBusy, setScopeBusy] = useState(false);
   const [movingBusy, setMovingBusy] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
   async function confirmMove() {
@@ -797,6 +801,7 @@ export default function ExpenseManagementPage() {
       const res = await expenseRequest(`/expenses?${params}`);
       setExpenses(res?.data?.items || []);
       setTotal(res?.data?.total || 0);
+      setPicked(new Set());
     } catch (err) { console.error(err); }
   }
 
@@ -996,6 +1001,31 @@ export default function ExpenseManagementPage() {
       await showAlert(t("common.error_title"), apiError(err, err instanceof Error ? err.message : t("common.something_wrong")));
     } finally { setSubmitting(false); }
   }
+
+  /** Puts [ids] under Rwanda or Abroad (several at once: asks first). */
+  async function moveScope(ids: string[], to: "rwanda" | "abroad") {
+    if (!ids.length || scopeBusy) return;
+    const where = t(to === "abroad" ? "scope.abroad_short" : "scope.rwanda_short");
+    const action = t(to === "abroad" ? "scope.move_to_abroad" : "scope.move_to_rwanda");
+    if (ids.length > 1) {
+      const ok = await showConfirm(action, t("scope.move_confirm").replace("{n}", String(ids.length)).replace("{where}", where), action);
+      if (!ok) return;
+    }
+    setScopeBusy(true);
+    try {
+      const res = await expenseRequest("/expenses/scope", { method: "POST", body: JSON.stringify({ ids, scope: to }) });
+      const n = res?.data?.moved ?? ids.length;
+      notify(t("scope.moved").replace("{n}", String(n)).replace("{where}", where), "success");
+      setPicked(new Set());
+      await loadAll(true);
+    } catch (err) { notify(apiError(err, t("common.something_wrong"))); }
+    finally { setScopeBusy(false); }
+  }
+  const togglePick = (id: string) => setPicked((p) => {
+    const n = new Set(p);
+    if (n.has(id)) n.delete(id); else n.add(id);
+    return n;
+  });
 
   async function deleteExpense(id: string) {
     const ok = await showConfirm(
@@ -1278,10 +1308,46 @@ export default function ExpenseManagementPage() {
             </div>
           )}
 
+          {canMoveScope && picked.size > 0 && (() => {
+            const chosen = filteredExpenses.filter((e) => picked.has(e.id));
+            const inRwanda = chosen.filter((e) => e.scope !== "abroad").map((e) => e.id);
+            const abroad = chosen.filter((e) => e.scope === "abroad").map((e) => e.id);
+            return (
+              <div className="flex flex-wrap items-center gap-2 border-b border-indigo-100 bg-indigo-50/70 px-4 py-1.5 text-xs text-indigo-900">
+                <span className="font-semibold">{t("scope.selected").replace("{n}", String(picked.size))}</span>
+                {inRwanda.length > 0 && (
+                  <button onClick={() => void moveScope(inRwanda, "abroad")} disabled={scopeBusy}
+                    className="flex items-center gap-1 rounded-md bg-indigo-600 px-2.5 py-1 font-semibold text-white hover:bg-indigo-700 disabled:opacity-50">
+                    {scopeBusy ? <RefreshCw size={11} className="animate-spin" /> : <Globe2 size={11} />}
+                    {t("scope.move_to_abroad")} ({inRwanda.length})
+                  </button>
+                )}
+                {abroad.length > 0 && (
+                  <button onClick={() => void moveScope(abroad, "rwanda")} disabled={scopeBusy}
+                    className="flex items-center gap-1 rounded-md bg-[#0a66c2] px-2.5 py-1 font-semibold text-white hover:opacity-90 disabled:opacity-50">
+                    {scopeBusy ? <RefreshCw size={11} className="animate-spin" /> : <Landmark size={11} />}
+                    {t("scope.move_to_rwanda")} ({abroad.length})
+                  </button>
+                )}
+                <button onClick={() => setPicked(new Set())} className="ml-auto flex items-center gap-1 text-indigo-700 hover:underline">
+                  <X size={11} /> {t("scope.clear_selection")}
+                </button>
+              </div>
+            );
+          })()}
+
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
                 <tr className="bg-slate-50 border-b border-slate-200">
+                  {canMoveScope && (
+                    <th className="w-7 pl-3 pr-0 py-1.5">
+                      <input type="checkbox" aria-label={t("scope.select_page")} title={t("scope.select_page")}
+                        className="h-3.5 w-3.5 accent-[#0a66c2] align-middle"
+                        checked={filteredExpenses.length > 0 && filteredExpenses.every((e) => picked.has(e.id))}
+                        onChange={(ev) => setPicked(ev.target.checked ? new Set(filteredExpenses.map((e) => e.id)) : new Set())} />
+                    </th>
+                  )}
                   {[
                     t("expenses.col_date"),
                     t("expenses.col_title"),
@@ -1304,7 +1370,13 @@ export default function ExpenseManagementPage() {
                   const d = e.expense_date ? new Date(e.expense_date) : null;
                   const colors = CATEGORY_COLORS[e.category] || CATEGORY_COLORS.other;
                   return (
-                    <tr key={e.id} className="hover:bg-slate-50/60 transition-colors">
+                    <tr key={e.id} className={`transition-colors ${picked.has(e.id) ? "bg-indigo-50/50" : "hover:bg-slate-50/60"}`}>
+                      {canMoveScope && (
+                        <td className="w-7 pl-3 pr-0 py-1">
+                          <input type="checkbox" aria-label={`${t("scope.select_row")} ${e.title}`} checked={picked.has(e.id)}
+                            onChange={() => togglePick(e.id)} className="h-3.5 w-3.5 accent-[#0a66c2] align-middle" />
+                        </td>
+                      )}
                       <td className="px-2.5 py-1 whitespace-nowrap">
                         {d ? (
                           <div>
@@ -1377,6 +1449,19 @@ export default function ExpenseManagementPage() {
                       </td>
                       <td className="px-2.5 py-1">
                         {!viewOnly && <div className="flex items-center gap-1">
+                          {canMoveScope && (() => {
+                            const to = e.scope === "abroad" ? "rwanda" : "abroad";
+                            const label = t(to === "abroad" ? "scope.move_to_abroad" : "scope.move_to_rwanda");
+                            return (
+                              <button onClick={() => void moveScope([e.id], to)} disabled={scopeBusy} title={label} aria-label={label}
+                                className={`flex items-center gap-0.5 whitespace-nowrap px-1.5 py-0.5 rounded border text-[11px] font-medium transition disabled:opacity-40 ${to === "abroad"
+                                  ? "border-indigo-200 text-indigo-700 hover:bg-indigo-50"
+                                  : "border-sky-200 text-[#0a66c2] hover:bg-sky-50"}`}>
+                                {to === "abroad" ? <Globe2 size={9} /> : <Landmark size={9} />}
+                                → {t(to === "abroad" ? "scope.abroad_short" : "scope.rwanda_short")}
+                              </button>
+                            );
+                          })()}
                           <button onClick={() => openEdit(e)} title={t("common.edit")} aria-label={t("common.edit")}
                             className="flex items-center gap-0.5 px-1.5 py-0.5 rounded border border-slate-200 text-slate-600 hover:border-[#0a66c2] hover:bg-[#EBF2FD] hover:text-[#0a66c2] transition text-[11px] font-medium">
                             <Pencil size={9} /> {t("common.edit")}

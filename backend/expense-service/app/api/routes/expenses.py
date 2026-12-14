@@ -5,6 +5,8 @@ from typing import List
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from typing import Literal
 
+from pydantic import BaseModel, Field
+
 from sqlalchemy import and_, func, or_
 from sqlalchemy.orm import Session
 
@@ -495,6 +497,40 @@ def get_expense(
     user: dict = Depends(require_expense_access),
 ):
     return {"success": True, "data": _fmt(_get_or_404(db, expense_id, user["shop_id"], user), include_proof=True)}
+
+
+# ─────────────────────────────────────────
+# MOVE EXPENSES BETWEEN RWANDA AND ABROAD
+# ─────────────────────────────────────────
+
+class ScopeMove(BaseModel):
+    ids: List[str] = Field(min_length=1, max_length=500)
+    scope: Scope
+
+
+@router.post("/scope")
+def move_scope(
+    payload: ScopeMove,
+    db: Session = Depends(get_db),
+    user: dict = Depends(require_expense_access),
+):
+    """Puts several expenses under Rwanda or Abroad at once (a car company
+    fixing what was recorded on the wrong side). All of them or none: an id
+    that isn't this shop's (or is hidden from this user) refuses the lot."""
+    ids = list(dict.fromkeys(payload.ids))
+    rows = _visible(
+        db.query(Expense).filter(Expense.shop_id == user["shop_id"], Expense.id.in_(ids)), user,
+    ).all()
+    if len(rows) != len(ids):
+        raise HTTPException(status_code=404, detail="Some of these expenses were not found.")
+    value = "abroad" if payload.scope == "abroad" else None
+    moved = 0
+    for e in rows:
+        if (e.scope == "abroad") != (value == "abroad"):
+            e.scope = value
+            moved += 1
+    db.commit()
+    return {"success": True, "message": f"{moved} expenses moved", "data": {"moved": moved, "scope": payload.scope}}
 
 
 # ─────────────────────────────────────────
