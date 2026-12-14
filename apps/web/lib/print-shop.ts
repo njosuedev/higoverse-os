@@ -4,6 +4,7 @@ import { getMyShop } from "@/lib/shop-api";
 import { decodeShopHumanInfo, formatPublicAddress } from "@/lib/product-meta";
 import { prettyPhone, shopTin } from "@/lib/company";
 import type { PrintShop } from "@/lib/proforma-print";
+import { pdfDateTime, pt } from "@/lib/pdf-i18n";
 
 /** The company's details for the top of exported documents (as on pay slips). */
 export async function getPrintShop(): Promise<PrintShop> {
@@ -94,7 +95,7 @@ export function pdfCompanyHeader(doc: PdfDoc, shop: PrintShop, logo: PdfImage, t
   doc.setFont("helvetica", "normal");
   doc.setFontSize(8);
   doc.text(subtitle, PW - 14, 19, { align: "right" });
-  doc.text(`Generated: ${new Date().toLocaleString()}`, PW - 14, 23.5, { align: "right" });
+  doc.text(pt("pdf.generated", { date: pdfDateTime() }), PW - 14, 23.5, { align: "right" });
   y = Math.max(y, logo ? 30 : 24, 24) + 3;
   doc.setDrawColor(19, 114, 230);
   doc.setLineWidth(0.4);
@@ -111,7 +112,7 @@ export function companySheet(
   const top: string[][] = [
     ...(shop.name ? [[shop.name.toUpperCase()], ...printShopLines(shop).map((l) => [l]), []] : []),
     [title.toUpperCase()],
-    [`${subtitle}  |  Generated: ${new Date().toLocaleString()}`],
+    [`${subtitle}  |  ${pt("pdf.generated", { date: pdfDateTime() })}`],
     [],
   ];
   const ws = XLSX.utils.aoa_to_sheet(top);
@@ -124,6 +125,7 @@ export function companySheet(
   return ws;
 }
 
-/** "Period: 2026-10-01 to 2026-10-24" (plain "to": PDF fonts have no arrow). */
+/** "Period: 2026-10-01 to 2026-10-24" in the app's language (plain "to":
+ *  PDF fonts have no arrow). */
 export const periodText = (from: string, to: string) =>
-  from || to ? `Period: ${from || "start"} to ${to || "today"}` : "Period: all time";
+  from || to ? pt("pdf.period", { from: from || pt("pdf.start"), to: to || pt("pdf.today") }) : pt("pdf.period_all");

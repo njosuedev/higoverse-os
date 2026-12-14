@@ -401,7 +401,11 @@ Future<Uint8List> receiptPdf(List<Map<String, dynamic>> sales, Session s, T t,
   pw.ThemeData? theme;
   try {
     Future<pw.Font> font(Future<pw.Font> f) => f.timeout(const Duration(seconds: 6));
-    theme = pw.ThemeData.withFont(base: await font(PdfGoogleFonts.notoSansRegular()), bold: await font(PdfGoogleFonts.notoSansBold()));
+    theme = pw.ThemeData.withFont(
+        base: await font(PdfGoogleFonts.notoSansRegular()),
+        bold: await font(PdfGoogleFonts.notoSansBold()),
+        // Chinese words (and Chinese product names) need their own font.
+        fontFallback: [if (t.lang == 'zh') await font(PdfGoogleFonts.notoSansSCRegular())]);
   } catch (_) {}
   final doc = pw.Document(theme: theme, author: s.shop?.name ?? 'Higoverse');
   final total = sales.fold<num>(0, (a, x) => a + _n(x['total_amount']));

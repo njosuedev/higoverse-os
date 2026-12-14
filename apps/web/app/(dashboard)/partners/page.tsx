@@ -8,6 +8,7 @@ import { partnerRequest } from "@/lib/supplier-api";
 import { itemRequest } from "@/lib/product-api";
 import { useAutoRefresh, useDebounce } from "@/lib/hooks";
 import { useLanguage } from "@/lib/language-context";
+import { pdfInLanguage, pt } from "@/lib/pdf-i18n";
 import Pagination from "@/app/components/ui/Pagination";
 import {
   Plus, Trash2, Pencil, X, UserCheck, Activity, Package, ShoppingCart, Building2, Phone, Mail, MapPin, Download, Upload, FileSpreadsheet, FileText, Users, RefreshCw, Search, Filter, ChevronDown,
@@ -151,15 +152,15 @@ export default function PartnerManagementPage() {
   async function exportPDF() {
     const { jsPDF } = await import("jspdf");
     const { default: autoTable } = await import("jspdf-autotable");
-    const doc = new jsPDF();
+    const doc = await pdfInLanguage(new jsPDF());
     doc.setFontSize(14);
-    doc.text("Partners", 14, 16);
+    doc.text(pt("pdf.partners"), 14, 16);
     autoTable(doc, {
       startY: 22,
-      head: [isCar ? ["Name", "Phone", "Email"] : ["Name", "Type", "Phone", "TIN", "Email"]],
+      head: [isCar ? [pt("pdf.name"), pt("pdf.phone"), pt("pdf.email")] : [pt("pdf.name"), pt("pdf.type"), pt("pdf.phone"), pt("pdf.tin"), pt("pdf.email")]],
       body: filtered.map((p) => isCar ? [p.name, p.phone || "-", p.email || "-"] : [
         p.name,
-        p.partnerType === "supplier" ? "Supplier" : "Customer",
+        p.partnerType === "supplier" ? pt("pdf.supplier") : pt("pdf.customer"),
         p.phone || "-",
         p.tin || "-",
         p.email || "-",
@@ -167,7 +168,7 @@ export default function PartnerManagementPage() {
       styles: { fontSize: 8 },
       headStyles: { fillColor: [19, 114, 230] },
     });
-    await stampPdf(doc, { kind: "partners", title: "Partners", records: filtered.length });
+    await stampPdf(doc, { kind: "partners", title: pt("pdf.partners"), records: filtered.length });
     doc.save("partners.pdf");
   }
 

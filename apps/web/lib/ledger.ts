@@ -10,6 +10,7 @@
 import { saleRequest } from "@/lib/sale-api";
 import { expenseRequest } from "@/lib/expense-api";
 import { companySheet, getPrintShop, imageForPdf, pdfCompanyHeader, periodText } from "@/lib/print-shop";
+import { pdfInLanguage, pdfLang, pt } from "@/lib/pdf-i18n";
 import { stampPdf } from "@/lib/printed-doc";
 
 export interface LedgerLine {
@@ -172,7 +173,10 @@ export async function exportLedgerExcel(gl: GLAccount[], tb: ReturnType<typeof t
 export async function exportLedgerPdf(gl: GLAccount[], tb: ReturnType<typeof trialBalance>, p: { from: string; to: string; currency: string; view: "gl" | "tb" }) {
   const { jsPDF } = await import("jspdf");
   const { default: autoTable } = await import("jspdf-autotable");
-  const doc = new jsPDF({ orientation: p.view === "gl" ? "landscape" : "portrait", unit: "mm", format: "a4" });
+  const doc = await pdfInLanguage(new jsPDF({ orientation: p.view === "gl" ? "landscape" : "portrait", unit: "mm", format: "a4" }));
+  const lang = pdfLang();
+  const acct = (code: string) => accountName(code, lang);
+  const txn = (type: string) => (TXN_LABEL[type] ? pt(`ledger.txn_${type}`) : type);
   const shop = await getPrintShop();
   const logo = await imageForPdf(shop.logo_url);
   const ink: [number, number, number] = [22, 36, 58];
@@ -180,20 +184,20 @@ export async function exportLedgerPdf(gl: GLAccount[], tb: ReturnType<typeof tri
   const n = (v: number) => fmt(v);
 
   if (p.view === "gl") {
-    const startY = pdfCompanyHeader(doc, shop, logo, "General Ledger", `${periodText(p.from, p.to)}  |  ${p.currency}  |  Accrual basis`);
+    const startY = pdfCompanyHeader(doc, shop, logo, pt("ledger.general_ledger"), `${periodText(p.from, p.to)}  |  ${p.currency}  |  ${pt("ledger.accrual")}`);
     type Cell = string | { content: string; colSpan?: number; styles?: Record<string, unknown> };
     const body: Cell[][] = [];
     for (const g of gl) {
-      body.push([{ content: accountName(g.account.code), colSpan: 9, styles: { fontStyle: "bold", fillColor: soft, textColor: ink } }]);
-      body.push(["", "", "", "", "Beginning Balance", "", "", "", n(g.opening) || "0"]);
-      for (const r of g.rows) body.push([r.date, TXN_LABEL[r.type] ?? r.type, r.num, r.name, memoOf(r, p.currency), r.split, n(r.debit), n(r.credit), n(r.balance) || "0"]);
-      body.push([{ content: `Total for ${accountName(g.account.code)}`, colSpan: 6, styles: { fontStyle: "bold" } },
+      body.push([{ content: acct(g.account.code), colSpan: 9, styles: { fontStyle: "bold", fillColor: soft, textColor: ink } }]);
+      body.push(["", "", "", "", pt("ledger.beginning"), "", "", "", n(g.opening) || "0"]);
+      for (const r of g.rows) body.push([r.date, txn(r.type), r.num, r.name, memoOf(r, p.currency), r.split, n(r.debit), n(r.credit), n(r.balance) || "0"]);
+      body.push([{ content: `${pt("ledger.total_for")} ${acct(g.account.code)}`, colSpan: 6, styles: { fontStyle: "bold" } },
         { content: n(g.debit), styles: { fontStyle: "bold" } }, { content: n(g.credit), styles: { fontStyle: "bold" } },
         { content: n(g.closing) || "0", styles: { fontStyle: "bold" } }]);
     }
     autoTable(doc, {
       startY,
-      head: [["Date", "Transaction type", "No.", "Name", "Memo/Description", "Split", "Debit", "Credit", "Balance"]],
+      head: [[pt("ledger.col_date"), pt("ledger.col_type"), pt("ledger.col_num"), pt("ledger.col_name"), pt("ledger.col_memo"), pt("ledger.col_split"), pt("ledger.debit"), pt("ledger.credit"), pt("ledger.balance")]],
       body,
       styles: { fontSize: 6.8, cellPadding: 1.4, overflow: "linebreak" },
       headStyles: { fillColor: ink, textColor: 255, fontStyle: "bold" },
@@ -202,12 +206,12 @@ export async function exportLedgerPdf(gl: GLAccount[], tb: ReturnType<typeof tri
       margin: { left: 10, right: 10 },
     });
   } else {
-    const startY = pdfCompanyHeader(doc, shop, logo, "Trial Balance", `As of ${p.to || stamp()}  |  ${p.currency}`);
+    const startY = pdfCompanyHeader(doc, shop, logo, pt("ledger.trial_balance"), `${pt("ledger.as_of")} ${p.to || stamp()}  |  ${p.currency}`);
     autoTable(doc, {
       startY,
-      head: [["Account", "Type", "Debit", "Credit"]],
-      body: tb.rows.map((r) => [accountName(r.account.code), TYPE_LABEL[r.account.type], n(r.debit), n(r.credit)]),
-      foot: [["TOTAL", "", n(tb.debit) || "0", n(tb.credit) || "0"]],
+      head: [[pt("ledger.account"), pt("ledger.account_type"), pt("ledger.debit"), pt("ledger.credit")]],
+      body: tb.rows.map((r) => [acct(r.account.code), pt(`ledger.type_${r.account.type}`), n(r.debit), n(r.credit)]),
+      foot: [[pt("ledger.total"), "", n(tb.debit) || "0", n(tb.credit) || "0"]],
       styles: { fontSize: 8, cellPadding: 1.8 },
       headStyles: { fillColor: ink, textColor: 255, fontStyle: "bold" },
       footStyles: { fillColor: ink, textColor: 255, fontStyle: "bold" },
@@ -216,7 +220,7 @@ export async function exportLedgerPdf(gl: GLAccount[], tb: ReturnType<typeof tri
     });
   }
   await stampPdf(doc, {
-    kind: "ledger", title: p.view === "gl" ? "General Ledger" : "Trial Balance",
+    kind: "ledger", title: pt(p.view === "gl" ? "ledger.general_ledger" : "ledger.trial_balance"),
     period_from: p.view === "gl" ? p.from || null : null, period_to: p.to || null,
     records: p.view === "gl" ? gl.reduce((s, g) => s + g.rows.length, 0) : tb.rows.length, currency: p.currency,
   });

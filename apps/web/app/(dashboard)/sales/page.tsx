@@ -35,6 +35,7 @@ import { useCanSeeFinancials, useShowsProfit } from "@/lib/permissions";
 import DeepLink from "@/app/components/DeepLink";
 import DateRangeFilter from "@/app/components/ui/DateRangeFilter";
 import { companySheet, getPrintShop, imageForPdf, pdfCompanyHeader, periodText } from "@/lib/print-shop";
+import { pdfDate, pdfInLanguage, pt } from "@/lib/pdf-i18n";
 import {
   ShoppingBag, Filter, Plus, Trash2, Pencil, X, ReceiptText, Printer, Wallet, AlertCircle, CheckCircle2, Phone, ChevronDown, Download, Upload, FileSpreadsheet, FileText, RefreshCw, Search, Info,
   Landmark, Undo2, Loader2,
@@ -764,17 +765,17 @@ function SaleManagementPage() {
   async function exportSalesPDF() {
     const { jsPDF } = await import("jspdf");
     const { default: autoTable } = await import("jspdf-autotable");
-    const doc = new jsPDF({ orientation: "landscape" });
+    const doc = await pdfInLanguage(new jsPDF({ orientation: "landscape" }));
     const shop = await getPrintShop();
-    const startY = pdfCompanyHeader(doc, shop, await imageForPdf(shop.logo_url), "Sales report", periodText(dateFrom, dateTo));
+    const startY = pdfCompanyHeader(doc, shop, await imageForPdf(shop.logo_url), pt("pdf.sales_report"), periodText(dateFrom, dateTo));
     autoTable(doc, {
       startY,
-      head: [["Date", "Product", "Customer", "Payment", "Qty", "Unit Price", "Total", ...(prof ? ["Profit"] : [])]],
+      head: [[pt("pdf.date"), pt("pdf.product"), pt("pdf.customer"), pt("pdf.payment"), pt("pdf.qty"), pt("pdf.unit_price"), pt("pdf.total"), ...(prof ? [pt("pdf.profit")] : [])]],
       body: filtered.map((s) => [
-        s.created_at ? new Date(s.created_at).toLocaleDateString() : "-",
+        s.created_at ? pdfDate(new Date(s.created_at)) : "-",
         s.product_name || productMap[s.product_id]?.name || "-",
         customerMap[s.customer_id || ""]?.name || "-",
-        s.payment_method || "cash",
+        pt(`sales.pm_${s.payment_method || "cash"}`),
         String(s.quantity),
         s.unit_price.toLocaleString(),
         s.total_amount.toLocaleString(),
@@ -784,7 +785,7 @@ function SaleManagementPage() {
       headStyles: { fillColor: [19, 114, 230] },
     });
     await stampPdf(doc, {
-      kind: "sales", title: "Sales report", period_from: dateFrom || null, period_to: dateTo || null,
+      kind: "sales", title: pt("pdf.sales_report"), period_from: dateFrom || null, period_to: dateTo || null,
       records: filtered.length, total: filtered.reduce((s, x) => s + (x.total_amount || 0), 0),
     });
     doc.save("sales.pdf");

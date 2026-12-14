@@ -11,6 +11,7 @@ import { partnerRequest } from "@/lib/supplier-api";
 import { purchaseRequest } from "@/lib/purchase-api";
 import { useAutoRefresh, useDebounce } from "@/lib/hooks";
 import { useLanguage } from "@/lib/language-context";
+import { pdfDate, pdfInLanguage, pt } from "@/lib/pdf-i18n";
 import { useShowsProfit } from "@/lib/permissions";
 import { useShopSettings } from "@/lib/shop-settings-context";
 import Pagination from "@/app/components/ui/Pagination";
@@ -168,14 +169,14 @@ export default function PurchaseManagementPage() {
   async function exportPDF() {
     const { jsPDF } = await import("jspdf");
     const { default: autoTable } = await import("jspdf-autotable");
-    const doc = new jsPDF();
+    const doc = await pdfInLanguage(new jsPDF());
     const shop = await getPrintShop();
     const logo = await imageForPdf(shop.logo_url);
     if (tab === "inventory") {
-      const startY = pdfCompanyHeader(doc, shop, logo, "Inventory", `${paginatedProducts.length} products`);
+      const startY = pdfCompanyHeader(doc, shop, logo, pt("pdf.inventory"), pt("pdf.n_products", { n: paginatedProducts.length }));
       autoTable(doc, {
         startY,
-        head: [isCar ? ["Product", "Cost Price", "Selling Price", "Qty"] : ["Product", "Supplier", "Cost Price", "Selling Price", "Qty"]],
+        head: [[pt("pdf.product"), ...(isCar ? [] : [pt("pdf.supplier")]), pt("pdf.cost_price"), pt("pdf.selling_price"), pt("pdf.qty")]],
         body: paginatedProducts.map((p) => [
           p.name,
           ...(isCar ? [] : [supplierMap[p.supplier_id ?? ""]?.name || "-"]),
@@ -187,12 +188,12 @@ export default function PurchaseManagementPage() {
         headStyles: { fillColor: [19, 114, 230] },
       });
     } else {
-      const startY = pdfCompanyHeader(doc, shop, logo, "Purchase history", periodText(dateFrom, dateTo));
+      const startY = pdfCompanyHeader(doc, shop, logo, pt("pdf.purchase_history"), periodText(dateFrom, dateTo));
       autoTable(doc, {
         startY,
-        head: [isCar ? ["Date", "Product", "Qty Added", "Cost Price", "Total"] : ["Date", "Product", "Supplier", "Qty Added", "Cost Price", "Total"]],
+        head: [[pt("pdf.date"), pt("pdf.product"), ...(isCar ? [] : [pt("pdf.supplier")]), pt("pdf.qty_added"), pt("pdf.cost_price"), pt("pdf.total")]],
         body: purchases.map((p) => [
-          p.created_at ? new Date(p.created_at).toLocaleDateString() : "-",
+          p.created_at ? pdfDate(new Date(p.created_at)) : "-",
           p.product_name,
           ...(isCar ? [] : [supplierMap[p.supplier_id ?? ""]?.name || "-"]),
           String(p.quantity_added),
@@ -204,8 +205,8 @@ export default function PurchaseManagementPage() {
       });
     }
     await stampPdf(doc, tab === "inventory"
-      ? { kind: "inventory", title: "Inventory", records: paginatedProducts.length }
-      : { kind: "purchases", title: "Purchase history", period_from: dateFrom || null, period_to: dateTo || null,
+      ? { kind: "inventory", title: pt("pdf.inventory"), records: paginatedProducts.length }
+      : { kind: "purchases", title: pt("pdf.purchase_history"), period_from: dateFrom || null, period_to: dateTo || null,
           records: purchases.length, total: purchases.reduce((s, p) => s + (p.total_cost || 0), 0) });
     doc.save(`purchases_${tab}.pdf`);
   }

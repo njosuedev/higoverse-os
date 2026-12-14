@@ -401,9 +401,11 @@ function Details({ items, missing }: { items: [string, string][]; missing: strin
 function PrintChoice({ rental, onPick, onWord, onClose }: {
   rental: Rental; onPick: (l: AgreementLang) => void; onWord: (l: AgreementLang) => void; onClose: () => void;
 }) {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
+  // The last language chosen, else the app's own (when the agreement has it).
   let last: string | null = null;
   try { last = localStorage.getItem(LANG_KEY); } catch { /* private mode */ }
+  if (!last && AGREEMENT_LANGS.some((l) => l.code === lang)) last = lang;
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={onClose}>
       <div role="dialog" aria-modal="true" className="w-full max-w-sm rounded-2xl bg-white p-5 shadow-2xl" onClick={(e) => e.stopPropagation()}>

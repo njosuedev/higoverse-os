@@ -6,6 +6,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { isZero } from "@/lib/format";
 import { expenseRequest, expenseUploadProof } from "@/lib/expense-api";
 import { useLanguage } from "@/lib/language-context";
+import { pdfDate, pdfDateTime, pdfInLanguage, pt } from "@/lib/pdf-i18n";
 import { useShopSettings } from "@/lib/shop-settings-context";
 import Pagination from "@/app/components/ui/Pagination";
 import DeepLink from "@/app/components/DeepLink";
@@ -562,7 +563,9 @@ export default function ExpenseManagementPage() {
     const logo = await imageForPdf(shop.logo_url);
     const now  = new Date();
 
-    const doc = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
+    const doc = await pdfInLanguage(new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" }));
+    const cat = (c: string) => pt(`expenses.cat.${c}`);
+    const na = pt("pdf.na");
     const PW  = doc.internal.pageSize.getWidth();
     const PH  = doc.internal.pageSize.getHeight();
 
@@ -616,26 +619,26 @@ export default function ExpenseManagementPage() {
     }
     doc.setFont("helvetica", "bold");
     doc.setFontSize(shop.name ? 11 : 20);
-    doc.text("EXPENSE REPORT", textX, shop.name ? y : 13);
+    doc.text(pt("pdf.expense_report").toUpperCase(), textX, shop.name ? y : 13);
     doc.setFont("helvetica", "normal");
     doc.setFontSize(7.5);
     doc.text(
-      `Period: ${dateFrom || "All time"}  to  ${dateTo || toDateStr(now)}` +
-      (catFilter ? `   |   Category: ${catFilter}` : "") +
-      (shop.name ? `   |   Generated: ${now.toLocaleString()}` : ""),
+      (dateFrom || dateTo ? pt("pdf.period", { from: dateFrom || pt("pdf.start"), to: dateTo || toDateStr(now) }) : pt("pdf.period_all")) +
+      (catFilter ? `   |   ${pt("pdf.category")}: ${cat(catFilter)}` : "") +
+      (shop.name ? `   |   ${pt("pdf.generated", { date: pdfDateTime(now) })}` : ""),
       textX, shop.name ? y + 5 : 20,
     );
-    if (!shop.name) doc.text(`Generated: ${now.toLocaleString()}`, 14, 26);
+    if (!shop.name) doc.text(pt("pdf.generated", { date: pdfDateTime(now) }), 14, 26);
 
     doc.setFont("helvetica", "bold");
     doc.setFontSize(18);
     doc.text(grandTotal.toLocaleString(), PW - 14, 14, { align: "right" });
     doc.setFont("helvetica", "normal");
     doc.setFontSize(8);
-    doc.text(`${currency}  TOTAL EXPENSES`, PW - 14, 20, { align: "right" });
-    doc.text(`${rows.length} records  ·  ${periodLabel}`, PW - 14, 26, { align: "right" });
+    doc.text(`${currency}  ${pt("pdf.total_expenses")}`, PW - 14, 20, { align: "right" });
+    doc.text(`${pt("pdf.records", { n: rows.length })}  ·  ${periodLabelLocalized}`, PW - 14, 26, { align: "right" });
     if (received.length) {
-      doc.text(`Money received, not counted: ${receivedTotal.toLocaleString()} (${received.length})`, PW - 14, 31, { align: "right" });
+      doc.text(pt("pdf.received_not_counted", { amount: receivedTotal.toLocaleString(), n: received.length }), PW - 14, 31, { align: "right" });
     }
 
     // ── Summary cards ────────────────────────────────────────────────────────
@@ -645,10 +648,10 @@ export default function ExpenseManagementPage() {
     const cardW = (PW - 28 - gap * 3) / 4;
 
     const summaryCards = [
-      { label: "TOTAL AMOUNT",   value: grandTotal.toLocaleString(), sub: currency,                          accent: C_BLUE   },
-      { label: "TOTAL RECORDS",  value: String(rows.length),         sub: "expenses",                     accent: C_GREEN  },
-      { label: "TOP CATEGORY",   value: topCat ? topCat[0].toUpperCase() : "-", sub: topCat ? `${topCat[1].total.toLocaleString()} ${currency}` : "", accent: C_ORANGE },
-      { label: "CATEGORIES",     value: String(catEntries.length),   sub: `of ${ALL_CATEGORIES.length}`,  accent: C_SLATE },
+      { label: pt("pdf.card_total_amount"),   value: grandTotal.toLocaleString(), sub: currency,                          accent: C_BLUE   },
+      { label: pt("pdf.card_total_records"), value: String(rows.length), sub: pt("pdf.card_expenses"),                     accent: C_GREEN  },
+      { label: pt("pdf.card_top_category"), value: topCat ? cat(topCat[0]).toUpperCase() : "-", sub: topCat ? `${topCat[1].total.toLocaleString()} ${currency}` : "", accent: C_ORANGE },
+      { label: pt("pdf.card_categories"), value: String(catEntries.length), sub: pt("pdf.of_n", { n: ALL_CATEGORIES.length }),  accent: C_SLATE },
     ];
 
     summaryCards.forEach((card, i) => {
@@ -680,26 +683,26 @@ export default function ExpenseManagementPage() {
     doc.setTextColor(...C_DARK);
     doc.setFont("helvetica", "bold");
     doc.setFontSize(8.5);
-    doc.text("EXPENSE RECORDS", 14, curY);
+    doc.text(pt("pdf.expense_records"), 14, curY);
     curY += 2;
 
     autoTable(doc, {
       startY: curY,
-      head: [["Ref.", "Date", "Title", "Category", `Amount (${currency})`, "Payment", "Bank Name", "Account / Ref", "Receiver Phone", "Notes"]],
+      head: [[pt("pdf.ref"), pt("pdf.date"), pt("pdf.title"), pt("pdf.category"), pt("pdf.amount", { cur: currency }), pt("pdf.payment"), pt("pdf.bank_name"), pt("pdf.account_ref"), pt("pdf.receiver_phone"), pt("pdf.notes")]],
       body: rows.map((e) => {
         const d = e.expense_date ? new Date(e.expense_date) : null;
         return [
-          e.voucher_no || "N/A",
-          d ? toDateStr(d) : "N/A",
+          e.voucher_no || na,
+          d ? toDateStr(d) : na,
           e.title,
-          e.category.charAt(0).toUpperCase() + e.category.slice(1),
+          cat(e.category),
           Number(e.amount).toLocaleString(),
           e.payment_method === "mtn"  ? "MTN MoMo"
-            : e.payment_method === "bank" ? "Bank" : e.payment_method === "cash" ? "Cash" : "N/A",
-          e.bank_name      || "N/A",
-          e.bank_account   || "N/A",
-          e.receiver_phone || "N/A",
-          e.notes ? (e.notes.length > 40 ? e.notes.slice(0, 38) + "…" : e.notes) : "N/A",
+            : e.payment_method === "bank" ? pt("pdf.bank") : e.payment_method === "cash" ? pt("pdf.cash") : na,
+          e.bank_name      || na,
+          e.bank_account   || na,
+          e.receiver_phone || na,
+          e.notes ? (e.notes.length > 40 ? e.notes.slice(0, 38) + "…" : e.notes) : na,
         ];
       }),
       styles:             { fontSize: 6.5, cellPadding: 1.8 },
@@ -724,9 +727,9 @@ export default function ExpenseManagementPage() {
         doc.setFontSize(6.5);
         doc.setTextColor(...C_WHITE);
         doc.setFont("helvetica", "normal");
-        doc.text(`${shop.name || "Higoverse"} · Expense report`, 14, PH - 3.5);
-        doc.text(`Page ${data.pageNumber}`, PW / 2, PH - 3.5, { align: "center" });
-        doc.text(`Generated ${now.toLocaleDateString()}`, PW - 14, PH - 3.5, { align: "right" });
+        doc.text(`${shop.name || "Higoverse"} · ${pt("pdf.expense_report")}`, 14, PH - 3.5);
+        doc.text(pt("pdf.page", { n: data.pageNumber }), PW / 2, PH - 3.5, { align: "center" });
+        doc.text(pt("pdf.generated_short", { date: pdfDate(now) }), PW - 14, PH - 3.5, { align: "right" });
       },
     });
 
@@ -741,18 +744,18 @@ export default function ExpenseManagementPage() {
     doc.setTextColor(...C_DARK);
     doc.setFont("helvetica", "bold");
     doc.setFontSize(8.5);
-    doc.text("CATEGORY BREAKDOWN", 14, breakY);
+    doc.text(pt("pdf.category_breakdown"), 14, breakY);
 
     autoTable(doc, {
       startY: breakY + 2,
-      head: [["Category", `Total (${currency})`, "Records", "% of Total"]],
-      body: catEntries.map(([cat, s]) => [
-        cat.charAt(0).toUpperCase() + cat.slice(1),
+      head: [[pt("pdf.category"), pt("pdf.total_cur", { cur: currency }), pt("pdf.records_col"), pt("pdf.pct_total")]],
+      body: catEntries.map(([c, s]) => [
+        cat(c),
         s.total.toLocaleString(),
         s.count,
         grandTotal > 0 ? `${Math.round((s.total / grandTotal) * 100)}%` : "0%",
       ]),
-      foot: [["Grand Total", grandTotal.toLocaleString(), rows.length, "100%"]],
+      foot: [[pt("pdf.grand_total"), grandTotal.toLocaleString(), rows.length, "100%"]],
       styles:     { fontSize: 7, cellPadding: 2 },
       headStyles: { fillColor: C_DARK, textColor: C_WHITE, fontStyle: "bold" },
       footStyles: { fillColor: C_BLUE, textColor: C_WHITE, fontStyle: "bold" },
@@ -767,7 +770,7 @@ export default function ExpenseManagementPage() {
     });
 
     await stampPdf(doc, {
-      kind: "expenses", title: `Expense report · ${periodLabel}`, period_from: dateFrom || null, period_to: dateTo || null,
+      kind: "expenses", title: `${pt("pdf.expense_report")} · ${periodLabelLocalized}`, period_from: dateFrom || null, period_to: dateTo || null,
       records: rows.length, total: grandTotal, currency,
     });
     doc.save(`expense_report_${toDateStr(now)}.pdf`);

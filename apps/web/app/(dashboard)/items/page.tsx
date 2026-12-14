@@ -11,6 +11,7 @@ import { itemRequest } from "@/lib/product-api";
 import { partnerRequest } from "@/lib/supplier-api";
 import { useAutoRefresh, useDebounce } from "@/lib/hooks";
 import { useLanguage } from "@/lib/language-context";
+import { pdfDateTime, pdfInLanguage, pt } from "@/lib/pdf-i18n";
 import { VEHICLE_FIELDS, VEHICLE_ID_FIELDS, carTypeLabel, duplicateVehicle, normalizeVehicleId, parseAttributes, stringifyAttributes, type Attributes } from "@/lib/business-layout";
 import { useShopSettings } from "@/lib/shop-settings-context";
 import { parseImages, shrinkDataUrl } from "@/lib/image";
@@ -468,41 +469,42 @@ function ItemManagementPage() {
       import("jspdf-autotable"),
     ]);
 
-    const doc = new jsPDF({ orientation: "landscape", unit: "pt", format: "a4" });
+    const doc = await pdfInLanguage(new jsPDF({ orientation: "landscape", unit: "pt", format: "a4" }));
     const rows = buildExportRows(all);
+    const status = (s: string) => pt(s === "Out of Stock" ? "pdf.out_of_stock" : s === "Low Stock" ? "pdf.low_stock" : "pdf.in_stock");
 
     doc.setFontSize(14);
     doc.setFont("helvetica", "bold");
-    doc.text("Inventory Report", 40, 40);
+    doc.text(isCar ? pt("pdf.vehicle_stock") : pt("pdf.inventory_report"), 40, 40);
     doc.setFontSize(8);
     doc.setFont("helvetica", "normal");
     doc.setTextColor(120);
-    doc.text(`Exported on ${new Date().toLocaleString()} · ${rows.length} items`, 40, 56);
+    doc.text(pt("pdf.exported_on", { date: pdfDateTime(), n: rows.length }), 40, 56);
     doc.setTextColor(0);
 
     if (isCar) {
       const carRows = buildCarExportRows(all);
       autoTable(doc, {
         startY: 68,
-        head: [Object.keys(carRows[0] ?? {})],
+        head: [Object.keys(carRows[0] ?? {}).map((k) => (k === "Date Added" ? pt("pdf.date_added") : k))],
         body: carRows.map((r) => Object.values(r).map((v) => typeof v === "number" ? v.toLocaleString() : v)),
         styles: { fontSize: 7, cellPadding: 4 },
         headStyles: { fillColor: [10, 102, 194], textColor: 255, fontStyle: "bold", fontSize: 7 },
         alternateRowStyles: { fillColor: [245, 247, 250] },
       });
-      await stampPdf(doc, { kind: "inventory", title: "Vehicle stock", records: carRows.length });
+      await stampPdf(doc, { kind: "inventory", title: pt("pdf.vehicle_stock"), records: carRows.length });
       doc.save(`inventory_${new Date().toISOString().slice(0, 10)}.pdf`);
       return;
     }
 
     autoTable(doc, {
       startY: 68,
-      head: [["#", "Product", "Supplier", "Cost", "Sell", "Margin%", "Qty", "Status", "Unit Profit", "Total Profit", "Date Added"]],
+      head: [["#", pt("pdf.product"), pt("pdf.supplier"), pt("pdf.cost"), pt("pdf.sell"), pt("pdf.margin"), pt("pdf.qty"), pt("pdf.status"), pt("pdf.unit_profit"), pt("pdf.total_profit"), pt("pdf.date_added")]],
       body: rows.map((r) => [
         r["#"], r["Product Name"], r["Supplier"],
         r["Cost Price"].toLocaleString(), r["Selling Price"].toLocaleString(),
         `${r["Margin (%)"] >= 0 ? "+" : ""}${r["Margin (%)"]}%`,
-        r["Quantity"], r["Status"],
+        r["Quantity"], status(r["Status"]),
         r["Unit Profit"].toLocaleString(), r["Total Profit"].toLocaleString(),
         r["Date Added"],
       ]),
@@ -518,7 +520,7 @@ function ItemManagementPage() {
       },
     });
 
-    await stampPdf(doc, { kind: "inventory", title: "Inventory report", records: rows.length });
+    await stampPdf(doc, { kind: "inventory", title: pt("pdf.inventory_report"), records: rows.length });
     doc.save(`inventory_${new Date().toISOString().slice(0, 10)}.pdf`);
   }
 

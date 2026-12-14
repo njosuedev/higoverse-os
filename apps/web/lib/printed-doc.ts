@@ -7,6 +7,7 @@
 
 import QRCode from "qrcode";
 import { saleRequest } from "@/lib/sale-api";
+import { pt } from "@/lib/pdf-i18n";
 
 export interface PrintedMeta {
   /** expenses, income, sales, purchases, inventory, partners… */
@@ -55,10 +56,11 @@ export async function stampPdf(doc: PdfDoc, meta: PrintedMeta): Promise<void> {
   doc.setFont("helvetica", "bold");
   doc.setFontSize(8);
   doc.setTextColor(30, 30, 30);
-  doc.text("Higoverse document check", left + size + mm(3), y + mm(7));
+  doc.text(pt("pdf.check_title"), left + size + mm(3), y + mm(7));
   doc.setFont("helvetica", "normal");
   doc.setFontSize(7);
   doc.setTextColor(90, 90, 90);
-  doc.text(["Scan this code in the Higoverse app to confirm", "this document is genuine and from this business."],
-    left + size + mm(3), y + mm(11.5), { maxWidth: W - left - size - mm(20) });
+  const body = (doc as unknown as { splitTextToSize?(t: string, w: number): string[] }).splitTextToSize?.(pt("pdf.check_body"), Math.min(mm(80), W - left - size - mm(20)))
+    ?? [pt("pdf.check_body")];
+  doc.text(body, left + size + mm(3), y + mm(11.5));
 }

@@ -3,6 +3,7 @@
 // code of every printed list, lib/printed-doc.ts).
 
 import { companySheet, getPrintShop, imageForPdf, pdfCompanyHeader, periodText } from "@/lib/print-shop";
+import { pdfInLanguage, pt } from "@/lib/pdf-i18n";
 import { stampPdf } from "@/lib/printed-doc";
 import { INCOME_SOURCES, saveIncome, type Income, type IncomeInput, type IncomeMethod, type IncomeSource, type Scope } from "@/lib/income";
 
@@ -159,20 +160,21 @@ export async function exportIncomeExcel(items: Income[], p: { from: string; to: 
 export async function exportIncomePdf(items: Income[], p: { from: string; to: string; currency: string; isCar: boolean }) {
   const { jsPDF } = await import("jspdf");
   const { default: autoTable } = await import("jspdf-autotable");
-  const doc = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
+  const doc = await pdfInLanguage(new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" }));
   const shop = await getPrintShop();
   const total = items.reduce((s, i) => s + Number(i.amount), 0);
-  const startY = pdfCompanyHeader(doc, shop, await imageForPdf(shop.logo_url), "Income report",
-    `${periodText(p.from, p.to)}  |  ${items.length} records  |  Total ${Math.round(total).toLocaleString()} ${p.currency}`);
+  const startY = pdfCompanyHeader(doc, shop, await imageForPdf(shop.logo_url), pt("pdf.income_report"),
+    `${periodText(p.from, p.to)}  |  ${pt("pdf.records", { n: items.length })}  |  ${pt("pdf.total")} ${Math.round(total).toLocaleString()} ${p.currency}`);
+  const method = (m: IncomeMethod) => (m === "mtn" ? "MTN MoMo" : pt(m === "bank" ? "pdf.bank" : "pdf.cash"));
   autoTable(doc, {
     startY,
-    head: [["Date", "Title", "Source", ...(p.isCar ? ["Where"] : []), `Amount (${p.currency})`, "Paid by", "Payer", "Reference", "Notes"]],
+    head: [[pt("pdf.date"), pt("pdf.title"), pt("pdf.source"), ...(p.isCar ? [pt("pdf.where")] : []), pt("pdf.amount", { cur: p.currency }), pt("pdf.paid_by"), pt("pdf.payer"), pt("pdf.reference"), pt("pdf.notes")]],
     body: items.map((i) => [
-      day(i.income_date), i.title, SOURCE_LABEL[i.source] ?? i.source, ...(p.isCar ? [i.scope === "abroad" ? "Abroad" : "Rwanda"] : []),
-      Math.round(Number(i.amount)).toLocaleString(), i.payment_method ? METHOD_LABEL[i.payment_method] : "-",
+      day(i.income_date), i.title, SOURCE_LABEL[i.source] ? pt(`pdf.src_${i.source}`) : i.source, ...(p.isCar ? [pt(i.scope === "abroad" ? "pdf.abroad" : "pdf.rwanda")] : []),
+      Math.round(Number(i.amount)).toLocaleString(), i.payment_method ? method(i.payment_method) : "-",
       i.payer || "-", i.reference || "-", i.notes ? (i.notes.length > 40 ? i.notes.slice(0, 38) + "…" : i.notes) : "-",
     ]),
-    foot: [["", "TOTAL", "", ...(p.isCar ? [""] : []), Math.round(total).toLocaleString(), "", "", "", ""]],
+    foot: [["", pt("pdf.total_caps"), "", ...(p.isCar ? [""] : []), Math.round(total).toLocaleString(), "", "", "", ""]],
     styles: { fontSize: 7, cellPadding: 1.8 },
     headStyles: { fillColor: [5, 118, 66], textColor: 255, fontStyle: "bold" },
     footStyles: { fillColor: [5, 118, 66], textColor: 255, fontStyle: "bold" },
@@ -180,7 +182,7 @@ export async function exportIncomePdf(items: Income[], p: { from: string; to: st
     margin: { left: 14, right: 14 },
   });
   await stampPdf(doc, {
-    kind: "income", title: "Income report", period_from: p.from || null, period_to: p.to || null,
+    kind: "income", title: pt("pdf.income_report"), period_from: p.from || null, period_to: p.to || null,
     records: items.length, total, currency: p.currency,
   });
   doc.save(`income_report_${new Date().toISOString().slice(0, 10)}.pdf`);
