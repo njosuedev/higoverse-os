@@ -22,7 +22,11 @@ cd "$REPO"
 # npm rewrites this file during install; it would block the pull (§6).
 git checkout -- apps/web/package-lock.json 2>/dev/null || true
 
-OLD=$(git rev-parse HEAD)
+# What is running is the last commit this script deployed, not what's checked
+# out: a `git pull` by hand before running it must not hide the changes.
+STAMP="$REPO/.deployed-commit"
+OLD=$(cat "$STAMP" 2>/dev/null || git rev-parse HEAD)
+git cat-file -e "$OLD^{commit}" 2>/dev/null || { OLD=$(git rev-parse HEAD); ALL=1; }
 git fetch --quiet origin main
 git merge --ff-only origin/main
 NEW=$(git rev-parse HEAD)
@@ -91,5 +95,6 @@ if [ $fail = 1 ]; then
   echo "Something is down. Look at: journalctl -u higoverse-<service> -n 50"
   exit 1
 fi
+echo "$NEW" > "$STAMP"
 echo
 echo "VPS is ready: $(git log -1 --format='%h %s')"

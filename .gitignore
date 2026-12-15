@@ -18,3 +18,6 @@ node_modules/
 
 # Security test scratch
 backend/security_tests/.pytest_cache/
+
+# Last commit deploy/update.sh deployed (VPS only)
+.deployed-commit
