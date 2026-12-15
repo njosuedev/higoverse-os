@@ -21,3 +21,5 @@ backend/security_tests/.pytest_cache/
 
 # Last commit deploy/update.sh deployed (VPS only)
 .deployed-commit
+.autodeploy-tried
+apps/web/.next-prev/

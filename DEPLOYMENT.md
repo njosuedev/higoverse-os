@@ -725,6 +725,15 @@ recovery code. If all are lost, switch it off from the server (removes only the
 admin's second step, nothing else):
 `sudo -u postgres psql -d authdb -c "DELETE FROM admin_mfa;"`
 
+**Automatic deploys (since 2026-12-15).** `higoverse-autodeploy.timer` checks
+GitHub every 2 minutes and runs `deploy/update.sh` for any new commit on
+`main` (`deploy/autodeploy.sh`). Pushing is deploying. Each commit is tried
+once; if the website build fails, the previous build stays online. Log:
+`/var/log/higoverse-deploy.log`. Live version: `https://higoverse.com/api/version`.
+Set up once with
+`cd /root/projects/higoverse && git fetch -q origin main && git show origin/main:deploy/install-autodeploy.sh | bash`;
+turn off with `systemctl disable --now higoverse-autodeploy.timer`.
+
 **One command does all of the below** (pull, dependencies only where they
 changed, restart only what changed, rebuild web if needed, then check every
 `/health` and the home page; ends with `VPS is ready: <commit>` or exits 1):

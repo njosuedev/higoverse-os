@@ -10,6 +10,13 @@
 # apps/web changed, then checks every /health and the home page.
 # Backend schema changes need nothing: each service adds its new columns on
 # start (the _MIGRATIONS lists in app/main.py).
+#
+# If the website build fails, the previous build is put back and kept
+# running: a failed deploy never takes higoverse.com down.
+#
+# The whole script is one { } block, so bash reads it all before running:
+# the pull below may replace this very file.
+{
 set -euo pipefail
 
 REPO=/root/projects/higoverse
@@ -64,7 +71,17 @@ if changed apps/web; then
     git -C "$REPO" checkout -- apps/web/package-lock.json 2>/dev/null || true
   fi
   echo "== web: building (a few minutes on this box)"
-  NODE_OPTIONS="--max-old-space-size=1536" npm run build
+  # next build clears .next first: keep a copy to put back if it fails.
+  rm -rf .next-prev
+  [ -d .next ] && cp -a .next .next-prev
+  if NODE_OPTIONS="--max-old-space-size=1536" npm run build; then
+    rm -rf .next-prev
+  else
+    echo "== web: BUILD FAILED, putting the previous version back"
+    rm -rf .next
+    [ -d .next-prev ] && mv .next-prev .next
+    WEB_BUILD_FAILED=1
+  fi
   echo "== web: restarting"
   systemctl restart higoverse-web
   cd "$REPO"
@@ -99,6 +116,13 @@ if [ $fail = 1 ]; then
   echo "Something is down. Look at: journalctl -u higoverse-<service> -n 50"
   exit 1
 fi
+if [ "${WEB_BUILD_FAILED:-0}" = 1 ]; then
+  echo
+  echo "Website build failed: the previous version is still online. Nothing else changed on the website."
+  exit 1
+fi
 echo "$NEW" > "$STAMP"
 echo
 echo "VPS is ready: $(git log -1 --format='%h %s')"
+exit 0
+}
