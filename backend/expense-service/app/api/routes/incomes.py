@@ -38,6 +38,8 @@ from app.db.database import get_db
 from app.models.expense import Expense, ExpenseCategory
 from app.models.correction import TransactionCorrection
 from app.models.income import INCOME_SOURCES, Income
+from app.core import money
+from app.core.money import MAX_AMOUNT, MAX_RATE, Currency
 
 router = APIRouter(prefix="/incomes", tags=["Income"])
 
@@ -62,6 +64,9 @@ class IncomeIn(BaseModel):
     reference: str | None = Field(None, max_length=100)
     notes: str | None = Field(None, max_length=2000)
     scope: Scope = "rwanda"
+    currency: Currency | None = None
+    foreign_amount: Decimal | None = Field(None, gt=0, le=MAX_AMOUNT)
+    exchange_rate: Decimal | None = Field(None, gt=0, le=MAX_RATE)
 
     @field_validator("title", "payer", "reference", "notes")
     @classmethod
@@ -79,6 +84,9 @@ class IncomeUpdate(BaseModel):
     reference: str | None = Field(None, max_length=100)
     notes: str | None = Field(None, max_length=2000)
     scope: Scope | None = None
+    currency: Currency | None = None
+    foreign_amount: Decimal | None = Field(None, gt=0, le=MAX_AMOUNT)
+    exchange_rate: Decimal | None = Field(None, gt=0, le=MAX_RATE)
 
     @field_validator("title", "payer", "reference", "notes")
     @classmethod
@@ -112,6 +120,7 @@ def _fmt(i: Income) -> dict:
         "notes": i.notes,
         "has_proof": bool(i.proof_data),
         "scope": "abroad" if i.scope == "abroad" else "rwanda",
+        **money.fmt(i),
         "created_at": i.created_at.isoformat() if i.created_at else None,
     }
 
@@ -210,6 +219,8 @@ def create_income(payload: IncomeIn, db: Session = Depends(get_db), user: dict =
         raise HTTPException(status_code=400, detail="You need a business before recording income")
     data = payload.model_dump()
     data["scope"] = _abroad(data.get("scope"))
+    data.update(money.currency_fields(data.pop("currency", None), data.pop("foreign_amount", None),
+                                      data.pop("exchange_rate", None), data["amount"]))
     i = Income(shop_id=user["shop_id"], created_by=str(user["user_id"]), **data)
     db.add(i)
     db.commit()
@@ -226,6 +237,7 @@ def update_income(income_id: str, payload: IncomeUpdate, db: Session = Depends(g
             raise HTTPException(status_code=422, detail=f"{k} can't be empty")
     if "scope" in data:
         data["scope"] = _abroad(data["scope"])
+    money.apply_update(i, data)
     for k, v in data.items():
         setattr(i, k, v)
     db.commit()
@@ -364,7 +376,7 @@ def expense_to_income(expense_id: str, payload: ToIncome, db: Session = Depends(
         reference=(e.bank_account or None) and e.bank_account[:100],
         notes=_join(e.notes, f"Bank: {e.bank_name}" if e.bank_name else None,
                     f"Phone: {e.receiver_phone}" if e.receiver_phone else None),
-        proof_data=e.proof_data, scope=e.scope,
+        proof_data=e.proof_data, scope=e.scope, **money.copy(e),
     )
     db.add(i)
     db.flush()
@@ -391,7 +403,7 @@ def income_to_expense(income_id: str, payload: ToExpense, db: Session = Depends(
         bank_account=i.reference if method == "bank" else None,
         notes=_join(i.notes, f"Paid by: {i.payer}" if i.payer else None,
                     f"Ref: {i.reference}" if i.reference and method != "bank" else None),
-        proof_data=i.proof_data, scope=i.scope,
+        proof_data=i.proof_data, scope=i.scope, **money.copy(i),
     )
     db.add(e)
     db.flush()

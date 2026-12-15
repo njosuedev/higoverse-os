@@ -5,7 +5,8 @@
 // Expenses is counted here too (lib/income.ts); rentals are not: they are
 // recorded in Sales → Rentals. Reports and Home add income to the profit.
 
-import AmountInput from "@/app/components/ui/AmountInput";
+import CurrencyAmountField from "@/app/components/finance/CurrencyAmountField";
+import { currencyForm, currencyPayload, isForeign, originalAmount, rememberRate, type PayCurrency } from "@/lib/currency";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { ArrowRightLeft, Download, FileSpreadsheet, FileText, Paperclip, Pencil, Plus, RefreshCw, Search, Trash2, TrendingUp, Upload, X, History } from "lucide-react";
@@ -29,8 +30,8 @@ const money = (n: number) => Math.round(n || 0).toLocaleString();
 const apiDetail = apiError;
 
 type ExpenseMethod = "mtn" | "bank";
-interface Form { title: string; source: IncomeSource; amount: string; date: string; method: IncomeMethod | ""; payer: string; reference: string; notes: string; scope: Scope }
-const emptyForm = (): Form => ({ title: "", source: "services", amount: "", date: ymd(new Date()), method: "", payer: "", reference: "", notes: "", scope: "rwanda" });
+interface Form { title: string; source: IncomeSource; amount: string; date: string; method: IncomeMethod | ""; payer: string; reference: string; notes: string; scope: Scope; currency: PayCurrency; rate: string }
+const emptyForm = (): Form => ({ title: "", source: "services", amount: "", date: ymd(new Date()), method: "", payer: "", reference: "", notes: "", scope: "rwanda", currency: "RWF", rate: "" });
 const asExpenseMethod = (m?: string | null): ExpenseMethod | "" => (m === "mtn" || m === "bank" ? m : "");
 
 export default function IncomePage() {
@@ -116,7 +117,7 @@ export default function IncomePage() {
   function openEdit(i: Income) {
     setEditingId(i.id);
     setForm({
-      title: i.title, source: i.source, amount: String(i.amount), date: (i.income_date || "").slice(0, 10),
+      title: i.title, source: i.source, ...currencyForm(i), date: (i.income_date || "").slice(0, 10),
       method: i.payment_method ?? "", payer: i.payer ?? "", reference: i.reference ?? "", notes: i.notes ?? "",
       scope: i.scope === "abroad" ? "abroad" : "rwanda",
     });
@@ -127,12 +128,14 @@ export default function IncomePage() {
     if (!form) return;
     if (!form.title.trim()) { notify(t("income.err_title")); return; }
     if (!(Number(form.amount) > 0)) { notify(t("income.err_amount")); return; }
+    if (isForeign(form.currency) && !(Number(form.rate) > 0)) { notify(t("money.rate_needed").replace("{cur}", form.currency)); return; }
     if (!form.date) { notify(t("income.err_date")); return; }
     const body: IncomeInput = {
-      title: form.title.trim(), source: form.source, amount: Number(form.amount), income_date: `${form.date}T00:00:00`,
+      title: form.title.trim(), source: form.source, ...currencyPayload(form.amount, form.currency, form.rate), income_date: `${form.date}T00:00:00`,
       payment_method: form.method || null, payer: form.payer.trim() || null, reference: form.reference.trim() || null, notes: form.notes.trim() || null,
       scope: isCar ? form.scope : "rwanda",
     };
+    rememberRate(form.currency, form.rate);
     setBusy(true);
     try {
       await saveIncome(body, editingId ?? undefined);
@@ -304,7 +307,10 @@ export default function IncomePage() {
                       {[t(`income.src_${i.source}`), i.payer, methodLabel(i.payment_method), i.reference].filter(Boolean).join(" · ")}
                     </p>
                   </div>
-                  <p className="text-sm font-bold tabular-nums text-[#0a66c2]">+{money(i.amount)}</p>
+                  <div className="text-right">
+                    <p className="text-sm font-bold tabular-nums text-[#0a66c2]">+{money(i.amount)}</p>
+                    {originalAmount(i) && <p className="text-[10px] font-semibold text-slate-500 tabular-nums" title={`1 ${i.currency} = ${i.exchange_rate} RWF`}>{originalAmount(i)}</p>}
+                  </div>
                   <div className="flex gap-1">
                     {i.has_proof && <button onClick={() => void showProof(i)} title={t("income.proof")} className="w-8 h-8 rounded-lg border border-slate-200 flex items-center justify-center text-slate-600 hover:text-blue-600"><Paperclip size={13} /></button>}
                     {canCorrect && <button onClick={() => setMoving({ i, category: "other", method: asExpenseMethod(i.payment_method), reason: "" })} title={t("move.to_expenses")} className="w-8 h-8 rounded-lg border border-slate-200 flex items-center justify-center text-slate-600 hover:text-[#0a66c2]"><ArrowRightLeft size={13} /></button>}
@@ -383,7 +389,8 @@ export default function IncomePage() {
                     {(form.source === "rental" ? ["rental" as const, ...INCOME_SOURCES] : INCOME_SOURCES).map((s) => <option key={s} value={s}>{t(`income.src_${s}`)}</option>)}
                   </select>
                 </div>
-                <div>{label("income.amount", true)}<AmountInput min="0" className={inputCls} value={form.amount} onChange={(e) => set({ amount: e.target.value })} /></div>
+                <CurrencyAmountField label={<>{t("income.amount")}<span className="text-red-400"> *</span></>} labelClassName="block text-[11px] font-medium text-slate-500"
+                  amount={form.amount} currency={form.currency} rate={form.rate} inputClassName={inputCls} onChange={set} />
                 <div>{label("income.date", true)}<input type="date" className={inputCls} value={form.date} onChange={(e) => set({ date: e.target.value })} /></div>
                 <div>{label("income.method")}
                   <select className={inputCls} value={form.method} onChange={(e) => set({ method: e.target.value as IncomeMethod | "" })}>

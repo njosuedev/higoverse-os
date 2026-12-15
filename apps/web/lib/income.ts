@@ -30,6 +30,10 @@ export interface Income {
   /** It came here from Expenses by a correction. */
   corrected?: boolean;
   scope?: Scope;
+  /** Paid in USD or CNY: what was paid and the rate; amount is in francs. */
+  currency?: string | null;
+  foreign_amount?: number | null;
+  exchange_rate?: number | null;
   created_at?: string | null;
 }
 
@@ -43,6 +47,9 @@ export interface IncomeInput {
   reference?: string | null;
   notes?: string | null;
   scope?: Scope;
+  currency?: "RWF" | "USD" | "CNY";
+  foreign_amount?: number | null;
+  exchange_rate?: number | null;
 }
 
 export async function listIncomes(p: { from?: string; to?: string; source?: string; scope?: Scope | ""; limit?: number } = {}): Promise<Income[]> {

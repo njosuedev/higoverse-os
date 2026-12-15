@@ -84,6 +84,13 @@ def on_startup():
                 "ALTER TABLE expenses ADD COLUMN IF NOT EXISTS no_ebm_reason VARCHAR(20)",
                 # Internal reference of each expense (core/voucher.py)
                 "ALTER TABLE expenses ADD COLUMN IF NOT EXISTS voucher_no VARCHAR(20)",
+                # Expenses and income paid in USD or CNY (core/money.py)
+                "ALTER TABLE expenses ADD COLUMN IF NOT EXISTS currency VARCHAR(3)",
+                "ALTER TABLE expenses ADD COLUMN IF NOT EXISTS foreign_amount NUMERIC(14,2)",
+                "ALTER TABLE expenses ADD COLUMN IF NOT EXISTS exchange_rate NUMERIC(14,4)",
+                "ALTER TABLE incomes ADD COLUMN IF NOT EXISTS currency VARCHAR(3)",
+                "ALTER TABLE incomes ADD COLUMN IF NOT EXISTS foreign_amount NUMERIC(14,2)",
+                "ALTER TABLE incomes ADD COLUMN IF NOT EXISTS exchange_rate NUMERIC(14,4)",
                 # Pay slip details
                 "ALTER TABLE payroll_employees ADD COLUMN IF NOT EXISTS bank_name VARCHAR(100)",
                 "ALTER TABLE payroll_employees ADD COLUMN IF NOT EXISTS bank_account VARCHAR(60)",

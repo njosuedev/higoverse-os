@@ -15,6 +15,7 @@ from app.models.expense import Expense, ExpenseCategory
 from app.schemas.expense import ExpenseCreate, ExpenseUpdate
 from app.core.security import expenses_only, require_expense_access, require_expense_totals
 from app.core.events import emit
+from app.core import money
 
 router = APIRouter(prefix="/expenses", tags=["Expenses"])
 
@@ -76,6 +77,7 @@ def _fmt(e: Expense, include_proof: bool = False) -> dict:
         "doc_ref":        e.doc_ref,
         "no_ebm_reason":  e.no_ebm_reason,
         "voucher_no":     e.voucher_no,
+        **money.fmt(e),
     }
     if include_proof:
         result["proof_data"] = e.proof_data
@@ -279,7 +281,7 @@ def create_expense(
         created_by=user["user_id"],
         title=payload.title,
         category=payload.category,
-        amount=payload.amount,
+        **money.currency_fields(payload.currency, payload.foreign_amount, payload.exchange_rate, payload.amount),
         notes=payload.notes,
         expense_date=payload.expense_date,
         payment_method=payload.payment_method,
@@ -550,6 +552,7 @@ def update_expense(
     support = {k: changes.pop(k) for k in list(changes) if k in _SUPPORT_FIELDS}
     if support:
         _set_support(expense, {**{k: getattr(expense, k) for k in _SUPPORT_FIELDS}, **support})
+    money.apply_update(expense, changes)
     for key, value in changes.items():
         if key == "direction":
             value = "in" if value == "in" else None
@@ -608,7 +611,9 @@ def admin_update_expense(
     expense = db.query(Expense).filter(Expense.id == expense_id).first()
     if not expense:
         raise HTTPException(status_code=404, detail="Expense not found")
-    for key, value in payload.model_dump(exclude_unset=True).items():
+    changes = payload.model_dump(exclude_unset=True)
+    money.apply_update(expense, changes)
+    for key, value in changes.items():
         if key == "direction":
             value = "in" if value == "in" else None
         if key == "scope":

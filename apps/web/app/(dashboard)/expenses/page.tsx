@@ -1,6 +1,7 @@
 "use client";
 
-import AmountInput from "@/app/components/ui/AmountInput";
+import CurrencyAmountField from "@/app/components/finance/CurrencyAmountField";
+import { currencyForm, currencyPayload, isForeign, originalAmount, rememberRate, type PayCurrency } from "@/lib/currency";
 import { stampPdf } from "@/lib/printed-doc";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { isZero } from "@/lib/format";
@@ -62,6 +63,10 @@ interface Expense {
   no_ebm_reason?: NoEbmReason | null;
   /** The expense book's internal reference, e.g. EXP-2026-0001. */
   voucher_no?: string | null;
+  /** Paid in USD or CNY: what was paid and the rate; amount is in francs. */
+  currency?: string | null;
+  foreign_amount?: number | null;
+  exchange_rate?: number | null;
 }
 
 const isIn = (e: Expense) => e.direction === "in";
@@ -108,6 +113,7 @@ const EMPTY_FORM = {
   payment_method: "" as PaymentMethod, bank_name: "", bank_account: "", receiver_phone: "",
   direction: "out" as "in" | "out",
   scope: "rwanda" as "rwanda" | "abroad",
+  currency: "RWF" as PayCurrency, rate: "",
   ebm_support: "" as Support | "", supplier_name: "", supplier_tin: "", doc_ref: "", no_ebm_reason: "" as NoEbmReason | "",
 };
 
@@ -857,7 +863,7 @@ export default function ExpenseManagementPage() {
     const method: PaymentMethod = e.payment_method === "mtn" || e.payment_method === "bank" || e.payment_method === "cash" ? e.payment_method : "";
     setEditingId(e.id);
     setForm({
-      title: e.title, category: e.category, amount: String(e.amount), notes: e.notes ?? "",
+      title: e.title, category: e.category, ...currencyForm(e), notes: e.notes ?? "",
       // The day as stored ("2026-11-06T00:00:00"), not shifted by the browser's time zone.
       expense_date: (e.expense_date || "").slice(0, 10),
       payment_method: method,
@@ -926,6 +932,7 @@ export default function ExpenseManagementPage() {
   async function submitForm() {
     if (!form.title.trim()) { await showAlert(t("common.missing_field"), t("expenses.title_field") + t("common.field_required_suffix")); return; }
     if (!form.amount || Number(form.amount) <= 0) { await showAlert(t("common.invalid_amount"), t("expenses.amount") + t("common.must_be_greater_than_zero_suffix")); return; }
+    if (isForeign(form.currency) && !(Number(form.rate) > 0)) { await showAlert(t("common.missing_field"), t("money.rate_needed").replace("{cur}", form.currency)); return; }
     if (!form.expense_date) { await showAlert(t("common.missing_field"), t("expenses.expense_date") + t("common.field_required_suffix")); return; }
     if (!form.payment_method) { await showAlert(t("common.missing_field"), t("expenses.payment_method_required")); return; }
     // Car companies say what supports each expense for RRA; one with no EBM
@@ -945,6 +952,7 @@ export default function ExpenseManagementPage() {
       no_ebm_reason: form.ebm_support === "none" ? form.no_ebm_reason || null : null,
     } : {};
 
+    rememberRate(form.currency, form.rate);
     try {
       setSubmitting(true);
       if (editingId) {
@@ -954,7 +962,7 @@ export default function ExpenseManagementPage() {
           body: JSON.stringify({
             title: form.title.trim(),
             category: form.category,
-            amount: Number(form.amount),
+            ...currencyPayload(form.amount, form.currency, form.rate),
             notes: form.notes.trim() || null,
             expense_date: form.expense_date + "T00:00:00",
             payment_method: form.payment_method || null,
@@ -977,7 +985,7 @@ export default function ExpenseManagementPage() {
         body: JSON.stringify({
           title: form.title.trim(),
           category: form.category,
-          amount: Number(form.amount),
+          ...currencyPayload(form.amount, form.currency, form.rate),
           notes: form.notes.trim() || undefined,
           expense_date: form.expense_date + "T00:00:00",
           payment_method: form.payment_method || undefined,
@@ -1400,6 +1408,7 @@ export default function ExpenseManagementPage() {
                       </td>
                       <td className="px-2.5 py-1 font-bold tabular-nums text-xs" style={{ color: isIn(e) ? "#057642" : "#0a66c2" }}>
                         {isIn(e) ? "+" : ""}{Number(e.amount).toLocaleString()}
+                        {originalAmount(e) && <span className="block text-[10px] font-semibold leading-tight text-slate-500" title={`1 ${e.currency} = ${e.exchange_rate} RWF`}>{originalAmount(e)}</span>}
                         {isIn(e) && <span className="block text-[10px] font-semibold leading-tight">{t("expenses.money_in")}</span>}
                       </td>
                       {/* Proof: the supporting document, beside the amount */}
@@ -1689,13 +1698,10 @@ export default function ExpenseManagementPage() {
                       ))}
                     </select>
                   </div>
-                  <div>
-                    <label className="block text-[11px] font-medium text-gray-500 mb-0.5">
-                      {t("expenses.amount")} <span className="text-red-400">*</span>
-                    </label>
-                    <AmountInput min="0" step="0.01" className={inputCls} placeholder="0"
-                      value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} />
-                  </div>
+                  <CurrencyAmountField
+                    label={<>{t("expenses.amount")} <span className="text-red-400">*</span></>}
+                    amount={form.amount} currency={form.currency} rate={form.rate} inputClassName={inputCls}
+                    onChange={(p) => setForm((f) => ({ ...f, ...p }))} />
                 </div>
 
                 {/* Date + Notes side-by-side */}
@@ -1858,7 +1864,7 @@ export default function ExpenseManagementPage() {
                 {/* Summary hint */}
                 {form.amount && Number(form.amount) > 0 && form.direction !== "in" && (
                   <div className="rounded-md px-2 py-1 text-[11px] bg-[#EBF2FD]" style={{ color: "#0a66c2" }}>
-                    {t("expenses.recording")}: <span className="font-bold">{Number(form.amount).toLocaleString()}</span>
+                    {t("expenses.recording")}: <span className="font-bold">{isForeign(form.currency) && `${form.currency} `}{Number(form.amount).toLocaleString()}</span>
                     {" "}{t("expenses.under")} <span className="font-bold">{t(`expenses.cat.${form.category}`)}</span>
                   </div>
                 )}

@@ -33,4 +33,9 @@ class Income(Base):
     # JSON as Expense.proof_data: [{name, type, data}]).
     proof_data = Column(Text, nullable=True)
 
+    # Paid in USD or CNY (core/money.py); `amount` stays in francs.
+    currency = Column(String(3), nullable=True)
+    foreign_amount = Column(Numeric(14, 2), nullable=True)
+    exchange_rate = Column(Numeric(14, 4), nullable=True)
+
     created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)

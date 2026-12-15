@@ -478,6 +478,42 @@ def test_each_expense_gets_its_own_reference(client):
     client.delete(f"/expenses/{other.json()['data']['id']}", headers=auth(token(SHOP_B, "owner", layout="car")))
 
 
+def test_expenses_and_income_in_usd_or_yuan(client):
+    """An expense or income paid in USD or CNY keeps what was paid and the
+    rate; its amount, counted in every total, is in francs."""
+    if SERVICE != "expense-service":
+        pytest.skip("expense-service only")
+    owner = auth(token(SHOP_A, "owner", layout="car"))
+    usd = {"title": "Shipping Shanghai", "category": "transport", "amount": 1, "expense_date": "2027-05-02T00:00:00",
+           "payment_method": "bank", "currency": "USD", "foreign_amount": 1200, "exchange_rate": 1450.5}
+    r = client.post("/expenses", json=usd, headers=owner)
+    assert r.status_code == 200, r.text[:200]
+    e = r.json()["data"]
+    assert (e["amount"], e["currency"], e["foreign_amount"], e["exchange_rate"]) == (1740600, "USD", 1200, 1450.5), e
+    no_rate = client.post("/expenses", json={**usd, "title": "No rate", "exchange_rate": None}, headers=owner)
+    assert no_rate.status_code == 422, no_rate.text[:200]
+    bad = client.post("/expenses", json={**usd, "title": "Euro", "currency": "EUR"}, headers=owner)
+    assert bad.status_code == 422, bad.text[:200]
+    # A new rate recomputes the francs; an older app sending only a new amount makes it francs.
+    r = client.put(f"/expenses/{e['id']}", json={"exchange_rate": 1500}, headers=owner)
+    assert r.json()["data"]["amount"] == 1800000, r.text[:200]
+    r = client.put(f"/expenses/{e['id']}", json={"amount": 1700000}, headers=owner)
+    d = r.json()["data"]
+    assert (d["amount"], d["currency"], d["foreign_amount"]) == (1700000, "RWF", None), d
+    client.delete(f"/expenses/{e['id']}", headers=owner)
+
+    r = client.post("/incomes", json={"title": "Commission Guangzhou", "source": "commission", "amount": 1,
+                                      "income_date": "2027-05-03T00:00:00", "currency": "CNY",
+                                      "foreign_amount": 5000, "exchange_rate": 200}, headers=owner)
+    assert r.status_code == 200, r.text[:200]
+    i = r.json()["data"]
+    assert (i["amount"], i["currency"], i["foreign_amount"]) == (1000000, "CNY", 5000), i
+    r = client.put(f"/incomes/{i['id']}", json={"currency": "RWF", "amount": 900000}, headers=owner)
+    d = r.json()["data"]
+    assert (d["amount"], d["currency"], d["exchange_rate"]) == (900000, "RWF", None), d
+    client.delete(f"/incomes/{i['id']}", headers=owner)
+
+
 # ── 4. Per-company settings and totals ───────────────────────────────────────
 
 def test_settings_are_per_company(client):

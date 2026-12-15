@@ -54,5 +54,10 @@ class Expense(Base):
     supplier_tin     = Column(String(40), nullable=True)     # TIN, or national ID / passport
     doc_ref          = Column(String(100), nullable=True)    # receipt, contract, invoice or bank reference
     no_ebm_reason    = Column(String(20), nullable=True)
+    # Paid in USD or CNY: what was paid and at which rate; `amount` stays in
+    # francs (core/money.py). Empty = francs.
+    currency         = Column(String(3), nullable=True)
+    foreign_amount   = Column(Numeric(14, 2), nullable=True)
+    exchange_rate    = Column(Numeric(14, 4), nullable=True)
     # The expense book's internal reference: 001, 002, … per business (core/voucher.py).
     voucher_no       = Column(String(20), nullable=True)     # bank | abroad | government | unregistered | other

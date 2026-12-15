@@ -3,6 +3,7 @@ from typing import Literal
 from decimal import Decimal
 from pydantic import BaseModel, Field, field_validator
 from app.models.expense import ExpenseCategory
+from app.core.money import MAX_AMOUNT, MAX_RATE, Currency
 
 VALID_PAYMENT_METHODS = {"mtn", "bank", "cash"}
 
@@ -28,6 +29,9 @@ class ExpenseCreate(BaseModel):
     supplier_tin:   str | None = Field(None, max_length=40)
     doc_ref:        str | None = Field(None, max_length=100)
     no_ebm_reason:  NoEbmReason | None = None
+    currency:       Currency | None = None     # USD/CNY: amount is foreign_amount × exchange_rate
+    foreign_amount: Decimal | None = Field(None, gt=0, le=MAX_AMOUNT)
+    exchange_rate:  Decimal | None = Field(None, gt=0, le=MAX_RATE)
 
     @field_validator("payment_method")
     @classmethod
@@ -54,6 +58,9 @@ class ExpenseUpdate(BaseModel):
     supplier_tin:   str | None = Field(None, max_length=40)
     doc_ref:        str | None = Field(None, max_length=100)
     no_ebm_reason:  NoEbmReason | None = None
+    currency:       Currency | None = None     # USD/CNY: amount is foreign_amount × exchange_rate
+    foreign_amount: Decimal | None = Field(None, gt=0, le=MAX_AMOUNT)
+    exchange_rate:  Decimal | None = Field(None, gt=0, le=MAX_RATE)
 
     @field_validator("payment_method")
     @classmethod
