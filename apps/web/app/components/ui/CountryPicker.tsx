@@ -64,8 +64,8 @@ export default function CountryPicker({ value, onChange, placeholder, invalid = 
         onFocus={show} onClick={() => { if (!open) show(); }} onKeyDown={onKey}
         onChange={(e) => { onChange(e.target.value); setActive(0); setOpen(true); }}
         onBlur={() => { const m = matchCountry(value); if (m && m !== value) onChange(m); }}
-        className={`border text-gray-800 placeholder:text-gray-400 rounded-lg pl-3 pr-8 py-2 w-full text-sm focus:outline-none focus:ring-2 transition ${
-          invalid ? "border-red-400 focus:ring-red-500/20" : "border-slate-200 focus:ring-[#0a66c2]/30 focus:border-[#0a66c2]"}`} />
+        className={`h-10 bg-white border text-gray-800 placeholder:text-gray-400 rounded-lg pl-3 pr-8 w-full text-sm focus:outline-none focus:ring-2 transition ${
+          invalid ? "border-red-400 focus:ring-red-500/20" : "border-slate-200 hover:border-slate-300 focus:ring-[#0a66c2]/30 focus:border-[#0a66c2]"}`} />
       <ChevronDown size={16} aria-hidden="true" className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
       {open && (
         <ul id={listId} role="listbox"

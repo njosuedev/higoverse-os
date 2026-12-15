@@ -55,6 +55,29 @@ const PAGE_SIZES = [25, 50, 100, 250];
 const inputCls =
   "border border-slate-200 text-gray-800 placeholder:text-gray-400 rounded-lg px-3 py-2 w-full text-sm focus:outline-none focus:ring-2 focus:ring-[#0a66c2]/30 focus:border-[#0a66c2] transition";
 
+// The car-company customer form: one look for every field.
+const sectionCls = "text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-3 pb-2 border-b border-slate-100";
+const fieldCls = (error?: string) =>
+  `h-10 w-full rounded-lg border bg-white px-3 text-sm text-gray-800 placeholder:text-gray-400 transition focus:outline-none focus:ring-2 ${
+    error ? "border-red-400 focus:ring-red-500/20" : "border-slate-200 hover:border-slate-300 focus:ring-[#0a66c2]/30 focus:border-[#0a66c2]"}`;
+
+function Field({ label, required, optional, error, className = "", children }: {
+  label: string; required?: boolean; optional?: string; error?: string; className?: string; children: React.ReactNode;
+}) {
+  return (
+    // A div, not a <label>: a click in the country list would reopen it.
+    <div className={className}>
+      <span className="mb-1.5 flex items-baseline gap-1 text-[13px] font-medium text-slate-700">
+        {label}
+        {required && <span className="text-red-500" aria-hidden="true">*</span>}
+        {optional && <span className="text-xs font-normal text-slate-400">({optional})</span>}
+      </span>
+      {children}
+      {error && <span className="mt-1 block text-xs text-red-500">{error}</span>}
+    </div>
+  );
+}
+
 export default function PartnerManagementPage() {
   const { t, layout } = useLanguage();
   // Car companies don't track suppliers: this page is their customer list.
@@ -521,14 +544,62 @@ export default function PartnerManagementPage() {
               <div className="flex justify-between items-center px-4 sm:px-6 py-4 border-b border-slate-100 shrink-0">
                 <div>
                   <h2 className="text-base font-semibold text-slate-800">{modalMode === "edit" ? t("partners.edit_title") : t("partners.add_title")}</h2>
+                  {isCar && <p className="text-xs text-slate-500 mt-0.5">{t("customer.form_hint")}</p>}
                   {!isCar && previewType && <p className="text-xs text-slate-400 mt-0.5">{t("partners.save_as_prefix")} <span className={`font-semibold ${previewType === "supplier" ? "text-[#0a66c2]" : "text-slate-600"}`}>{previewType === "supplier" ? t("partners.supplier_singular") : t("partners.customer_singular")}</span></p>}
                 </div>
                 <button onClick={closeModal} className="p-2 rounded-lg hover:bg-slate-100 text-slate-400 transition"><X size={17} /></button>
               </div>
+              {isCar ? (
+                // Car companies: what the proforma prints about the buyer, in three groups.
+                <div className="px-4 sm:px-6 py-5 overflow-y-auto flex-1 space-y-6">
+                  <section>
+                    <h3 className={sectionCls}>{t("customer.section_contact")}</h3>
+                    <div className="grid sm:grid-cols-2 gap-x-4 gap-y-4">
+                      <Field label={t("common.name")} required error={errors.name} className="sm:col-span-2">
+                        <input name="name" autoFocus placeholder={t("partners.name_placeholder")} value={form.name} className={fieldCls(errors.name)} onChange={handleChange} />
+                      </Field>
+                      <Field label={t("common.phone")} required error={errors.phone}>
+                        <input name="phone" type="tel" inputMode="numeric" placeholder="07XXXXXXXX" value={form.phone} maxLength={10} className={fieldCls(errors.phone)} onChange={handleChange} />
+                      </Field>
+                      <Field label={t("common.email")} optional={t("common.optional")} error={errors.email}>
+                        <input name="email" type="email" placeholder="email@example.com" value={form.email} className={fieldCls(errors.email)} onChange={handleChange} />
+                      </Field>
+                    </div>
+                  </section>
+
+                  <section>
+                    <h3 className={sectionCls}>{t("customer.section_identity")}</h3>
+                    <div className="grid sm:grid-cols-2 gap-x-4 gap-y-4">
+                      <Field label={t("partners.id_number")} required error={errors.id_number}>
+                        <input name="id_number" placeholder="1 1990 8 0000000 0 00" value={form.id_number} className={`${fieldCls(errors.id_number)} font-mono tracking-wide`} onChange={handleChange} />
+                      </Field>
+                      <Field label={t("proforma.country")} required error={errors.country}>
+                        <CountryPicker name="country" placeholder={t("country.search")} value={form.country} invalid={!!errors.country}
+                          onChange={(country) => { const updated = { ...form, country }; setForm(updated); validate(updated); }} />
+                      </Field>
+                      <Field label={t("common.address")} required error={errors.address} className="sm:col-span-2">
+                        <input name="address" placeholder="Kigali, Gasabo, Kimironko" value={form.address} className={fieldCls(errors.address)} onChange={handleChange} />
+                      </Field>
+                    </div>
+                  </section>
+
+                  <section>
+                    <h3 className={sectionCls}>{t("customer.section_business")} <span className="normal-case tracking-normal font-normal text-slate-400">({t("common.optional")})</span></h3>
+                    <div className="grid sm:grid-cols-2 gap-x-4 gap-y-4">
+                      <Field label={t("customer.company")} error={undefined}>
+                        <input name="company" value={form.company} className={fieldCls()} onChange={handleChange} />
+                      </Field>
+                      <Field label="TIN" error={errors.customer_tin}>
+                        <input name="customer_tin" placeholder="123456789" inputMode="numeric" maxLength={11} value={form.customer_tin} className={`${fieldCls(errors.customer_tin)} font-mono tracking-wide`} onChange={handleChange} />
+                      </Field>
+                    </div>
+                  </section>
+                </div>
+              ) : (
               <div className="px-4 sm:px-6 py-4 sm:py-5 space-y-4 overflow-y-auto flex-1">
-                {!isCar && <div className="bg-slate-50 border border-slate-100 rounded-lg px-3 py-2 text-xs text-slate-500">
+                <div className="bg-slate-50 border border-slate-100 rounded-lg px-3 py-2 text-xs text-slate-500">
                   {t("partners.tin_supplier")} &nbsp;·&nbsp; {t("partners.phone_customer")}
-                </div>}
+                </div>
                 <div>
                   <label className="block text-xs font-medium text-gray-600 mb-1">{t("common.name")} <span className="text-red-400">*</span></label>
                   <input name="name" placeholder={t("partners.name_placeholder")} value={form.name} className={inputCls} onChange={handleChange} />
@@ -536,15 +607,15 @@ export default function PartnerManagementPage() {
                 </div>
                 <div className="grid md:grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-xs font-medium text-gray-600 mb-1"><span className="flex items-center gap-1"><Phone size={12} /> {t("common.phone")}{isCar && <span className="text-red-400">*</span>}</span></label>
+                    <label className="block text-xs font-medium text-gray-600 mb-1"><span className="flex items-center gap-1"><Phone size={12} /> {t("common.phone")}</span></label>
                     <input name="phone" placeholder="07XXXXXXXX" value={form.phone} maxLength={10} className={inputCls} onChange={handleChange} />
                     {errors.phone && <p className="text-red-500 text-xs mt-1">{errors.phone}</p>}
                   </div>
-                  {!isCar && <div>
+                  <div>
                     <label className="block text-xs font-medium text-gray-600 mb-1"><span className="flex items-center gap-1"><Building2 size={12} /> TIN <span className="text-[#0a66c2]">({t("partners.supplier_singular")})</span></span></label>
                     <input name="tin" placeholder={t("partners.tin_placeholder")} value={form.tin} maxLength={9} className={`${inputCls} font-mono`} onChange={handleChange} />
                     {errors.tin && <p className="text-red-500 text-xs mt-1">{errors.tin}</p>}
-                  </div>}
+                  </div>
                 </div>
                 {errors.contact && <p className="text-red-500 text-xs">{errors.contact}</p>}
                 <div className="grid md:grid-cols-2 gap-4">
@@ -554,32 +625,13 @@ export default function PartnerManagementPage() {
                     {errors.email && <p className="text-red-500 text-xs mt-1">{errors.email}</p>}
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-gray-600 mb-1"><span className="flex items-center gap-1"><MapPin size={12} /> {t("common.address")}{isCar && <span className="text-red-400">*</span>}</span></label>
-                    <input name="address" placeholder={isCar ? "Kigali, Gasabo" : t("partners.address_placeholder")} value={form.address} className={inputCls} onChange={handleChange} />
+                    <label className="block text-xs font-medium text-gray-600 mb-1"><span className="flex items-center gap-1"><MapPin size={12} /> {t("common.address")}</span></label>
+                    <input name="address" placeholder={t("partners.address_placeholder")} value={form.address} className={inputCls} onChange={handleChange} />
                     {errors.address && <p className="text-red-500 text-xs mt-1">{errors.address}</p>}
                   </div>
-                  {isCar && <div>
-                    <label className="block text-xs font-medium text-gray-600 mb-1">{t("partners.id_number")} <span className="text-red-400">*</span></label>
-                    <input name="id_number" placeholder="1 1990 8 0000000 0 00" value={form.id_number} className={inputCls} onChange={handleChange} />
-                    {errors.id_number && <p className="text-red-500 text-xs mt-1">{errors.id_number}</p>}
-                  </div>}
-                  {isCar && <div>
-                    <label className="block text-xs font-medium text-gray-600 mb-1">TIN <span className="text-slate-400">({t("common.optional")})</span></label>
-                    <input name="customer_tin" placeholder="123456789" inputMode="numeric" maxLength={11} value={form.customer_tin} className={`${inputCls} font-mono`} onChange={handleChange} />
-                    {errors.customer_tin && <p className="text-red-500 text-xs mt-1">{errors.customer_tin}</p>}
-                  </div>}
-                  {isCar && <div>
-                    <label className="block text-xs font-medium text-gray-600 mb-1">{t("proforma.company")}</label>
-                    <input name="company" value={form.company} className={inputCls} onChange={handleChange} />
-                  </div>}
-                  {isCar && <div>
-                    <label className="block text-xs font-medium text-gray-600 mb-1">{t("proforma.country")} <span className="text-red-400">*</span></label>
-                    <CountryPicker name="country" placeholder={t("country.search")} value={form.country} invalid={!!errors.country}
-                      onChange={(country) => { const updated = { ...form, country }; setForm(updated); validate(updated); }} />
-                    {errors.country && <p className="text-red-500 text-xs mt-1">{errors.country}</p>}
-                  </div>}
                 </div>
               </div>
+              )}
               <div className="flex justify-end gap-2.5 px-4 sm:px-6 py-4 border-t border-slate-100 shrink-0">
                 <button onClick={closeModal} className="px-4 py-2 rounded-lg border border-slate-200 text-slate-600 text-sm font-medium hover:bg-slate-50 transition">{t("common.cancel")}</button><button onClick={modalMode === "edit" ? updatePartner : createPartner} disabled={submitting}
                   className="px-5 py-2 rounded-lg bg-[#0a66c2] text-white text-sm font-semibold hover:bg-[#004182] transition disabled:opacity-60">
