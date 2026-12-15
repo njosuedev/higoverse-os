@@ -119,6 +119,16 @@ const EN: Dict = {
   "pdf.total_cur": "Total ({cur})",
   "pdf.records_col": "Records",
   "pdf.pct_total": "% of total",
+  "pdf.statement": "Income & expenses",
+  "pdf.total_income_caps": "TOTAL INCOME",
+  "pdf.total_expenses_caps": "TOTAL EXPENSES",
+  "pdf.net_caps": "NET (INCOME - EXPENSES)",
+  "pdf.income_caps": "INCOME",
+  "pdf.expenses_caps": "EXPENSES",
+  "pdf.paid_in": "Paid in",
+  "pdf.money_received": "Money received (kept in Expenses)",
+  "pdf.where_is": "Where: {where}",
+  "pdf.no_records": "No records in this period.",
 };
 
 const RW: Dict = {
@@ -210,6 +220,16 @@ const RW: Dict = {
   "pdf.total_cur": "Igiteranyo ({cur})",
   "pdf.records_col": "Byanditswe",
   "pdf.pct_total": "% by'igiteranyo",
+  "pdf.statement": "Amafaranga yinjiye n'ayasohotse",
+  "pdf.total_income_caps": "YINJIYE YOSE",
+  "pdf.total_expenses_caps": "YASOHOTSE YOSE",
+  "pdf.net_caps": "ASIGAYE (YINJIYE - YASOHOTSE)",
+  "pdf.income_caps": "AMAFARANGA YINJIYE",
+  "pdf.expenses_caps": "AMAFARANGA YASOHOTSE",
+  "pdf.paid_in": "Yishyuwe mu",
+  "pdf.money_received": "Amafaranga yakiriwe (ari muri Expenses)",
+  "pdf.where_is": "Aho: {where}",
+  "pdf.no_records": "Nta byanditswe muri iki gihe.",
 };
 
 const FR: Dict = {
@@ -301,6 +321,16 @@ const FR: Dict = {
   "pdf.total_cur": "Total ({cur})",
   "pdf.records_col": "Enregistrements",
   "pdf.pct_total": "% du total",
+  "pdf.statement": "Revenus et dépenses",
+  "pdf.total_income_caps": "TOTAL DES REVENUS",
+  "pdf.total_expenses_caps": "TOTAL DES DÉPENSES",
+  "pdf.net_caps": "SOLDE (REVENUS - DÉPENSES)",
+  "pdf.income_caps": "REVENUS",
+  "pdf.expenses_caps": "DÉPENSES",
+  "pdf.paid_in": "Payé en",
+  "pdf.money_received": "Argent reçu (noté dans Dépenses)",
+  "pdf.where_is": "Lieu : {where}",
+  "pdf.no_records": "Aucun enregistrement sur cette période.",
 };
 
 const SW: Dict = {
@@ -392,6 +422,16 @@ const SW: Dict = {
   "pdf.total_cur": "Jumla ({cur})",
   "pdf.records_col": "Rekodi",
   "pdf.pct_total": "% ya jumla",
+  "pdf.statement": "Mapato na matumizi",
+  "pdf.total_income_caps": "JUMLA YA MAPATO",
+  "pdf.total_expenses_caps": "JUMLA YA MATUMIZI",
+  "pdf.net_caps": "SALIO (MAPATO - MATUMIZI)",
+  "pdf.income_caps": "MAPATO",
+  "pdf.expenses_caps": "MATUMIZI",
+  "pdf.paid_in": "Imelipwa kwa",
+  "pdf.money_received": "Pesa iliyopokelewa (kwenye Matumizi)",
+  "pdf.where_is": "Mahali: {where}",
+  "pdf.no_records": "Hakuna rekodi katika kipindi hiki.",
 };
 
 const ZH: Dict = {
@@ -483,6 +523,16 @@ const ZH: Dict = {
   "pdf.total_cur": "合计（{cur}）",
   "pdf.records_col": "记录数",
   "pdf.pct_total": "占比",
+  "pdf.statement": "收入与支出",
+  "pdf.total_income_caps": "收入合计",
+  "pdf.total_expenses_caps": "支出合计",
+  "pdf.net_caps": "净额（收入 - 支出）",
+  "pdf.income_caps": "收入",
+  "pdf.expenses_caps": "支出",
+  "pdf.paid_in": "支付币种",
+  "pdf.money_received": "收到的款项（记在支出中）",
+  "pdf.where_is": "地点：{where}",
+  "pdf.no_records": "此期间没有记录。",
 };
 
 const PDF_DICT: Record<Lang, Dict> = { en: EN, rw: RW, fr: FR, sw: SW, zh: ZH };

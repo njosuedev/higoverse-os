@@ -10,6 +10,7 @@ import { currencyForm, currencyPayload, isForeign, originalAmount, rememberRate,
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { ArrowRightLeft, Download, FileSpreadsheet, FileText, Paperclip, Pencil, Plus, RefreshCw, Search, Trash2, TrendingUp, Upload, X, History } from "lucide-react";
+import { exportIncomeExpensePdf } from "@/lib/statement-pdf";
 import { downloadIncomeTemplate, exportIncomeExcel, exportIncomePdf, importIncomeFile } from "@/lib/income-files";
 import { useLanguage } from "@/lib/language-context";
 import DeepLink from "@/app/components/DeepLink";
@@ -213,8 +214,10 @@ export default function IncomePage() {
                 ["template", Download, t("common.template"), () => withFile(() => downloadIncomeTemplate(isCar))],
                 ["excel", FileSpreadsheet, "Excel", () => withFile(() => exportIncomeExcel(rows, { from, to, currency, isCar }))],
                 ["pdf", FileText, "PDF", () => withFile(() => exportIncomePdf(rows, { from, to, currency, isCar }))],
+                ["statement", FileText, t("money.statement_pdf"), () => withFile(() => exportIncomeExpensePdf({ from, to, currency, isCar, scope: scopeFilter }))],
               ] as const).map(([k, Icon, label, run]) => (
-                <button key={k} onClick={() => void run()} disabled={fileBusy || (k !== "template" && rows.length === 0)}
+                <button key={k} onClick={() => void run()} disabled={fileBusy || (k !== "template" && k !== "statement" && rows.length === 0)}
+                  title={k === "statement" ? t("money.statement_hint") : undefined}
                   className="flex items-center gap-1 rounded-lg border border-slate-200 px-2 py-1.5 text-[11px] font-semibold text-slate-600 hover:border-[#0a66c2] hover:text-[#0a66c2] disabled:opacity-40">
                   <Icon size={12} /> {label}
                 </button>

@@ -16,6 +16,7 @@ import { getPrintShop, imageForPdf, printShopLines } from "@/lib/print-shop";
 import { notify } from "@/lib/dialogs";
 import { apiError, CORRECTION_ROLES, INCOME_SOURCES, moveExpenseToIncome, type IncomeSource } from "@/lib/income";
 import { useAuth } from "@/lib/auth-context";
+import { exportIncomeExpensePdf } from "@/lib/statement-pdf";
 import { useExpensesOnly } from "@/lib/permissions";
 import CorrectionHistory from "@/app/components/finance/CorrectionHistory";
 import RraLedgerDialog from "@/app/components/finance/RraLedgerDialog";
@@ -188,6 +189,7 @@ export default function ExpenseManagementPage() {
   // Only car companies have the filter; the scope sent is empty for everyone else.
   const scopeParam = isCar ? scopeFilter : "";
   const [search, setSearch]           = useState("");
+  const [statementBusy, setStatementBusy] = useState(false);
 
   const [summaryFiltered, setSummaryFiltered] = useState({ total_expenses: 0, count: 0, total_in: 0, count_in: 0, abroad: 0, rwanda: 0 });
   const [byCategory, setByCategory]          = useState<CategoryStat[]>([]);
@@ -1300,6 +1302,19 @@ export default function ExpenseManagementPage() {
                 className="flex items-center gap-1 px-2 py-1 rounded text-[11px] font-medium border border-slate-200 text-slate-700 bg-white hover:bg-slate-50 transition">
                 <FileText size={10} /> PDF
               </button>
+              {/* Income + expenses in one PDF (the car accountant sees expenses only). */}
+              {!(isCar && user?.role === "accountant") && (
+                <button disabled={statementBusy} title={t("money.statement_hint")}
+                  onClick={async () => {
+                    setStatementBusy(true);
+                    try { await exportIncomeExpensePdf({ from: dateFrom, to: dateTo, currency, isCar, scope: scopeParam }); }
+                    catch { await showAlert(t("common.error_title"), t("common.error")); }
+                    finally { setStatementBusy(false); }
+                  }}
+                  className="flex items-center gap-1 px-2 py-1 rounded text-[11px] font-medium border border-slate-200 text-slate-700 bg-white hover:bg-slate-50 transition disabled:opacity-40">
+                  <FileText size={10} /> {t("money.statement_pdf")}
+                </button>
+              )}
             </div>
           </div>
           <input ref={fileInputRef} type="file" accept=".csv,.xlsx,.xls" className="hidden" onChange={handleImport} />
