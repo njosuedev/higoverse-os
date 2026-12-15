@@ -74,10 +74,14 @@ fi
 echo "== health (waiting for services to start)"
 sleep 5
 fail=0
-for s in auth products suppliers sales purchases expenses settings shops reports; do
+# Straight on each service's port: plain HTTP to 127.0.0.1 through nginx
+# answers 404 on this box (certbot's default server, DEPLOYMENT.md §10).
+for sp in auth-service:8000 product-service:8001 supplier-service:8002 sale-service:8003 purchase-service:8004 \
+          expense-service:8005 settings-service:8006 shop-service:8007 report-service:8008; do
+  s=${sp%%:*}; port=${sp##*:}
   ok=0
   for _ in 1 2 3 4 5 6; do
-    if curl -fsS -m 5 "http://127.0.0.1/svc/$s/health" 2>/dev/null | grep -q '"ok"'; then ok=1; break; fi
+    if curl -fsS -m 5 "http://127.0.0.1:$port/health" 2>/dev/null | grep -q '"ok"'; then ok=1; break; fi
     sleep 5
   done
   if [ $ok = 1 ]; then echo "  $s: ok"; else echo "  $s: FAILED"; fail=1; fi
