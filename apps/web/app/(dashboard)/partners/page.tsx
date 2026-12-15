@@ -10,6 +10,8 @@ import { useAutoRefresh, useDebounce } from "@/lib/hooks";
 import { useLanguage } from "@/lib/language-context";
 import { pdfInLanguage, pt } from "@/lib/pdf-i18n";
 import Pagination from "@/app/components/ui/Pagination";
+import CountryPicker from "@/app/components/ui/CountryPicker";
+import { matchCountry } from "@/lib/countries";
 import {
   Plus, Trash2, Pencil, X, UserCheck, Activity, Package, ShoppingCart, Building2, Phone, Mail, MapPin, Download, Upload, FileSpreadsheet, FileText, Users, RefreshCw, Search, Filter, ChevronDown,
 } from "lucide-react";
@@ -22,7 +24,10 @@ interface RawPartner {
 }
 interface Partner extends RawPartner { tin: string; customer_tin: string; realAddress: string; partnerType: "supplier" | "customer"; }
 interface Product { id: string; supplier_id?: string | null; }
-interface FormErrors { name?: string; contact?: string; phone?: string; tin?: string; email?: string; customer_tin?: string; }
+interface FormErrors {
+  name?: string; contact?: string; phone?: string; tin?: string; email?: string; customer_tin?: string;
+  address?: string; id_number?: string; country?: string;
+}
 type ModalMode = "create" | "edit";
 
 function encodeAddress(tin: string, address: string): string {
@@ -191,7 +196,15 @@ export default function PartnerManagementPage() {
     const err: FormErrors = {};
     const tin = data.tin.trim(), phone = data.phone.trim();
     if (!data.name.trim()) err.name = t("partners.err_name_required");
-    if (!tin && !phone) { err.contact = t("partners.err_contact_required"); }
+    // A car company's customer: everything printed on the proforma is needed.
+    if (isCar) {
+      if (!phone) err.phone = t("common.required");
+      if (!data.address.trim()) err.address = t("common.required");
+      if (!data.id_number.trim()) err.id_number = t("common.required");
+      if (!data.country.trim()) err.country = t("common.required");
+      else if (!matchCountry(data.country)) err.country = t("country.pick_from_list");
+    }
+    if (!tin && !phone) { if (!isCar) err.contact = t("partners.err_contact_required"); }
     else {
       if (tin && !/^\d{9}$/.test(tin)) err.tin = t("partners.err_tin_digits");
       else if (tin) {
@@ -235,7 +248,7 @@ export default function PartnerManagementPage() {
       id_number: form.id_number.trim() || null,
       tin: form.customer_tin.replace(/\s/g, "") || null,
       company: form.company.trim() || null,
-      country: form.country.trim() || null,
+      country: matchCountry(form.country) ?? (form.country.trim() || null),
     } : {}),
   });
 
@@ -523,7 +536,7 @@ export default function PartnerManagementPage() {
                 </div>
                 <div className="grid md:grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-xs font-medium text-gray-600 mb-1"><span className="flex items-center gap-1"><Phone size={12} /> {t("common.phone")}</span></label>
+                    <label className="block text-xs font-medium text-gray-600 mb-1"><span className="flex items-center gap-1"><Phone size={12} /> {t("common.phone")}{isCar && <span className="text-red-400">*</span>}</span></label>
                     <input name="phone" placeholder="07XXXXXXXX" value={form.phone} maxLength={10} className={inputCls} onChange={handleChange} />
                     {errors.phone && <p className="text-red-500 text-xs mt-1">{errors.phone}</p>}
                   </div>
@@ -541,12 +554,14 @@ export default function PartnerManagementPage() {
                     {errors.email && <p className="text-red-500 text-xs mt-1">{errors.email}</p>}
                   </div>
                   <div>
-                    <label className="block text-xs font-medium text-gray-600 mb-1"><span className="flex items-center gap-1"><MapPin size={12} /> {t("common.address")}</span></label>
-                    <input name="address" placeholder={t("partners.address_placeholder")} value={form.address} className={inputCls} onChange={handleChange} />
+                    <label className="block text-xs font-medium text-gray-600 mb-1"><span className="flex items-center gap-1"><MapPin size={12} /> {t("common.address")}{isCar && <span className="text-red-400">*</span>}</span></label>
+                    <input name="address" placeholder={isCar ? "Kigali, Gasabo" : t("partners.address_placeholder")} value={form.address} className={inputCls} onChange={handleChange} />
+                    {errors.address && <p className="text-red-500 text-xs mt-1">{errors.address}</p>}
                   </div>
                   {isCar && <div>
-                    <label className="block text-xs font-medium text-gray-600 mb-1">{t("partners.id_number")}</label>
+                    <label className="block text-xs font-medium text-gray-600 mb-1">{t("partners.id_number")} <span className="text-red-400">*</span></label>
                     <input name="id_number" placeholder="1 1990 8 0000000 0 00" value={form.id_number} className={inputCls} onChange={handleChange} />
+                    {errors.id_number && <p className="text-red-500 text-xs mt-1">{errors.id_number}</p>}
                   </div>}
                   {isCar && <div>
                     <label className="block text-xs font-medium text-gray-600 mb-1">TIN <span className="text-slate-400">({t("common.optional")})</span></label>
@@ -558,8 +573,10 @@ export default function PartnerManagementPage() {
                     <input name="company" value={form.company} className={inputCls} onChange={handleChange} />
                   </div>}
                   {isCar && <div>
-                    <label className="block text-xs font-medium text-gray-600 mb-1">{t("proforma.country")}</label>
-                    <input name="country" placeholder="Rwanda" value={form.country} className={inputCls} onChange={handleChange} />
+                    <label className="block text-xs font-medium text-gray-600 mb-1">{t("proforma.country")} <span className="text-red-400">*</span></label>
+                    <CountryPicker name="country" placeholder={t("country.search")} value={form.country} invalid={!!errors.country}
+                      onChange={(country) => { const updated = { ...form, country }; setForm(updated); validate(updated); }} />
+                    {errors.country && <p className="text-red-500 text-xs mt-1">{errors.country}</p>}
                   </div>}
                 </div>
               </div>

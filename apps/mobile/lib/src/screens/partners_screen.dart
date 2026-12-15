@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../config.dart';
+import '../countries.dart';
 import '../forms.dart';
 import '../i18n.dart';
 import '../live/live.dart';
@@ -437,6 +438,32 @@ class _PartnerFormScreenState extends State<PartnerFormScreen> {
     return dup == null ? null : '${t('partners.err_tin_dup_prefix')} "${dup.name}"';
   }
 
+  /// Type to search the country list; picking one fills the field.
+  Widget _countryField(T t) => Autocomplete<String>(
+        initialValue: TextEditingValue(text: _country.text),
+        optionsBuilder: (v) {
+          final q = foldCountry(v.text);
+          if (q.isEmpty || matchCountry(v.text) != null) return countries;
+          return [
+            ...countries.where((c) => foldCountry(c).startsWith(q)),
+            ...countries.where((c) => !foldCountry(c).startsWith(q) && foldCountry(c).contains(q)),
+          ];
+        },
+        onSelected: (c) => _country.text = c,
+        fieldViewBuilder: (context, controller, focus, onSubmit) => TextFormField(
+          controller: controller,
+          focusNode: focus,
+          textCapitalization: TextCapitalization.words,
+          decoration: InputDecoration(hintText: t('country.search'), suffixIcon: const Icon(Icons.search)),
+          onChanged: (v) => _country.text = v,
+          onFieldSubmitted: (_) => onSubmit(),
+          validator: (v) {
+            if ((v ?? '').trim().isEmpty) return t('vehicle.required');
+            return matchCountry(v!) == null ? t('country.pick_from_list') : null;
+          },
+        ),
+      );
+
   Future<void> _save() async {
     if (!_form.currentState!.validate()) return;
     final t = T.of(context);
@@ -453,7 +480,7 @@ class _PartnerFormScreenState extends State<PartnerFormScreen> {
         'id_number': opt(_idNo),
         'tin': _customerTin.text.replaceAll(RegExp(r'\s'), '').isEmpty ? null : _customerTin.text.replaceAll(RegExp(r'\s'), ''),
         'company': opt(_company),
-        'country': opt(_country),
+        'country': matchCountry(_country.text) ?? opt(_country),
       },
     };
     setState(() => _saving = true);
@@ -477,6 +504,7 @@ class _PartnerFormScreenState extends State<PartnerFormScreen> {
     final c = Hgv.of(context);
     final s = SessionScope.of(context);
     final supplier = _tin.text.trim().isNotEmpty;
+    String? need(String? v) => (v ?? '').trim().isEmpty ? t('vehicle.required') : null;
     final title = s.isCar ? t(p == null ? 'm.add_customer' : 'm.edit_customer') : t(p == null ? 'partners.add_title' : 'partners.edit_title');
     final tinField = LabeledField(
       t('partners.tin'),
@@ -497,14 +525,14 @@ class _PartnerFormScreenState extends State<PartnerFormScreen> {
       onSave: _save,
       children: [
         LabeledField(
-          t('m.name'),
+          s.isCar ? '${t('m.name')} *' : t('m.name'),
           textField(_name,
               hint: s.isCar ? t('m.customer_name_ph') : t('partners.name_placeholder'),
               validator: (v) => (v ?? '').trim().isEmpty ? t('partners.err_name_required') : null),
         ),
         if (!s.isCar && widget.asSupplier) tinField,
         LabeledField(
-          t('form.phone'),
+          s.isCar ? '${t('form.phone')} *' : t('form.phone'),
           TextFormField(
             controller: _phone,
             keyboardType: TextInputType.phone,
@@ -526,9 +554,13 @@ class _PartnerFormScreenState extends State<PartnerFormScreen> {
             },
           ),
         ),
-        LabeledField(t('m.address'), textField(_address, hint: t('partners.address_placeholder'))),
+        if (s.isCar)
+          // A car company's customer: everything printed on the proforma is needed.
+          LabeledField('${t('m.address')} *', textField(_address, hint: 'Kigali, Gasabo', validator: need))
+        else
+          LabeledField(t('m.address'), textField(_address, hint: t('partners.address_placeholder'))),
         if (s.isCar) ...[
-          LabeledField(t('partners.id_number'), textField(_idNo, hint: t('form.optional'), caps: false)),
+          LabeledField('${t('partners.id_number')} *', textField(_idNo, hint: '1 1990 8 0000000 0 00', caps: false, validator: need)),
           LabeledField(
             t('company.tin'),
             TextFormField(
@@ -542,7 +574,7 @@ class _PartnerFormScreenState extends State<PartnerFormScreen> {
             ),
           ),
           LabeledField(t('m.company'), textField(_company, hint: t('form.optional'))),
-          LabeledField(t('m.country'), textField(_country, hint: t('form.optional'))),
+          LabeledField('${t('m.country')} *', _countryField(t)),
         ],
         if (!s.isCar) ...[
           const SizedBox(height: 16),
