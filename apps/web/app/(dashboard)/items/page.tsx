@@ -626,7 +626,11 @@ function ItemManagementPage() {
         {f.type === "select" ? (
           <>
             <select className={inputCls} value={value} onChange={(e) => set(e.target.value)}>
-              <option value="">{f.key === "color" ? t(carColors.length ? "cars.pick_color" : "cars.no_colors") : "-"}</option>
+              {/* Car type and condition start on Jeep / Used, so no empty "-" choice
+                  (kept only to show an older car saved without one). */}
+              {(f.key === "color" || !value) && (
+                <option value="">{f.key === "color" ? t(carColors.length ? "cars.pick_color" : "cars.no_colors") : "-"}</option>
+              )}
               {selectOptions(f).map((o) => (
                 <option key={o} value={o}>{f.key === "condition" ? t(`proforma.condition_${o}`) : f.key === "color" ? o : carTypeLabel(t, o)}</option>
               ))}

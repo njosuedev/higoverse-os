@@ -252,7 +252,8 @@ export default function PartnerManagementPage() {
     setForm(updated); validate(updated);
   }
 
-  function openCreateModal() { setForm(EMPTY_FORM); setErrors({}); setEditingId(null); setModalMode("create"); setShowModal(true); }
+  // Most customers are local: a car company's new customer starts in Rwanda.
+  function openCreateModal() { setForm(isCar ? { ...EMPTY_FORM, country: "Rwanda" } : EMPTY_FORM); setErrors({}); setEditingId(null); setModalMode("create"); setShowModal(true); }
   function openEditModal(p: Partner) {
     setForm({
       name: p.name, phone: p.phone ?? "", tin: p.tin ?? "", email: p.email ?? "", address: p.realAddress ?? "", id_number: p.id_number ?? "",

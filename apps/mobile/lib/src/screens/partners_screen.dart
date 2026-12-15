@@ -400,7 +400,8 @@ class _PartnerFormScreenState extends State<PartnerFormScreen> {
   late final _idNo = TextEditingController(text: p?.field('id_number') ?? '');
   late final _customerTin = TextEditingController(text: p?.field('tin') ?? '');
   late final _company = TextEditingController(text: p?.field('company') ?? '');
-  late final _country = TextEditingController(text: p?.field('country') ?? '');
+  // A new customer starts in Rwanda (most are local), as on the website.
+  late final _country = TextEditingController(text: p == null ? 'Rwanda' : p!.field('country'));
   bool _saving = false;
 
   @override
