@@ -725,6 +725,16 @@ recovery code. If all are lost, switch it off from the server (removes only the
 admin's second step, nothing else):
 `sudo -u postgres psql -d authdb -c "DELETE FROM admin_mfa;"`
 
+**One command does all of the below** (pull, dependencies only where they
+changed, restart only what changed, rebuild web if needed, then check every
+`/health` and the home page; ends with `VPS is ready: <commit>` or exits 1):
+
+```bash
+/root/projects/higoverse/deploy/update.sh          # add --all to restart and rebuild everything
+```
+
+The same steps by hand:
+
 ```bash
 cd /root/projects/higoverse
 git pull
