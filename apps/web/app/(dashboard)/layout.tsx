@@ -6,6 +6,7 @@ import DashboardHeader from "@/app/components/dashboard/DashboardHeader";
 import TableCards from "@/app/components/dashboard/TableCards";
 import ExpensesOnlyGuard from "@/app/components/dashboard/ExpensesOnlyGuard";
 import ActivityTracker from "@/app/components/dashboard/ActivityTracker";
+import NoAutofill from "@/app/components/NoAutofill";
 
 export const metadata: Metadata = {
   robots: { index: false, follow: false },
@@ -25,6 +26,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
       <ClientProviders>
         <HeartbeatManager />
         <ActivityTracker />
+        <NoAutofill />
         <TableCards />
         <DashboardHeader />
         <ExpensesOnlyGuard>{children}</ExpensesOnlyGuard>

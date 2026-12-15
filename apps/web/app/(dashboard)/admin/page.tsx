@@ -1186,7 +1186,7 @@ function AdminPanel() {
                 <Field label={t("common.phone")} required icon={Phone} error={createBad("phone")} hint={t("company.phone_hint")}>
                   <input value={createForm.phone} onChange={(e) => setCreateForm({ ...createForm, phone: e.target.value })}
                     onBlur={() => { const n = normalizePhone(createForm.phone); if (n) setCreateForm((f) => ({ ...f, phone: prettyPhone(n) })); }}
-                    inputMode="tel" autoComplete="tel" placeholder="0788 123 456" aria-invalid={!!createBad("phone")} className={inputCls(createBad("phone"))} />
+                    inputMode="tel" autoComplete="off" placeholder="0788 123 456" aria-invalid={!!createBad("phone")} className={inputCls(createBad("phone"))} />
                 </Field>
                 <Field label={t("company.tin")} required icon={Hash} error={createBad("tin")} hint={t("company.tin_hint")}>
                   <input value={createForm.tin} onChange={(e) => setCreateForm({ ...createForm, tin: e.target.value.replace(/[^\d ]/g, "").slice(0, 11) })}
@@ -1319,7 +1319,7 @@ function AdminPanel() {
                 <Field label={t("common.phone")} required icon={Phone} error={editBad("phone")} hint={t("company.phone_hint")}>
                   <input value={editShopForm.phone} onChange={(e) => setEditShopForm({ ...editShopForm, phone: e.target.value })}
                     onBlur={() => { const n = normalizePhone(editShopForm.phone); if (n) setEditShopForm((f) => ({ ...f, phone: prettyPhone(n) })); }}
-                    inputMode="tel" autoComplete="tel" placeholder="0788 123 456" aria-invalid={!!editBad("phone")} className={inputCls(editBad("phone"))} />
+                    inputMode="tel" autoComplete="off" placeholder="0788 123 456" aria-invalid={!!editBad("phone")} className={inputCls(editBad("phone"))} />
                 </Field>
                 <Field label={t("company.tin")} required icon={Hash} error={editBad("tin")} hint={t("company.tin_hint")}>
                   <input value={editShopForm.tin} onChange={(e) => setEditShopForm({ ...editShopForm, tin: e.target.value.replace(/[^\d ]/g, "").slice(0, 11) })}

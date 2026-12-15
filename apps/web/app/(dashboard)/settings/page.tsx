@@ -630,7 +630,7 @@ export default function SettingsPage() {
                   <input
                     className={`${inputCls} ${shopBad("phone") ? "!border-red-400" : ""}`}
                     placeholder="0788 123 456"
-                    inputMode="tel" autoComplete="tel"
+                    inputMode="tel" autoComplete="off"
                     aria-invalid={!!shopBad("phone")}
                     value={shopForm.phone}
                     onChange={(e) => setShopForm({ ...shopForm, phone: e.target.value })}
