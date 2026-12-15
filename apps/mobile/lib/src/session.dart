@@ -90,6 +90,7 @@ class Session extends ChangeNotifier implements TokenSource {
   /// Car companies: the car names a vehicle's name is picked from
   /// (website Settings → Car names, managed by the owner).
   List<String> carNames = const [];
+  List<String> carColors = const [];
   bool get hasBank => bankAccounts.isNotEmpty || (bankName.isNotEmpty && bankAccount.isNotEmpty && bankHolder.isNotEmpty);
 
   /// Language saved on the account (website settings); used until a language
@@ -198,6 +199,7 @@ class Session extends ChangeNotifier implements TokenSource {
       bankHolder = '${d['bank_holder'] ?? ''}'.trim();
       bankAccounts = (d['bank_accounts'] as List? ?? const []).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
       carNames = (d['car_names'] as List? ?? const []).whereType<String>().toList();
+      carColors = (d['car_colors'] as List? ?? const []).whereType<String>().toList();
       accountLanguage = d['language'] as String?;
     }
     notifyListeners();
@@ -303,6 +305,7 @@ class Session extends ChangeNotifier implements TokenSource {
     bankName = bankAccount = bankHolder = '';
     bankAccounts = const [];
     carNames = const [];
+    carColors = const [];
     accountLanguage = null;
     try {
       // Only this account's keys: device preferences (appearance) stay.

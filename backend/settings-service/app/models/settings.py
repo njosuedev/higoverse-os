@@ -25,6 +25,9 @@ class ShopSettings(Base):
     # Car companies: the car names (makes/models) staff pick from when adding
     # a vehicle, as JSON — managed by the owner, never typed on the vehicle.
     car_names = Column(Text, nullable=True)
+    # Car companies: the colours staff pick from when adding a vehicle, as
+    # JSON — managed by the owner, like car_names.
+    car_colors = Column(Text, nullable=True)
 
     # Where customers pay: printed on every proforma (required for car companies).
     bank_name = Column(String(100), nullable=True)

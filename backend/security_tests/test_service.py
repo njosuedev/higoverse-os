@@ -527,6 +527,24 @@ def test_settings_are_per_company(client):
     assert "A-ONLY-FOOTER" not in b.text and '"USD"' not in b.text, "company B sees company A's settings"
 
 
+def test_only_the_owner_changes_car_colours(client):
+    """Staff pick a vehicle's colour from the owner's list; they can't edit it."""
+    if SERVICE != "settings-service":
+        pytest.skip("settings-service only")
+    owner = auth(A_OWNER)
+    r = client.put("/settings", json={"car_colors": ["White", " white ", "Pearl  Black"]}, headers=owner)
+    assert r.status_code == 200, r.text[:200]
+    assert r.json()["data"]["car_colors"] == ["Pearl Black", "White"]
+    staff = auth(token(SHOP_A, "staff"))
+    r = client.put("/settings", json={"car_colors": ["Red"]}, headers=staff)
+    assert r.status_code == 403, r.text[:200]
+    # Sending the list unchanged (as "save all" does) is fine for staff.
+    r = client.put("/settings", json={"car_colors": ["Pearl Black", "White"]}, headers=staff)
+    assert r.status_code == 200, r.text[:200]
+    assert client.get("/settings", headers=auth(B_OWNER)).json()["data"]["car_colors"] == []
+    client.put("/settings", json={"car_colors": []}, headers=owner)
+
+
 def test_reports_forward_only_the_callers_token(client, monkeypatch):
     """report-service keeps no data: it asks the other services with the
     caller's own token, so their company checks apply. It must never swap

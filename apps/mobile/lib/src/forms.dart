@@ -1449,6 +1449,9 @@ class _ExpenseFormScreenState extends State<ExpenseFormScreen> {
 /// Built-in vehicle types, as on the website (VEHICLE_FIELDS / CAR_TYPES).
 const carTypes = ['sedan', 'suv', 'pickup', 'hatchback', 'van', 'bus', 'truck', 'coupe', 'other'];
 
+/// What a new vehicle's type starts as (DEFAULT_CAR_TYPE on the website).
+const defaultCarType = 'Jeep';
+
 /// Adds one vehicle, with its own chassis and plate (cars are never stocked
 /// in by count). [name] starts it as another car of that model. Returns the
 /// saved one.
@@ -1492,10 +1495,11 @@ class _VehicleFormScreenState extends State<VehicleFormScreen> {
   late final _range = TextEditingController(text: _a['battery_range'] ?? '');
   late final _color = TextEditingController(text: _a['color'] ?? '');
   late final _mileage = TextEditingController(text: _a['mileage'] ?? '');
-  // Optional; printed on proformas: 'new' or 'used'.
-  late String? _condition = (_a['condition'] ?? '').isEmpty ? null : _a['condition'];
+  // Optional; printed on proformas: 'new' or 'used'. A new car starts used.
+  late String? _condition = (_a['condition'] ?? '').isEmpty ? (_editing ? null : 'used') : _a['condition'];
   late final _price = TextEditingController(text: amountText(v == null ? null : _n(v!['selling_price'])));
-  late String? _type = (_a['car_type'] ?? '').isEmpty ? null : _a['car_type'];
+  // A new car starts as a Jeep (stored as typed, like the website).
+  late String? _type = (_a['car_type'] ?? '').isEmpty ? (_editing ? null : defaultCarType) : _a['car_type'];
   final List<CarPhoto> _photos = [];
   bool _saving = false, _picking = false;
 
@@ -1678,7 +1682,11 @@ class _VehicleFormScreenState extends State<VehicleFormScreen> {
     final s = SessionScope.of(context);
     String? need(String? v) => (v ?? '').trim().isEmpty ? t('vehicle.required') : null;
     // A company's own type (added on the website) stays selectable as typed.
-    final types = [for (final k in carTypes) (k, t('vehicle.type_$k')), if (_type != null && !carTypes.contains(_type)) (_type!, _type!)];
+    final types = [
+      if (_type?.toLowerCase() != defaultCarType.toLowerCase()) (defaultCarType, defaultCarType),
+      for (final k in carTypes) (k, t('vehicle.type_$k')),
+      if (_type != null && !carTypes.contains(_type)) (_type!, _type!),
+    ];
     Widget idField(String field, TextEditingController c, String hint) => TextFormField(
           controller: c,
           textCapitalization: TextCapitalization.characters,
@@ -1756,7 +1764,24 @@ class _VehicleFormScreenState extends State<VehicleFormScreen> {
             ),
           ),
         ]),
-        LabeledField(t('detail.colour'), textField(_color, hint: t('vehicle.color_hint'), validator: need)),
+        // Picked from the owner's list (website Settings → Car colours) once it has any.
+        LabeledField(
+          t('detail.colour'),
+          s.carColors.isEmpty
+              ? textField(_color, hint: t('vehicle.color_hint'), validator: need)
+              : DropdownButtonFormField<String>(
+                  initialValue: _color.text.isEmpty ? null : _color.text,
+                  isExpanded: true,
+                  hint: Text(t('vehicle.pick_color')),
+                  items: [
+                    for (final n in {...s.carColors, if (_color.text.isNotEmpty) _color.text})
+                      DropdownMenuItem(value: n, child: Text(n, overflow: TextOverflow.ellipsis)),
+                  ],
+                  onChanged: (x) => setState(() => _color.text = x ?? ''),
+                  validator: need,
+                ),
+          hint: s.carColors.isEmpty ? null : t('vehicle.colors_on_web'),
+        ),
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Expanded(
             child: LabeledField(

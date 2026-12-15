@@ -99,6 +99,13 @@ export default function SettingsPage() {
   const [namesStatus, setNamesStatus] = useState<SectionStatus>("idle");
   const [namesErr, setNamesErr]       = useState("");
 
+  // Car companies: the colours staff pick from (owner-managed, like names).
+  const [carColors, setCarColors]       = useState<string[]>([]);
+  const savedCarColors                  = useRef<string[]>([]);
+  const [newCarColor, setNewCarColor]   = useState("");
+  const [colorsStatus, setColorsStatus] = useState<SectionStatus>("idle");
+  const [colorsErr, setColorsErr]       = useState("");
+
   // Where customers pay: printed on every proforma. Required for car
   // companies; only the owner may change it (settings-service enforces it).
   const { user } = useAuth();
@@ -177,8 +184,9 @@ export default function SettingsPage() {
   const carDirty  = isCar && !deepEq(carTypes, savedCarTypes.current);
   const bankDirty = canEditBank && !deepEq(banks, savedBanks.current);
   const namesDirty = isCar && canEditBank && !deepEq(carNames, savedCarNames.current);
+  const colorsDirty = isCar && canEditBank && !deepEq(carColors, savedCarColors.current);
 
-  const anyDirty = shopDirty || opsDirty || logoDirty || carDirty || bankDirty || namesDirty;
+  const anyDirty = shopDirty || opsDirty || logoDirty || carDirty || bankDirty || namesDirty || colorsDirty;
 
   // Wait for shop context to be ready before loading settings (avoids redundant getMyShop call)
   useEffect(() => {
@@ -222,6 +230,9 @@ export default function SettingsPage() {
       const names: string[] = Array.isArray(s?.car_names) ? s.car_names : [];
       setCarNames(names);
       savedCarNames.current = names;
+      const colors: string[] = Array.isArray(s?.car_colors) ? s.car_colors : [];
+      setCarColors(colors);
+      savedCarColors.current = colors;
       const types: string[] = Array.isArray(s?.car_types) ? s.car_types : [];
       setCarTypes(types);
       savedCarTypes.current = types;
@@ -377,6 +388,32 @@ export default function SettingsPage() {
     }
   }
 
+  function addCarColor() {
+    const name = newCarColor.trim().replace(/\s+/g, " ");
+    if (name.length < 2) return;
+    if (carColors.some((c) => c.toLowerCase() === name.toLowerCase())) { setColorsErr(t("cars.color_exists")); return; }
+    setCarColors([...carColors, name].sort((a, b) => a.localeCompare(b)));
+    setNewCarColor(""); setColorsErr("");
+  }
+
+  async function saveCarColors() {
+    setColorsStatus("saving"); setColorsErr("");
+    try {
+      const res = await settingsRequest("/settings/", { method: "PUT", body: JSON.stringify({ car_colors: carColors }) });
+      if (!res?.success) throw new Error(t("settings.err_save_settings_failed"));
+      const saved: string[] = Array.isArray(res?.data?.car_colors) ? res.data.car_colors : carColors;
+      applySettings({ carColors: saved });
+      setCarColors(saved);
+      savedCarColors.current = saved;
+      setColorsStatus("saved");
+      setLastSaved(new Date());
+      statusTimer(setColorsStatus);
+    } catch (err) {
+      setColorsErr(err instanceof Error ? err.message : t("settings.err_save_settings_failed"));
+      setColorsStatus("error");
+    }
+  }
+
   async function saveCarTypes() {
     setCarStatus("saving"); setCarErr("");
     try {
@@ -460,6 +497,7 @@ export default function SettingsPage() {
     if (carDirty)  ps.push(saveCarTypes());
     if (bankDirty) ps.push(saveBank());
     if (namesDirty) ps.push(saveCarNames());
+    if (colorsDirty) ps.push(saveCarColors());
     await Promise.allSettled(ps);
   }
 
@@ -862,6 +900,50 @@ export default function SettingsPage() {
                 <button type="button" onClick={addCarName} disabled={newCarName.trim().length < 2}
                   className="flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-200 text-sm font-medium text-slate-700 hover:bg-slate-50 transition disabled:opacity-50 shrink-0">
                   <Plus size={13} /> {t("cars.add_name")}
+                </button>
+              </div>
+            )}
+          </Section>
+          </div>
+        )}
+
+        {/* ── CAR COLOURS (car companies) ─── */}
+        {isCar && (
+          <div id="car-colors">
+          <Section
+            icon={<Car size={15} />}
+            title={t("cars.colors_title")}
+            dirty={colorsDirty}
+            status={colorsStatus}
+            onSave={saveCarColors}
+            saveLabel={t("settings.save")}
+          >
+            {colorsErr && <ErrorBanner msg={colorsErr} />}
+            <p className="text-xs text-slate-500 mb-3">{t("cars.colors_settings_hint")}</p>
+            {!canEditBank && <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 mb-3">{t("cars.colors_owner_only")}</p>}
+            <div className="flex flex-wrap gap-1.5 mb-3">
+              {carColors.length === 0 && <span className="text-xs text-slate-400">{t("cars.no_colors")}</span>}
+              {carColors.map((c) => (
+                <span key={c} className="flex items-center gap-1 pl-2.5 pr-1 py-1 rounded-full text-xs font-medium bg-[#EBF2FD] text-[#0a66c2] border border-[#0a66c2]/30">
+                  {c}
+                  {canEditBank && (
+                    <button type="button" onClick={() => setCarColors(carColors.filter((x) => x !== c))}
+                      title={t("common.delete")} aria-label={`${t("common.delete")} ${c}`}
+                      className="w-4 h-4 rounded-full flex items-center justify-center hover:bg-[#0a66c2]/15 transition">
+                      <X size={10} />
+                    </button>
+                  )}
+                </span>
+              ))}
+            </div>
+            {canEditBank && (
+              <div className="flex gap-2 max-w-md">
+                <input className={inputCls} maxLength={40} placeholder="White" value={newCarColor}
+                  onChange={(e) => { setNewCarColor(e.target.value); setColorsErr(""); }}
+                  onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addCarColor(); } }} />
+                <button type="button" onClick={addCarColor} disabled={newCarColor.trim().length < 2}
+                  className="flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-200 text-sm font-medium text-slate-700 hover:bg-slate-50 transition disabled:opacity-50 shrink-0">
+                  <Plus size={13} /> {t("cars.add_color")}
                 </button>
               </div>
             )}

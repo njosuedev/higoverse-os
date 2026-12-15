@@ -55,6 +55,7 @@ class SettingsUpdate(BaseModel):
     tax_rate: Decimal | None = Field(None, ge=0, le=100)
     car_types: list[str] | None = None
     car_names: list[str] | None = None
+    car_colors: list[str] | None = None
     bank_accounts: list[BankAccount] | None = None
     print_settings: PrintSettings | None = None
     bank_name: str | None = None
@@ -101,6 +102,22 @@ class SettingsUpdate(BaseModel):
                 out.append(name)
         if len(out) > 300:
             raise ValueError("Too many car names (max 300)")
+        return sorted(out, key=str.lower)
+
+    @field_validator("car_colors")
+    @classmethod
+    def clean_car_colors(cls, v: list[str] | None) -> list[str] | None:
+        if v is None:
+            return v
+        # Trim, single spaces, drop blanks and case-insensitive duplicates.
+        seen, out = set(), []
+        for name in v:
+            name = " ".join(name.split())[:40]
+            if len(name) >= 2 and name.lower() not in seen:
+                seen.add(name.lower())
+                out.append(name)
+        if len(out) > 100:
+            raise ValueError("Too many car colours (max 100)")
         return sorted(out, key=str.lower)
 
     @field_validator("car_types")

@@ -12,7 +12,7 @@ import { partnerRequest } from "@/lib/supplier-api";
 import { useAutoRefresh, useDebounce } from "@/lib/hooks";
 import { useLanguage } from "@/lib/language-context";
 import { pdfDateTime, pdfInLanguage, pt } from "@/lib/pdf-i18n";
-import { VEHICLE_FIELDS, VEHICLE_ID_FIELDS, carTypeLabel, duplicateVehicle, normalizeVehicleId, parseAttributes, stringifyAttributes, type Attributes } from "@/lib/business-layout";
+import { DEFAULT_CAR_CONDITION, DEFAULT_CAR_TYPE, VEHICLE_FIELDS, VEHICLE_ID_FIELDS, carTypeLabel, duplicateVehicle, normalizeVehicleId, parseAttributes, stringifyAttributes, type Attributes } from "@/lib/business-layout";
 import { useShopSettings } from "@/lib/shop-settings-context";
 import { parseImages, shrinkDataUrl } from "@/lib/image";
 import CarImagesPicker from "@/app/components/items/CarImagesPicker";
@@ -163,7 +163,7 @@ function ItemManagementPage() {
 
   // Settings → low stock threshold, and the company's own car types
   // (offered after the built-in ones).
-  const { lowStock, currency, carTypes: customCarTypes, carNames } = useShopSettings();
+  const { lowStock, currency, carTypes: customCarTypes, carNames, carColors } = useShopSettings();
   const [galleryFor, setGalleryFor] = useState<Product | null>(null);
   const [vehicleView, setVehicleView] = useState<VehicleView>(() => (typeof window === "undefined" ? "models" : readVehicleView()));
   function chooseView(v: VehicleView) {
@@ -294,7 +294,12 @@ function ItemManagementPage() {
   /** `name`: another car of this model (cars are added one at a time). */
   function openCreateModal(name?: string) {
     // Each car is one vehicle (unique chassis and plate), so it's added as 1.
-    setForm(isCar ? { ...EMPTY_FORM, quantity: "1", name: name ?? "" } : EMPTY_FORM); setEditingId(null); setModalMode("create");
+    // New cars start as a used Jeep; staff change either if it's not.
+    const jeep = customCarTypes.find((c) => c.toLowerCase() === DEFAULT_CAR_TYPE.toLowerCase()) ?? DEFAULT_CAR_TYPE;
+    setForm(isCar
+      ? { ...EMPTY_FORM, quantity: "1", name: name ?? "", attributes: { ...EMPTY_FORM.attributes, car_type: jeep, condition: DEFAULT_CAR_CONDITION } }
+      : EMPTY_FORM);
+    setEditingId(null); setModalMode("create");
     setPhotosReady(true);
     setShowModal(true);
   }
@@ -600,11 +605,13 @@ function ItemManagementPage() {
   const inputCls =
     "border border-slate-200 text-gray-800 placeholder:text-gray-400 rounded-lg px-3 py-2 w-full text-sm focus:outline-none focus:ring-2 focus:ring-[#0a66c2]/30 focus:border-[#0a66c2] transition";
 
-  /** Built-in options + the company's own car types (+ the saved value, if since removed). */
+  /** Built-in options + the company's own car types or colours (+ the saved value, if since removed). */
   function selectOptions(f: (typeof VEHICLE_FIELDS)[number]): string[] {
-    const opts = [...(f.options ?? []), ...(f.key === "car_type" ? customCarTypes : [])];
+    const own = f.key === "car_type" ? customCarTypes : f.key === "color" ? carColors : [];
+    const opts = [...(f.options ?? []), ...own];
+    if (f.key === "car_type" && !opts.some((o) => o.toLowerCase() === DEFAULT_CAR_TYPE.toLowerCase())) opts.unshift(DEFAULT_CAR_TYPE);
     const current = form.attributes[f.key];
-    return current && !opts.includes(current) ? [...opts, current] : opts;
+    return current && !opts.some((o) => o.toLowerCase() === current.toLowerCase()) ? [...opts, current] : opts;
   }
 
   function renderCarField(f: (typeof VEHICLE_FIELDS)[number]) {
@@ -617,10 +624,20 @@ function ItemManagementPage() {
           {f.required ? <span className="text-red-400">*</span> : <span className="text-gray-400 font-normal">({t("common.optional")})</span>}
         </label>
         {f.type === "select" ? (
-          <select className={inputCls} value={value} onChange={(e) => set(e.target.value)}>
-            <option value="">-</option>
-            {selectOptions(f).map((o) => <option key={o} value={o}>{f.key === "condition" ? t(`proforma.condition_${o}`) : carTypeLabel(t, o)}</option>)}
-          </select>
+          <>
+            <select className={inputCls} value={value} onChange={(e) => set(e.target.value)}>
+              <option value="">{f.key === "color" ? t(carColors.length ? "cars.pick_color" : "cars.no_colors") : "-"}</option>
+              {selectOptions(f).map((o) => (
+                <option key={o} value={o}>{f.key === "condition" ? t(`proforma.condition_${o}`) : f.key === "color" ? o : carTypeLabel(t, o)}</option>
+              ))}
+            </select>
+            {f.key === "color" && (
+              <p className="text-[11px] text-slate-400 mt-1">
+                {t("cars.colors_hint")}{" "}
+                <Link href="/settings#car-colors" className="font-semibold text-[#0a66c2] hover:underline">{t("nav.settings")}</Link>
+              </p>
+            )}
+          </>
         ) : (
           <input type={f.type} min={f.type === "number" ? "0" : undefined}
             className={VEHICLE_ID_FIELDS.includes(f.key) ? `${inputCls} font-mono uppercase` : inputCls}

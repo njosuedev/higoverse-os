@@ -17,6 +17,12 @@ export const CAR_CONDITIONS = ["new", "used"] as const;
 
 export const CAR_TYPES = ["sedan", "suv", "pickup", "hatchback", "van", "bus", "truck", "coupe", "other"] as const;
 
+/** What a new vehicle starts with. Jeep isn't a built-in key: it's stored as
+ *  typed, like a company's own type (a saved "jeep" or "JEEP" type is used
+ *  instead, so it isn't listed twice). */
+export const DEFAULT_CAR_TYPE = "Jeep";
+export const DEFAULT_CAR_CONDITION = "used";
+
 /**
  * Built-in types are stored as keys and translated; a company's own types
  * (added in Settings → Car types, kept in shop_settings.car_types) are
@@ -35,7 +41,8 @@ export const VEHICLE_FIELDS: {
   { key: "car_type",      type: "select", required: true,  options: CAR_TYPES },
   { key: "year",          type: "number", required: true,  placeholder: "2023" },
   { key: "battery_range", type: "number", required: true,  placeholder: "400" },
-  { key: "color",         type: "text",   required: true,  placeholder: "White" },
+  // Picked from Settings → Car colours (managed by the owner).
+  { key: "color",         type: "select", required: true },
   // Optional; printed on proformas (which can't change them).
   { key: "mileage",       type: "number", required: false, placeholder: "45000" },
   { key: "condition",     type: "select", required: false, options: CAR_CONDITIONS },
