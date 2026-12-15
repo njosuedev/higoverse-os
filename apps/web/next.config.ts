@@ -31,6 +31,12 @@ const nextConfig: NextConfig = {
   deploymentId: BUILD_ID,
   env: { NEXT_PUBLIC_BUILD_ID: BUILD_ID },
 
+  // Next.js 16.4+ checks for security advisories during `next build` and
+  // fails the build when one matches the installed version. That took the
+  // site down on 2026-12-15 (the old build was cleared, the new one never
+  // finished). Upgrade Next.js deliberately instead; never mid-deploy.
+  experimental: { agentUpgrade: false },
+
   // No "X-Powered-By: Next.js": it only tells scanners what to try.
   poweredByHeader: false,
 
