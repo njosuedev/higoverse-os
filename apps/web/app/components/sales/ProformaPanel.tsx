@@ -19,7 +19,6 @@ import CustomerPicker from "@/app/components/ui/CustomerPicker";
 import DepositForm from "@/app/components/sales/DepositForm";
 import { bookedSignHtml } from "@/lib/booked-print";
 import { proformaPrintHtml, PROFORMA_TEMPLATES, PROFORMA_TEMPLATE_COLORS, savedProformaTemplate, saveProformaTemplate, type ProformaTemplate } from "@/lib/proforma-print";
-import { downloadProformaDocx } from "@/lib/proforma-docx";
 import {
   listProformas, createProforma, updateProforma, approveProforma, sellProforma, deleteProforma, addDeposit, removeDeposit, depositTotals,
   proformaStage, PROFORMA_APPROVER_ROLES,
@@ -27,7 +26,7 @@ import {
 } from "@/lib/proforma-api";
 import { matchesAmount } from "@/lib/amount-search";
 import {
-  Plus, Trash2, Printer, X, FileText, FileDown, User, Car, Wallet, ScrollText, Save, CheckCircle2,
+  Plus, Trash2, Printer, X, FileText, User, Car, Wallet, ScrollText, Save, CheckCircle2,
   ShoppingBag, Search, ChevronLeft, Lock, AlertCircle, Pencil, RefreshCw, BookmarkCheck,
 } from "lucide-react";
 import { askConfirm, notify } from "@/lib/dialogs";
@@ -476,20 +475,6 @@ export default function ProformaPanel({ onSold, startNew = false }: {
   // Shown only before the sale, so it saves first (like "Save and Print PDF").
   async function bookedNow() { const p = await save(); if (p) printBooked(p); }
 
-  // ── Word (.docx): the same proforma, editable ────────────────────────────
-  const [wordBusy, setWordBusy] = useState<string | null>(null);
-  async function downloadWord(p: Proforma) {
-    setWordBusy(p.id);
-    try {
-      await downloadProformaDocx(p, { ...shop, address: formatPublicAddress(shop.address) }, t, isCar, { qr: printPrefs.showQr });
-    } catch { notify(t("proforma.word_failed")); }
-    finally { setWordBusy(null); }
-  }
-  async function wordNow() {
-    if (!locked) { const p = await save(); if (p) await downloadWord(p); }
-    else if (current) await downloadWord(current);
-  }
-
   // ── List ──────────────────────────────────────────────────────────────────
   const counts = useMemo(() => {
     const c: Record<Stage, number> = { draft: 0, approved: 0, sold: 0, expired: 0 };
@@ -629,10 +614,6 @@ export default function ProformaPanel({ onSold, startNew = false }: {
                       {isCar && p.status !== "sold" && (
                         <button onClick={() => printBooked(p)} title={t("proforma.print_booked")} aria-label={t("proforma.print_booked")} className="p-1.5 rounded-lg hover:bg-blue-50 text-slate-400 hover:text-blue-600"><BookmarkCheck size={14} /></button>
                       )}
-                      <button onClick={() => downloadWord(p)} disabled={wordBusy === p.id} title={t("proforma.download_word")} aria-label={t("proforma.download_word")}
-                        className="p-1.5 rounded-lg hover:bg-blue-50 text-slate-400 hover:text-blue-600 disabled:opacity-40">
-                        {wordBusy === p.id ? <RefreshCw size={14} className="animate-spin" /> : <FileDown size={14} />}
-                      </button>
                       {p.status !== "sold" && (
                         <button onClick={() => remove(p)} title={t("common.delete")} className="p-1.5 rounded-lg hover:bg-red-50 text-slate-300 hover:text-red-500"><Trash2 size={14} /></button>
                       )}
@@ -956,9 +937,6 @@ export default function ProformaPanel({ onSold, startNew = false }: {
                   <BookmarkCheck size={15} /> {t("proforma.print_booked")}
                 </button>
               )}
-              <button onClick={wordNow} disabled={busy || wordBusy !== null} className="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl border border-slate-200 text-slate-700 font-semibold hover:bg-slate-50 disabled:opacity-40 text-sm">
-                {wordBusy !== null ? <RefreshCw size={15} className="animate-spin" /> : <FileDown size={15} />} {t(locked ? "proforma.download_word" : "proforma.save_download_word")}
-              </button>
               {current && !locked && (
                 <button onClick={() => remove(current)} className="w-full flex items-center justify-center gap-2 px-4 py-2 rounded-xl text-red-600 hover:bg-red-50 text-xs font-semibold">
                   <Trash2 size={13} /> {t("common.delete")}

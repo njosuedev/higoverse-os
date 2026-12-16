@@ -6,7 +6,7 @@
 // The `docx` library is loaded only when someone downloads one.
 
 import type * as Docx from "docx";
-import { pngOf, qrPng } from "./proforma-docx";
+import { pngOf, qrPng } from "./docx-images";
 import type { PrintShop } from "./proforma-print";
 import type { Rental } from "./rental-api";
 import { agreementDoc, type AgreementLang, type AgreementSeg, type AgreementTemplates } from "./rental-print";
