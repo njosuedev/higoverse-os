@@ -44,11 +44,15 @@ const money = (n: number) => Math.round(Number(n) || 0).toLocaleString();
 const short = (s?: string | null, n = 40) => (s ? (s.length > n ? s.slice(0, n - 2) + "…" : s) : "-");
 const method = (m?: string | null) => (m === "mtn" ? "MTN MoMo" : m === "bank" ? pt("pdf.bank") : m === "cash" ? pt("pdf.cash") : "-");
 
-export async function exportIncomeExpensePdf(p: { from: string; to: string; currency: string; isCar: boolean; scope?: Scope | "" }) {
+export async function exportIncomeExpensePdf(p: { from: string; to: string; currency: string; isCar: boolean; scope?: Scope | ""; search?: string }) {
   const q = new URLSearchParams();
+  const search = (p.search || "").trim();
   if (p.from) q.set("from_date", p.from);
   if (p.to) q.set("to_date", p.to);
   if (p.isCar && p.scope) q.set("scope", p.scope);
+  // The page's search, run on the server: only the matching records, and
+  // the totals are theirs.
+  if (search) q.set("search", search);
   const [incomes, expenses] = await Promise.all([
     all<IncomeRow>("/incomes", new URLSearchParams(q)),
     all<ExpenseRow>("/expenses", new URLSearchParams(q)),
@@ -86,8 +90,9 @@ export async function exportIncomeExpensePdf(p: { from: string; to: string; curr
   const PW = doc.internal.pageSize.getWidth();
   const shop = await getPrintShop();
   const scopeText = p.isCar && p.scope ? `  |  ${pt("pdf.where_is", { where: where(p.scope) })}` : "";
+  const searchText = search ? `  |  "${search}"` : "";
   let y = pdfCompanyHeader(doc, shop, await imageForPdf(shop.logo_url), pt("pdf.statement"),
-    `${periodText(p.from, p.to)}${scopeText}  |  ${p.currency}`);
+    `${periodText(p.from, p.to)}${scopeText}${searchText}  |  ${p.currency}`);
 
   // Three totals: income, expenses, net.
   const cards: [string, number, [number, number, number]][] = [

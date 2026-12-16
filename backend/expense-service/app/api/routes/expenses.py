@@ -16,6 +16,7 @@ from app.schemas.expense import ExpenseCreate, ExpenseUpdate
 from app.core.security import expenses_only, require_expense_access, require_expense_totals
 from app.core.events import emit
 from app.core import money
+from app.core.search import text_filter
 
 router = APIRouter(prefix="/expenses", tags=["Expenses"])
 
@@ -44,6 +45,16 @@ _NOT_SALARY = or_(Expense.category.is_(None), Expense.category != ExpenseCategor
 
 def _visible(q, user: dict):
     return q.filter(_NOT_SALARY) if expenses_only(user) else q
+
+
+def _searched(q, search: str | None):
+    """The page's search box: title, voucher, notes, supplier, document
+    number, or a category whose name contains the words."""
+    words = " ".join((search or "").split()).lower()
+    cats = [c for c in ExpenseCategory if words and words in c.value.lower()]
+    cond = text_filter(search, [Expense.title, Expense.voucher_no, Expense.notes, Expense.supplier_name, Expense.doc_ref],
+                       extra=[Expense.category.in_(cats)] if cats else ())
+    return q if cond is None else q.filter(cond)
 
 
 def _get_or_404(db: Session, expense_id: str, shop_id: str, user: dict | None = None) -> Expense:
@@ -99,12 +110,13 @@ def list_expenses(
     to_date: str | None = None,
     scope: Scope | None = None,
     support: str | None = None,   # "none": not supported by EBM (RRA Tax Ledger)
+    search: str | None = None,
 ):
     # No shop yet (e.g. account not linked to a shop) — nothing to list.
     if not user["shop_id"]:
         return {"success": True, "data": {"items": [], "total": 0, "page": page, "limit": limit}}
 
-    q = _visible(db.query(Expense).filter(Expense.shop_id == user["shop_id"]), user)
+    q = _searched(_visible(db.query(Expense).filter(Expense.shop_id == user["shop_id"]), user), search)
 
     if category:
         q = q.filter(Expense.category == category)
@@ -148,12 +160,22 @@ def get_summary(
     from_date: str | None = None,
     to_date: str | None = None,
     scope: Scope | None = None,
+    category: ExpenseCategory | None = None,
+    search: str | None = None,
+    support: str | None = None,   # as the list: "none", "ebm", "wht", "dmc"
 ):
     if not user["shop_id"]:
         return {"success": True, "data": {"total_expenses": 0.0, "count": 0, "total_in": 0.0, "count_in": 0,
                                           "rwanda": 0.0, "abroad": 0.0}}
 
     q = _visible(_in_scope(db.query(Expense).filter(Expense.shop_id == user["shop_id"]), scope), user)
+    q = _searched(q, search)
+    if category:
+        q = q.filter(Expense.category == category)
+    if support == "none":
+        q = q.filter(_NO_EBM)
+    elif support in ("ebm", "wht", "dmc"):
+        q = q.filter(Expense.ebm_support == support)
     if from_date:
         q = q.filter(Expense.expense_date >= datetime.fromisoformat(from_date + "T00:00:00"))
     if to_date:
@@ -195,11 +217,12 @@ def get_by_category(
     from_date: str | None = None,
     to_date: str | None = None,
     scope: Scope | None = None,
+    search: str | None = None,
 ):
     if not user["shop_id"]:
         return {"success": True, "data": []}
 
-    q = _visible(_in_scope(db.query(Expense).filter(Expense.shop_id == user["shop_id"]), scope), user)
+    q = _searched(_visible(_in_scope(db.query(Expense).filter(Expense.shop_id == user["shop_id"]), scope), user), search)
     if from_date:
         q = q.filter(Expense.expense_date >= datetime.fromisoformat(from_date + "T00:00:00"))
     if to_date:

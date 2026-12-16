@@ -643,3 +643,65 @@ def test_service_records_changes_in_the_system_log():
     with TestClient(mini, client=("127.0.0.1", 5000)) as c:
         c.post("/things", json={"name": "x"}, headers=auth(token(SHOP_A, "owner", user_id=uid2)))
     assert _log_rows(uid2) == []
+
+
+def test_search_totals_cover_every_match(client):
+    """The search box runs on the server: the list total, the summary and
+    by-category count every matching record, not one page of them; the same
+    for income (money received kept in Expenses included). Wildcards are
+    letters, and another company's records never match."""
+    if SERVICE != "expense-service":
+        pytest.skip("expense-service only")
+    owner = auth(token(SHOP_A, "owner"))
+    other = auth(B_OWNER)
+    tag = "Zqx" + uuid.uuid4().hex[:6]
+    day = "2027-06-0{}T00:00:00"
+    made, made_in = [], []
+    try:
+        for k in range(1, 8):   # 7 matching expenses of 1000 each
+            r = client.post("/expenses", json={"title": f"Fuel {tag} {k}", "category": "transport", "amount": 1000,
+                                               "expense_date": day.format(k % 9 + 1), "payment_method": "cash"}, headers=owner)
+            assert r.status_code == 200, r.text[:200]
+            made.append(r.json()["data"]["id"])
+        r = client.post("/expenses", json={"title": "Office paper", "notes": f"for {tag}", "category": "supplies", "amount": 500,
+                                           "expense_date": day.format(2), "payment_method": "cash"}, headers=owner)
+        made.append(r.json()["data"]["id"])
+        r = client.post("/expenses", json={"title": "Rent June", "category": "rent", "amount": 99000,
+                                           "expense_date": day.format(3), "payment_method": "cash"}, headers=owner)
+        made.append(r.json()["data"]["id"])
+        r = client.post("/expenses", json={"title": f"Fuel {tag}", "category": "transport", "amount": 1000,
+                                           "expense_date": day.format(1), "payment_method": "cash"}, headers=other)
+        b_id = r.json()["data"]["id"]
+
+        q = f"from_date=2027-06-01&to_date=2027-06-30&search={tag.lower()}"
+        lst = client.get(f"/expenses?{q}&limit=2", headers=owner).json()["data"]
+        assert lst["total"] == 8 and len(lst["items"]) == 2
+        s = client.get(f"/expenses/summary?{q}", headers=owner).json()["data"]
+        assert (s["total_expenses"], s["count"]) == (7500, 8)
+        s = client.get(f"/expenses/summary?{q}&category=transport", headers=owner).json()["data"]
+        assert (s["total_expenses"], s["count"]) == (7000, 7)
+        cats = {c["category"]: c["total"] for c in client.get(f"/expenses/by-category?{q}", headers=owner).json()["data"]}
+        assert cats == {"transport": 7000, "supplies": 500}
+        assert client.get("/expenses?search=%25&from_date=2027-06-01&to_date=2027-06-30", headers=owner).json()["data"]["total"] == 0
+        assert b_id not in client.get(f"/expenses?{q}&limit=100", headers=owner).text
+
+        for k in range(1, 4):
+            r = client.post("/incomes", json={"title": f"Commission {tag}", "source": "commission", "amount": 2000,
+                                              "income_date": day.format(k)}, headers=owner)
+            assert r.status_code == 200, r.text[:200]
+            made_in.append(r.json()["data"]["id"])
+        r = client.post("/expenses", json={"title": f"Refund {tag}", "category": "other", "amount": 300, "direction": "in",
+                                           "expense_date": day.format(4), "payment_method": "cash"}, headers=owner)
+        made.append(r.json()["data"]["id"])
+        si = client.get(f"/incomes/summary?{q}", headers=owner).json()["data"]
+        assert (si["total_income"], si["count"], si["from_expenses"]) == (6300, 3, 300)
+        si = client.get(f"/incomes/summary?{q}&source=commission", headers=owner).json()["data"]
+        assert (si["total_income"], si["from_expenses"]) == (6000, 0)
+        assert client.get(f"/incomes?{q}&limit=1", headers=owner).json()["data"]["total"] == 3
+        assert client.get(f"/incomes/by-source?{q}", headers=owner).json()["data"] == [{"source": "commission", "total": 6000, "count": 3}]
+    finally:
+        for x in made:
+            client.delete(f"/expenses/{x}", headers=owner)
+        for x in made_in:
+            client.delete(f"/incomes/{x}", headers=owner)
+        client.delete(f"/expenses/{b_id}", headers=other)

@@ -73,15 +73,14 @@ export async function loadExpenses(sel: Selection): Promise<BookExpense[]> {
     if (sel.category) q.set("category", sel.category);
     if (sel.scope) q.set("scope", sel.scope);
     if (sel.support) q.set("support", sel.support);
+    if (sel.search.trim()) q.set("search", sel.search.trim());   // same search as the page, on the server
     const res = await expenseRequest(`/expenses?${q}`);
     const items: BookExpense[] = res?.data?.items ?? [];
     all.push(...items);
     if (items.length < 500) break;
   }
-  const s = sel.search.trim().toLowerCase();
   return all
     .filter((e) => e.direction !== "in")
-    .filter((e) => !s || [e.title, e.category, e.notes ?? "", e.voucher_no ?? ""].some((v) => v.toLowerCase().includes(s)))
     .sort((a, b) => a.expense_date.localeCompare(b.expense_date) || (a.voucher_no ?? "").localeCompare(b.voucher_no ?? ""));
 }
 

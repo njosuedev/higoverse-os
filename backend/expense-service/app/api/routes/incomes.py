@@ -30,7 +30,7 @@ from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field, field_validator
-from sqlalchemy import func
+from sqlalchemy import false, func
 from sqlalchemy.orm import Session
 
 from app.core.security import require_expense_access, require_expense_totals
@@ -39,6 +39,7 @@ from app.models.expense import Expense, ExpenseCategory
 from app.models.correction import TransactionCorrection
 from app.models.income import INCOME_SOURCES, Income
 from app.core import money
+from app.core.search import text_filter
 from app.core.money import MAX_AMOUNT, MAX_RATE, Currency
 
 router = APIRouter(prefix="/incomes", tags=["Income"])
@@ -136,6 +137,18 @@ def _period(q, col, from_date: str | None, to_date: str | None):
     return q
 
 
+def _searched(q, search: str | None):
+    """The page's search box: title, payer, reference or notes."""
+    cond = text_filter(search, [Income.title, Income.payer, Income.reference, Income.notes])
+    return q if cond is None else q.filter(cond)
+
+
+def _received_searched(q, search: str | None):
+    """Money received kept in Expenses, searched the same way."""
+    cond = text_filter(search, [Expense.title, Expense.voucher_no, Expense.notes, Expense.supplier_name, Expense.doc_ref])
+    return q if cond is None else q.filter(cond)
+
+
 def _get(db: Session, income_id: str, shop: str) -> Income:
     i = db.query(Income).filter(Income.id == income_id, Income.shop_id == shop).first()
     if not i:
@@ -151,6 +164,7 @@ def list_incomes(
     from_date: str | None = None,
     to_date: str | None = None,
     scope: Scope | None = None,
+    search: str | None = None,
     db: Session = Depends(get_db),
     user: dict = Depends(require_expense_access),
 ):
@@ -160,7 +174,7 @@ def list_incomes(
     q = db.query(Income).filter(Income.shop_id == user["shop_id"])
     if source:
         q = q.filter(Income.source == source)
-    q = _in_scope(q, scope)
+    q = _searched(_in_scope(q, scope), search)
     q = _period(q, Income.income_date, from_date, to_date).order_by(Income.income_date.desc(), Income.created_at.desc())
     total = q.count()
     items = q.offset((max(page, 1) - 1) * limit).limit(limit).all()
@@ -174,6 +188,8 @@ def list_incomes(
 def income_summary(
     from_date: str | None = None,
     to_date: str | None = None,
+    source: Source | None = None,
+    search: str | None = None,
     db: Session = Depends(get_db),
     user: dict = Depends(require_expense_totals),
 ):
@@ -181,10 +197,16 @@ def income_summary(
     if not user["shop_id"]:
         return {"success": True, "data": empty}
     q = _period(db.query(Income).filter(Income.shop_id == user["shop_id"]), Income.income_date, from_date, to_date)
+    q = _searched(q, search)
+    if source:
+        q = q.filter(Income.source == source)
     row = q.with_entities(func.coalesce(func.sum(Income.amount), 0), func.count(Income.id)).one()
     abroad = _in_scope(q, "abroad").with_entities(func.coalesce(func.sum(Income.amount), 0)).scalar() or 0
     e = _period(db.query(Expense).filter(Expense.shop_id == user["shop_id"], Expense.direction == "in"),
                 Expense.expense_date, from_date, to_date)
+    e = _received_searched(e, search)
+    if source:   # money received has no source: it is not part of one
+        e = e.filter(false())
     erow = e.with_entities(func.coalesce(func.sum(Expense.amount), 0), func.count(Expense.id)).one()
     return {"success": True, "data": {
         # Recorded here plus "money received" kept in Expenses.
@@ -202,12 +224,13 @@ def income_summary(
 def income_by_source(
     from_date: str | None = None,
     to_date: str | None = None,
+    search: str | None = None,
     db: Session = Depends(get_db),
     user: dict = Depends(require_expense_totals),
 ):
     if not user["shop_id"]:
         return {"success": True, "data": []}
-    q = _period(db.query(Income).filter(Income.shop_id == user["shop_id"]), Income.income_date, from_date, to_date)
+    q = _searched(_period(db.query(Income).filter(Income.shop_id == user["shop_id"]), Income.income_date, from_date, to_date), search)
     rows = (q.with_entities(Income.source, func.sum(Income.amount).label("total"), func.count(Income.id).label("count"))
             .group_by(Income.source).order_by(func.sum(Income.amount).desc()).all())
     return {"success": True, "data": [{"source": r.source, "total": float(r.total), "count": int(r.count)} for r in rows]}

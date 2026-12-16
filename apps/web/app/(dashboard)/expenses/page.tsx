@@ -3,7 +3,7 @@
 import CurrencyAmountField from "@/app/components/finance/CurrencyAmountField";
 import { currencyForm, currencyPayload, isForeign, originalAmount, rememberRate, type PayCurrency } from "@/lib/currency";
 import { stampPdf } from "@/lib/printed-doc";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { isZero } from "@/lib/format";
 import { expenseRequest, expenseUploadProof } from "@/lib/expense-api";
 import { useLanguage } from "@/lib/language-context";
@@ -189,6 +189,8 @@ export default function ExpenseManagementPage() {
   // Only car companies have the filter; the scope sent is empty for everyone else.
   const scopeParam = isCar ? scopeFilter : "";
   const [search, setSearch]           = useState("");
+  // What is sent to the server: the search box, once typing pauses.
+  const [searchQ, setSearchQ]         = useState("");
   const [statementBusy, setStatementBusy] = useState(false);
 
   const [summaryFiltered, setSummaryFiltered] = useState({ total_expenses: 0, count: 0, total_in: 0, count_in: 0, abroad: 0, rwanda: 0 });
@@ -271,9 +273,15 @@ export default function ExpenseManagementPage() {
 
   useEffect(() => { loadAll(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => { if (!loading) loadExpenses(); }, [page, pageSize, dateFrom, dateTo, catFilter, scopeParam, supportFilter]);
+  useEffect(() => { if (!loading) loadExpenses(); }, [page, pageSize, dateFrom, dateTo, catFilter, scopeParam, supportFilter, searchQ]);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => { if (!loading) { loadSummaries(); loadByCategory(); } }, [dateFrom, dateTo, catFilter, scopeParam]);
+  useEffect(() => { if (!loading) { loadSummaries(); loadByCategory(); } }, [dateFrom, dateTo, catFilter, scopeParam, supportFilter, searchQ]);
+  // The search runs on the server over every record, so the totals, the
+  // list and the printed documents count all that match, not one page.
+  useEffect(() => {
+    const id = setTimeout(() => { const q = search.trim(); if (q !== searchQ) { setPage(1); setSearchQ(q); } }, 350);
+    return () => clearTimeout(id);
+  }, [search, searchQ]);
 
   // ── Import template ──────────────────────────────────────────────────────
   // A blank, protected workbook: the title, notes and column headers are locked;
@@ -432,24 +440,24 @@ export default function ExpenseManagementPage() {
     await loadAll(true);
   }
 
+  // Every record of the selection (search included), page after page.
   async function fetchAllForExport(): Promise<Expense[]> {
-    const params = new URLSearchParams({
-      page: "1", limit: "1000",
-      ...(dateFrom  && { from_date: dateFrom }),
-      ...(dateTo    && { to_date: dateTo }),
-      ...(catFilter && { category: catFilter }),
-      ...(scopeParam && { scope: scopeParam }),
-      ...(supportFilter && { support: supportFilter }),
-    });
-    const res = await expenseRequest(`/expenses?${params}`);
-    const all: Expense[] = res?.data?.items || [];
-    if (search) {
-      const q = search.toLowerCase();
-      return all.filter((e) =>
-        e.title.toLowerCase().includes(q) ||
-        e.category.toLowerCase().includes(q) ||
-        (e.notes || "").toLowerCase().includes(q)
-      );
+    const q = search.trim();
+    const all: Expense[] = [];
+    for (let p = 1; p <= 50; p++) {
+      const params = new URLSearchParams({
+        page: String(p), limit: "1000",
+        ...(dateFrom  && { from_date: dateFrom }),
+        ...(dateTo    && { to_date: dateTo }),
+        ...(catFilter && { category: catFilter }),
+        ...(scopeParam && { scope: scopeParam }),
+        ...(supportFilter && { support: supportFilter }),
+        ...(q && { search: q }),
+      });
+      const res = await expenseRequest(`/expenses?${params}`);
+      const items: Expense[] = res?.data?.items || [];
+      all.push(...items);
+      if (items.length < 1000 || all.length >= Number(res?.data?.total ?? 0)) break;
     }
     return all;
   }
@@ -805,6 +813,7 @@ export default function ExpenseManagementPage() {
         ...(catFilter && { category: catFilter }),
         ...(scopeParam && { scope: scopeParam }),
         ...(supportFilter && { support: supportFilter }),
+        ...(searchQ && { search: searchQ }),
       });
       const res = await expenseRequest(`/expenses?${params}`);
       setExpenses(res?.data?.items || []);
@@ -820,6 +829,8 @@ export default function ExpenseManagementPage() {
         ...(dateTo    && { to_date: dateTo }),
         ...(catFilter && { category: catFilter }),
         ...(scopeParam && { scope: scopeParam }),
+        ...(supportFilter && { support: supportFilter }),
+        ...(searchQ && { search: searchQ }),
       });
       const res = await expenseRequest(`/expenses/summary?${params}`);
       // Numbers whatever the server sent: a missing total is 0, not a blank page.
@@ -837,6 +848,7 @@ export default function ExpenseManagementPage() {
         ...(dateFrom && { from_date: dateFrom }),
         ...(dateTo   && { to_date: dateTo }),
         ...(scopeParam && { scope: scopeParam }),
+        ...(searchQ && { search: searchQ }),
       });
       const res = await expenseRequest(`/expenses/by-category?${params}`);
       const rows: Partial<CategoryStat>[] = Array.isArray(res?.data) ? res.data : [];
@@ -1053,40 +1065,18 @@ export default function ExpenseManagementPage() {
     finally { setDeletingId(""); }
   }
 
-  const filteredExpenses = useMemo(() => {
-    const q = search.toLowerCase();
-    if (!q) return expenses;
-    return expenses.filter((e) =>
-      e.title.toLowerCase().includes(q) ||
-      (e.voucher_no || "").toLowerCase().includes(q) ||
-      e.category.toLowerCase().includes(q) ||
-      (e.notes || "").toLowerCase().includes(q)
-    );
-  }, [expenses, search]);
+  // Searched on the server (loadExpenses): the page holds only matches.
+  const filteredExpenses = expenses;
 
   const totalPages = Math.ceil(total / pageSize);
   const hasDateFilter = dateFrom || dateTo;
 
-  // ── Dynamic card values (search = client-side; filters = API-driven) ──────
-  const displayByCategory: CategoryStat[] = useMemo(() => {
-    if (!search) return byCategory;
-    const map: Record<string, CategoryStat> = {};
-    filteredExpenses.filter((e) => !isIn(e)).forEach((e) => {
-      if (!map[e.category]) map[e.category] = { category: e.category as Category, total: 0, count: 0 };
-      map[e.category].total += Number(e.amount);
-      map[e.category].count += 1;
-    });
-    return Object.values(map).sort((a, b) => b.total - a.total);
-  }, [search, byCategory, filteredExpenses]);
-
-  // Spending only: rows marked as money received are not expenses.
-  const displayTotal = search
-    ? filteredExpenses.filter((e) => !isIn(e)).reduce((s, e) => s + Number(e.amount), 0)
-    : summaryFiltered.total_expenses;
-  const displayCount = search ? filteredExpenses.filter((e) => !isIn(e)).length : summaryFiltered.count;
-  const displayIn = search
-    ? filteredExpenses.filter(isIn).reduce((s, e) => s + Number(e.amount), 0)
-    : summaryFiltered.total_in;
+  // ── Card values: from the server, over every record that matches the
+  // dates, filters and search (spending only; money received apart) ──────
+  const displayByCategory: CategoryStat[] = byCategory;
+  const displayTotal = summaryFiltered.total_expenses;
+  const displayCount = summaryFiltered.count;
+  const displayIn = summaryFiltered.total_in;
   const topCategory  = displayByCategory[0];
 
   // Dynamic period label
@@ -1307,7 +1297,7 @@ export default function ExpenseManagementPage() {
                 <button disabled={statementBusy} title={t("money.statement_hint")}
                   onClick={async () => {
                     setStatementBusy(true);
-                    try { await exportIncomeExpensePdf({ from: dateFrom, to: dateTo, currency, isCar, scope: scopeParam }); }
+                    try { await exportIncomeExpensePdf({ from: dateFrom, to: dateTo, currency, isCar, scope: scopeParam, search: search.trim() }); }
                     catch { await showAlert(t("common.error_title"), t("common.error")); }
                     finally { setStatementBusy(false); }
                   }}

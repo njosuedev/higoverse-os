@@ -45,6 +45,13 @@ export default function IncomePage() {
   // Shown by default: income received in Rwanda ("" = abroad and Rwanda).
   const [scopeFilter, setScopeFilter] = useState<Scope | "">("rwanda");
   const [search, setSearch] = useState("");
+  // Sent to the server once typing pauses: the list and the totals then
+  // cover every matching record of the period.
+  const [searchQ, setSearchQ] = useState("");
+  useEffect(() => {
+    const id = setTimeout(() => setSearchQ(search.trim()), 350);
+    return () => clearTimeout(id);
+  }, [search]);
   const [items, setItems] = useState<Income[]>([]);
   const [totals, setTotals] = useState<IncomeTotals | null>(null);
   const [currency, setCurrency] = useState("RWF");
@@ -86,14 +93,14 @@ export default function IncomePage() {
     setLoading(true);
     try {
       const [list, tot] = await Promise.all([
-        listIncomes({ from: from || undefined, to: to || undefined }),
-        incomeTotals(from || undefined, to || undefined, false),
+        listIncomes({ from: from || undefined, to: to || undefined, search: searchQ }),
+        incomeTotals(from || undefined, to || undefined, false, { search: searchQ, source }),
       ]);
       setItems(list);
       setTotals(tot);
     } catch (e) { notify(apiDetail(e, t("common.error"))); }
     finally { setLoading(false); }
-  }, [from, to, t]);
+  }, [from, to, searchQ, source, t]);
 
   useEffect(() => { void load(); }, [load]);
   useEffect(() => {
@@ -214,7 +221,7 @@ export default function IncomePage() {
                 ["template", Download, t("common.template"), () => withFile(() => downloadIncomeTemplate(isCar))],
                 ["excel", FileSpreadsheet, "Excel", () => withFile(() => exportIncomeExcel(rows, { from, to, currency, isCar }))],
                 ["pdf", FileText, "PDF", () => withFile(() => exportIncomePdf(rows, { from, to, currency, isCar }))],
-                ["statement", FileText, t("money.statement_pdf"), () => withFile(() => exportIncomeExpensePdf({ from, to, currency, isCar, scope: scopeFilter }))],
+                ["statement", FileText, t("money.statement_pdf"), () => withFile(() => exportIncomeExpensePdf({ from, to, currency, isCar, scope: scopeFilter, search: searchQ }))],
               ] as const).map(([k, Icon, label, run]) => (
                 <button key={k} onClick={() => void run()} disabled={fileBusy || (k !== "template" && k !== "statement" && rows.length === 0)}
                   title={k === "statement" ? t("money.statement_hint") : undefined}

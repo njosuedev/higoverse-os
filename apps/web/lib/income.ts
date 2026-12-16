@@ -52,8 +52,9 @@ export interface IncomeInput {
   exchange_rate?: number | null;
 }
 
-export async function listIncomes(p: { from?: string; to?: string; source?: string; scope?: Scope | ""; limit?: number } = {}): Promise<Income[]> {
+export async function listIncomes(p: { from?: string; to?: string; source?: string; scope?: Scope | ""; search?: string; limit?: number } = {}): Promise<Income[]> {
   const q = new URLSearchParams({ page: "1", limit: String(p.limit ?? 1000) });
+  if (p.search?.trim()) q.set("search", p.search.trim());
   if (p.from) q.set("from_date", p.from);
   if (p.to) q.set("to_date", p.to);
   if (p.source) q.set("source", p.source);
@@ -92,10 +93,14 @@ export interface IncomeTotals {
 
 /** Income outside sales for a period (dates YYYY-MM-DD, both included),
  *  and the period's rents apart. */
-export async function incomeTotals(from: string | undefined, to: string | undefined, isCar: boolean): Promise<IncomeTotals> {
+export async function incomeTotals(from: string | undefined, to: string | undefined, isCar: boolean,
+  filter: { search?: string; source?: string } = {}): Promise<IncomeTotals> {
   const q = new URLSearchParams();
   if (from) q.set("from_date", from);
   if (to) q.set("to_date", to);
+  // The Income page's search and source: the totals of the matching records.
+  if (filter.search?.trim()) q.set("search", filter.search.trim());
+  if (filter.source) q.set("source", filter.source);
   const [sum, rentals] = await Promise.all([
     expenseRequest(`/incomes/summary?${q}`).catch(() => null),
     isCar ? listRentals().catch(() => [] as Rental[]) : Promise.resolve([] as Rental[]),
