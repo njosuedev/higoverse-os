@@ -12,7 +12,7 @@ import { partnerRequest } from "@/lib/supplier-api";
 import { useAutoRefresh, useDebounce } from "@/lib/hooks";
 import { useLanguage } from "@/lib/language-context";
 import { pdfDateTime, pdfInLanguage, pt } from "@/lib/pdf-i18n";
-import { DEFAULT_CAR_CONDITION, DEFAULT_CAR_TYPE, VEHICLE_FIELDS, VEHICLE_ID_FIELDS, carTypeLabel, duplicateVehicle, normalizeVehicleId, parseAttributes, stringifyAttributes, type Attributes } from "@/lib/business-layout";
+import { DEFAULT_CAR_CONDITION, DEFAULT_CAR_TYPE, VEHICLE_FIELDS, VEHICLE_ID_FIELDS, carTypeLabel, depositSummary, duplicateVehicle, normalizeVehicleId, parseAttributes, stringifyAttributes, vehicleStatus, type Attributes, type VehicleStatus } from "@/lib/business-layout";
 import { useShopSettings } from "@/lib/shop-settings-context";
 import { parseImages, shrinkDataUrl } from "@/lib/image";
 import CarImagesPicker from "@/app/components/items/CarImagesPicker";
@@ -28,7 +28,7 @@ import { useCanSeeFinancials, useShowsProfit } from "@/lib/permissions";
 import {
   Package, AlertCircle, Search, Filter, Plus, Trash2, Pencil, X, ShoppingCart,
   TrendingUp, TrendingDown, RefreshCw, ChevronDown,
-  FileSpreadsheet, FileText, Upload, Download, CheckCircle, XCircle, Car, LayoutGrid, List, Hash, Layers, Share2,
+  FileSpreadsheet, FileText, Upload, Download, CheckCircle, XCircle, Car, LayoutGrid, List, Hash, Layers, Share2, Printer,
 } from "lucide-react";
 import { askConfirm, notify } from "@/lib/dialogs";
 
@@ -529,6 +529,80 @@ function ItemManagementPage() {
     doc.save(`inventory_${new Date().toISOString().slice(0, 10)}.pdf`);
   }
 
+  /** Every vehicle still owned (whatever the search or filter), grouped
+   *  Pending (booked by a buyer), Available, Rented, as a PDF to print. */
+  async function printStockByStatus() {
+    setExporting(true);
+    // Opened on the click itself, so the browser doesn't block it as a popup.
+    const tab = window.open("", "_blank");
+    try {
+      const [{ default: jsPDF }, { default: autoTable }, r] = await Promise.all([
+        import("jspdf"), import("jspdf-autotable"), loadRentals(true),
+      ]);
+      const all: Product[] = [];
+      for (let pageNo = 1; ; pageNo++) {
+        const qs = new URLSearchParams({ page: String(pageNo), limit: String(EXPORT_PAGE), threshold: String(lowStock), status: "in_stock" });
+        const res = await itemRequest(`/products?${qs}`);
+        const items: Product[] = res?.data?.items || [];
+        all.push(...items);
+        if (items.length < EXPORT_PAGE || all.length >= (res?.data?.total ?? 0)) break;
+      }
+      const ORDER: VehicleStatus[] = ["pending", "available", "rented"];
+      const label: Record<VehicleStatus, string> = {
+        pending: t("vehicle.status_pending"), available: t("vehicle.status_available"),
+        rented: t("vehicle.status_rented"), sold: t("vehicle.status_sold"),
+      };
+      const cars = all
+        .map((p) => { const a = parseAttributes(p.attributes); return { p, a, status: vehicleStatus(p.quantity, a, !!r.now[p.id]) }; })
+        .filter((c) => ORDER.includes(c.status))
+        .sort((x, y) => ORDER.indexOf(x.status) - ORDER.indexOf(y.status) || x.p.name.localeCompare(y.p.name));
+
+      const doc = await pdfInLanguage(new jsPDF({ orientation: "landscape", unit: "pt", format: "a4" }));
+      doc.setFontSize(14); doc.setFont("helvetica", "bold");
+      doc.text(pt("pdf.vehicle_stock"), 40, 40);
+      doc.setFontSize(8); doc.setFont("helvetica", "normal"); doc.setTextColor(120);
+      const counts = ORDER.map((s) => `${label[s]}: ${cars.filter((c) => c.status === s).length}`).join("   ·   ");
+      doc.text(`${pt("pdf.exported_on", { date: pdfDateTime(), n: cars.length })}   |   ${counts}`, 40, 56);
+      doc.setTextColor(0);
+
+      const COLOR: Record<string, [number, number, number]> = { pending: [180, 110, 0], available: [22, 128, 61], rented: [30, 64, 120] };
+      autoTable(doc, {
+        startY: 68,
+        head: [["#", pt("pdf.status"), t("items.name"), t("vehicle.year"), t("vehicle.color"), t("vehicle.plate_no"), t("vehicle.chassis_no"), t("items.selling_price"), `${t("vehicle.status_pending")} / ${t("vehicle.status_rented")}`]],
+        body: cars.map(({ p, a, status }, i) => {
+          let who = "";
+          if (status === "pending") {
+            const pay = depositSummary(a, p.selling_price);
+            who = [a.buyer_name, a.buyer_phone, pay.paid > 0 ? `${pay.paid.toLocaleString()} / ${pay.price.toLocaleString()}` : ""].filter(Boolean).join(" · ");
+          } else if (status === "rented") {
+            const rent = r.now[p.id];
+            who = [rent?.customer, rent?.customer_phone, rent ? `${rent.start_date} → ${rent.end_date}` : ""].filter(Boolean).join(" · ");
+          }
+          return [i + 1, label[status], p.name, a.year ?? "", a.color ?? "", a.plate_no ?? "", a.chassis_no ?? "",
+            Number(status === "pending" ? depositSummary(a, p.selling_price).price : p.selling_price || 0).toLocaleString(), who];
+        }),
+        styles: { fontSize: 8, cellPadding: 4 },
+        headStyles: { fillColor: [10, 102, 194], textColor: 255, fontStyle: "bold", fontSize: 8 },
+        alternateRowStyles: { fillColor: [245, 247, 250] },
+        columnStyles: { 0: { cellWidth: 22, halign: "center" }, 7: { halign: "right" } },
+        didParseCell: (d) => {
+          if (d.section === "body" && d.column.index === 1) {
+            const s = cars[d.row.index]?.status;
+            if (s && COLOR[s]) { d.cell.styles.textColor = COLOR[s]; d.cell.styles.fontStyle = "bold"; }
+          }
+        },
+      });
+      await stampPdf(doc, { kind: "inventory", title: pt("pdf.vehicle_stock"), records: cars.length });
+      doc.autoPrint();
+      const name = `vehicles_by_status_${new Date().toISOString().slice(0, 10)}.pdf`;
+      if (tab) tab.location.href = String(doc.output("bloburl"));
+      else doc.save(name);
+    } catch (err) {
+      tab?.close();
+      console.warn(err); notify(t("items.export_failed"));
+    } finally { setExporting(false); }
+  }
+
   function downloadTemplate() {
     import("xlsx").then(({ utils, writeFile }) => {
       const ws = utils.aoa_to_sheet([["Name *", "Description", "Cost Price *", "Selling Price *", "Quantity *", "Supplier Name"]]);
@@ -720,6 +794,17 @@ function ItemManagementPage() {
                   className="flex items-center gap-1.5 bg-white/10 hover:bg-white/20 border border-white/20 text-white px-3 py-1.5 rounded-lg text-xs font-bold active:scale-95 transition-all"
                 >
                   <Share2 size={12} strokeWidth={2.5} /> <span className="hidden sm:inline">{t("catalogue.button")}</span>
+                </button>
+              )}
+              {isCar && (
+                <button
+                  onClick={printStockByStatus}
+                  disabled={exporting}
+                  title={`${t("vehicle.status_pending")}, ${t("vehicle.status_available")}, ${t("vehicle.status_rented")}`}
+                  className="flex items-center gap-1.5 bg-white/10 hover:bg-white/20 border border-white/20 text-white px-3 py-1.5 rounded-lg text-xs font-bold active:scale-95 transition-all disabled:opacity-50"
+                >
+                  {exporting ? <RefreshCw size={12} className="animate-spin" /> : <Printer size={12} strokeWidth={2.5} />}
+                  <span className="hidden sm:inline">{t("common.print")}</span>
                 </button>
               )}
               <button
