@@ -2,6 +2,7 @@
 
 import AmountInput from "@/app/components/ui/AmountInput";
 import { stampPdf } from "@/lib/printed-doc";
+import { getPrintShop, imageForPdf, pdfCompanyHeader } from "@/lib/print-shop";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { isZero } from "@/lib/format";
 import PhoneOr from "@/app/components/mobile/PhoneOr";
@@ -557,18 +558,20 @@ function ItemManagementPage() {
         .filter((c) => ORDER.includes(c.status))
         .sort((x, y) => ORDER.indexOf(x.status) - ORDER.indexOf(y.status) || x.p.name.localeCompare(y.p.name));
 
-      const doc = await pdfInLanguage(new jsPDF({ orientation: "portrait", unit: "pt", format: "a4" }));
-      doc.setFontSize(14); doc.setFont("helvetica", "bold");
-      doc.text(pt("pdf.vehicle_stock"), 40, 40);
-      doc.setFontSize(8); doc.setFont("helvetica", "normal"); doc.setTextColor(120);
+      // In millimetres, like the other reports' letterhead (lib/print-shop).
+      const shop = await getPrintShop();
+      const [logo, sysLogo] = await Promise.all([imageForPdf(shop.logo_url), imageForPdf("/higoverse-logo.png")]);
+      const doc = await pdfInLanguage(new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" }));
+      const PW = doc.internal.pageSize.getWidth(), PH = doc.internal.pageSize.getHeight();
       const counts = ORDER.map((s) => `${label[s]}: ${cars.filter((c) => c.status === s).length}`).join("   ·   ");
-      doc.text(pt("pdf.exported_on", { date: pdfDateTime(), n: cars.length }), 40, 56);
-      doc.text(counts, 40, 68);
-      doc.setTextColor(0);
+      const startY = pdfCompanyHeader(doc, shop, logo, pt("pdf.vehicle_stock"), pt("pdf.records", { n: cars.length }));
+      doc.setFont("helvetica", "bold"); doc.setFontSize(8.5); doc.setTextColor(22, 36, 58);
+      doc.text(counts, 14, startY);
+      doc.setTextColor(0, 0, 0);
 
       const COLOR: Record<string, [number, number, number]> = { pending: [180, 110, 0], available: [22, 128, 61], rented: [30, 64, 120] };
       autoTable(doc, {
-        startY: 80, margin: { left: 30, right: 30 },
+        startY: startY + 3, margin: { left: 14, right: 14, bottom: 18 },
         head: [["#", pt("pdf.status"), t("items.name"), t("vehicle.year"), t("vehicle.color"), t("vehicle.plate_no"), t("vehicle.chassis_no"), t("items.selling_price"), `${t("vehicle.status_pending")} / ${t("vehicle.status_rented")}`]],
         body: cars.map(({ p, a, status }, i) => {
           let who = "";
@@ -582,10 +585,10 @@ function ItemManagementPage() {
           return [i + 1, label[status], p.name, a.year ?? "", a.color ?? "", a.plate_no ?? "", a.chassis_no ?? "",
             Number(status === "pending" ? depositSummary(a, p.selling_price).price : p.selling_price || 0).toLocaleString(), who];
         }),
-        styles: { fontSize: 7, cellPadding: 3, overflow: "linebreak" },
+        styles: { fontSize: 7, cellPadding: 1.4, overflow: "linebreak" },
         headStyles: { fillColor: [10, 102, 194], textColor: 255, fontStyle: "bold", fontSize: 7 },
         alternateRowStyles: { fillColor: [245, 247, 250] },
-        columnStyles: { 0: { cellWidth: 18, halign: "center" }, 7: { halign: "right" }, 8: { cellWidth: 110 } },
+        columnStyles: { 0: { cellWidth: 7, halign: "center" }, 7: { halign: "right" }, 8: { cellWidth: 40 } },
         didParseCell: (d) => {
           if (d.section === "body" && d.column.index === 1) {
             const s = cars[d.row.index]?.status;
@@ -594,6 +597,23 @@ function ItemManagementPage() {
         },
       });
       await stampPdf(doc, { kind: "inventory", title: pt("pdf.vehicle_stock"), records: cars.length });
+      // The system on every page: Higoverse's logo and name, and the page number.
+      const pages = doc.getNumberOfPages();
+      for (let n = 1; n <= pages; n++) {
+        doc.setPage(n);
+        doc.setDrawColor(220, 224, 230); doc.setLineWidth(0.2);
+        doc.line(14, PH - 12, PW - 14, PH - 12);
+        let fx = 14;
+        if (sysLogo) {
+          const h = 5, w = (sysLogo.w / sysLogo.h) * h;
+          try { doc.addImage(sysLogo.data, "PNG", fx, PH - 10.5, w, h); fx += w + 2; } catch { /* no logo */ }
+        }
+        doc.setFont("helvetica", "bold"); doc.setFontSize(7.5); doc.setTextColor(19, 114, 230);
+        doc.text("Higoverse", fx, PH - 7);
+        doc.setFont("helvetica", "normal"); doc.setTextColor(120, 128, 140);
+        doc.text("higoverse.com", fx + doc.getTextWidth("Higoverse") + 2, PH - 7);
+        doc.text(`${pt("pdf.page", { n })} / ${pages}`, PW - 14, PH - 7, { align: "right" });
+      }
       doc.autoPrint();
       const name = `vehicles_by_status_${new Date().toISOString().slice(0, 10)}.pdf`;
       if (tab) tab.location.href = String(doc.output("bloburl"));
