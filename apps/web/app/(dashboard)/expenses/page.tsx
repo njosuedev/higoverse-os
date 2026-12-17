@@ -1394,7 +1394,10 @@ export default function ExpenseManagementPage() {
                         {d ? (
                           <div>
                             <p className="text-xs font-medium text-slate-700 leading-tight">{toDateStr(d)}</p>
-                            <p className="text-[11px] text-slate-400 leading-tight">{d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</p>
+                            {/* expense_date holds only the day; the time is when the record was made. */}
+                            {e.created_at && (
+                              <p className="text-[11px] text-slate-400 leading-tight">{new Date(e.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</p>
+                            )}
                           </div>
                         ) : <span className="text-slate-300 text-xs">-</span>}
                       </td>

@@ -130,7 +130,7 @@ def list_expenses(
     if to_date:
         q = q.filter(Expense.expense_date <= datetime.fromisoformat(to_date + "T23:59:59"))
 
-    q = q.order_by(Expense.expense_date.desc())
+    q = q.order_by(Expense.expense_date.desc(), Expense.created_at.desc())
     total = q.count()
     items = q.offset((page - 1) * limit).limit(limit).all()
     # Records that came here by a type correction (routes/incomes.py).
@@ -608,7 +608,7 @@ def admin_list_expenses(
     q = (
         db.query(Expense)
         .filter(Expense.shop_id == shop_id)
-        .order_by(Expense.expense_date.desc())
+        .order_by(Expense.expense_date.desc(), Expense.created_at.desc())
     )
     total = q.count()
     items = q.offset((page - 1) * limit).limit(limit).all()
