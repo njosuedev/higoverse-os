@@ -89,7 +89,7 @@ const Map<String, Map<String, String>> moreStrings = {
     'm.on_credit': 'On credit (owed)',
     'm.owner_only': 'Only the owner or a manager can change this.',
     'm.partners_sub': 'Suppliers and customers',
-    'm.pending': 'Pending',
+    'm.pending': 'Booked',
     'm.print_receipt': 'Print',
     'm.purchase_delete_note': 'Deleting removes the record only; the stock stays as it is.',
     'm.purchase_saved': 'Purchase recorded: stock updated',
