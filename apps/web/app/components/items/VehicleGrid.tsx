@@ -5,14 +5,14 @@ import { useCovers } from "@/lib/covers";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { CalendarClock, Car, CarFront, Clock, FileDown, Loader2, Pencil, ShieldAlert, ShieldCheck, ShieldQuestion, ShoppingCart, UserCheck, UserX, Wallet, X } from "lucide-react";
+import { CalendarClock, Car, CarFront, Clock, FileDown, Loader2, Pencil, ReceiptText, ShieldAlert, ShieldCheck, ShieldQuestion, ShoppingCart, UserCheck, UserX, Wallet, X } from "lucide-react";
 import { itemRequest } from "@/lib/product-api";
 import { saleRequest } from "@/lib/sale-api";
 import { loadCustomers, type Customer } from "@/lib/supplier-api";
 import { useLanguage } from "@/lib/language-context";
 import { useAuth } from "@/lib/auth-context";
 import { useShopSettings } from "@/lib/shop-settings-context";
-import { printVehicleProforma } from "@/lib/vehicle-proforma";
+import { printVehicleProforma, printVehiclePartialInvoice } from "@/lib/vehicle-proforma";
 import { askConfirm, notify } from "@/lib/dialogs";
 import {
   carTypeLabel, daysSince, depositSummary, parseAttributes, parseDeposits, stringifyAttributes, vehicleStatus,
@@ -482,6 +482,7 @@ function DepositForm({ v, currency, onClose, onSaved, onRefresh, onSellByHand }:
   const { user } = useAuth();
   const { print: printPrefs } = useShopSettings();
   const [proformaBusy, setProformaBusy] = useState(false);
+  const [invoiceBusy, setInvoiceBusy] = useState(false);
   // Kept here so a changed agreed price shows straight away.
   const [a, setA] = useState(() => parseAttributes(v.attributes));
   const pay = depositSummary(a, v.selling_price);
@@ -581,13 +582,26 @@ function DepositForm({ v, currency, onClose, onSaved, onRefresh, onSellByHand }:
     finally { setProformaBusy(false); }
   }
 
+  /** The partial payment invoice: agreed price, paid so far, balance due, signatures. */
+  async function downloadInvoice() {
+    setInvoiceBusy(true);
+    try { await printVehiclePartialInvoice(v, a, t, { salesperson: user?.name }); }
+    catch { notify(t("common.error")); }
+    finally { setInvoiceBusy(false); }
+  }
+
   return (
     <Sheet title={t("vehicle.add_deposit")} subtitle={[v.name, a.plate_no, a.buyer_name].filter(Boolean).join(" · ")} onClose={onClose}
       footer={<>
         <button type="button" onClick={downloadProforma} disabled={proformaBusy || pay.price <= 0} title={t("vehicle.download_proforma")}
-          className="mr-auto inline-flex h-10 items-center gap-1.5 rounded-full border border-border-strong px-4 text-sm font-semibold text-text hover:bg-paper-dim disabled:opacity-50">
+          className="inline-flex h-10 items-center gap-1.5 rounded-full border border-border-strong px-4 text-sm font-semibold text-text hover:bg-paper-dim disabled:opacity-50">
           {proformaBusy ? <Loader2 size={15} className="animate-spin" /> : <FileDown size={15} />}
           <span className="hidden sm:inline">{t("vehicle.download_proforma")}</span>
+        </button>
+        <button type="button" onClick={downloadInvoice} disabled={invoiceBusy || pay.price <= 0 || pay.paid <= 0} title={t("invoice.partial_button")}
+          className="mr-auto inline-flex h-10 items-center gap-1.5 rounded-full border border-border-strong px-4 text-sm font-semibold text-text hover:bg-paper-dim disabled:opacity-50">
+          {invoiceBusy ? <Loader2 size={15} className="animate-spin" /> : <ReceiptText size={15} />}
+          <span className="hidden sm:inline">{t("invoice.partial_button")}</span>
         </button>
         <button onClick={onClose} className="h-10 rounded-full border border-border-strong px-5 text-sm font-semibold text-text hover:bg-paper-dim">{t("common.cancel")}</button>
         <button onClick={save} disabled={saving} className={`h-10 rounded-full px-5 text-sm font-semibold text-white disabled:opacity-50 ${final ? "bg-ink hover:bg-ink-dark" : "bg-warning hover:opacity-90"}`}>

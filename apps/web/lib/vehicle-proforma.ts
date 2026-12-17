@@ -17,6 +17,7 @@ import { prettyPhone, shopTin, bankText, type BankAccount } from "./company";
 import { carTypeLabel, depositSummary, parseDeposits, type Attributes } from "./business-layout";
 import { listProformas, type Deposit, type Proforma } from "./proforma-api";
 import { proformaPrintHtml, savedProformaTemplate, type PrintShop } from "./proforma-print";
+import { partialInvoiceHtml } from "./partial-invoice-print";
 
 type T = (key: string) => string;
 
@@ -130,4 +131,13 @@ export async function printVehicleProforma(
   // signs a code for its QR (scanned, it shows the title, total and who printed it).
   if (!proforma.doc_code && opts.qr !== false) proforma.doc_code = await printedCode(proforma, v, a.plate_no);
   printHtml(proformaPrintHtml(proforma, shop, t, true, { autoPrint: true, qr: opts.qr, template: savedProformaTemplate() }));
+}
+
+/** Opens the print dialog (Save as PDF) for the car's partial payment invoice:
+ *  the agreed price, the deposits paid so far and the balance due. */
+export async function printVehiclePartialInvoice(
+  v: ProformaCar, a: Attributes, t: T, opts: { salesperson?: string } = {},
+): Promise<void> {
+  const { proforma, shop } = await vehicleProforma(v, a, t, opts);
+  printHtml(partialInvoiceHtml(proforma, shop, t, { autoPrint: true }));
 }
