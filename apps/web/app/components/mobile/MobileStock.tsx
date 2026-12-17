@@ -114,7 +114,7 @@ export default function MobileStock() {
 
       {isCar && byName ? (
         <div className="px-2 pt-2">
-          <ModelGroups q="" status={status === "all" ? "in_stock" : status} refreshKey={refreshKey}
+          <ModelGroups q="" status={status === "all" ? "" : status} refreshKey={refreshKey}
             onEdit={(c) => router.push(full("/items", { open: String((c as { id: string }).id), do: "edit" }))}
             onChanged={() => setRefreshKey((k) => k + 1)} />
         </div>

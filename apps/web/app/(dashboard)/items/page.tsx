@@ -195,9 +195,9 @@ function ItemManagementPage() {
     const qs = new URLSearchParams({ page: String(pageNo), limit: String(limit), threshold: String(lowStock) });
     if (debouncedSearch.trim()) qs.set("q", debouncedSearch.trim());
     if (isCar) for (const [k, v] of Object.entries(rentalIds(filter, r))) qs.set(k, v);
+    // By default every car shows, sold ones too (with their Sold badge).
     if (isCar && CAR_STATUS[filter]) qs.set("status", CAR_STATUS[filter]);
-    // A sold car has left the stock: by default only cars still owned show.
-    else if (isCar) qs.set("status", "in_stock");
+    else if (isCar) { /* all vehicles */ }
     else if (STOCK_PARAM[filter]) qs.set("stock", STOCK_PARAM[filter]);
     return qs.toString();
   }
@@ -530,8 +530,8 @@ function ItemManagementPage() {
     doc.save(`inventory_${new Date().toISOString().slice(0, 10)}.pdf`);
   }
 
-  /** Every vehicle still owned (whatever the search or filter), grouped
-   *  Pending (booked by a buyer), Available, Rented, as a PDF to print. */
+  /** Every vehicle (whatever the search or filter), grouped Pending (booked
+   *  by a buyer), Available, Rented, Sold, as a PDF to print. */
   async function printStockByStatus() {
     setExporting(true);
     // Opened on the click itself, so the browser doesn't block it as a popup.
@@ -542,13 +542,13 @@ function ItemManagementPage() {
       ]);
       const all: Product[] = [];
       for (let pageNo = 1; ; pageNo++) {
-        const qs = new URLSearchParams({ page: String(pageNo), limit: String(EXPORT_PAGE), threshold: String(lowStock), status: "in_stock" });
+        const qs = new URLSearchParams({ page: String(pageNo), limit: String(EXPORT_PAGE), threshold: String(lowStock) }); // every car, sold ones too
         const res = await itemRequest(`/products?${qs}`);
         const items: Product[] = res?.data?.items || [];
         all.push(...items);
         if (items.length < EXPORT_PAGE || all.length >= (res?.data?.total ?? 0)) break;
       }
-      const ORDER: VehicleStatus[] = ["pending", "available", "rented"];
+      const ORDER: VehicleStatus[] = ["pending", "available", "rented", "sold"];
       const label: Record<VehicleStatus, string> = {
         pending: t("vehicle.status_pending"), available: t("vehicle.status_available"),
         rented: t("vehicle.status_rented"), sold: t("vehicle.status_sold"),
@@ -569,21 +569,23 @@ function ItemManagementPage() {
       doc.text(counts, 14, startY);
       doc.setTextColor(0, 0, 0);
 
-      const COLOR: Record<string, [number, number, number]> = { pending: [180, 110, 0], available: [22, 128, 61], rented: [30, 64, 120] };
+      const COLOR: Record<string, [number, number, number]> = { pending: [180, 110, 0], available: [22, 128, 61], rented: [30, 64, 120], sold: [100, 108, 120] };
       autoTable(doc, {
         startY: startY + 3, margin: { left: 14, right: 14, bottom: 18 },
-        head: [["#", pt("pdf.status"), t("items.name"), t("vehicle.year"), t("vehicle.color"), t("vehicle.plate_no"), t("vehicle.chassis_no"), t("items.selling_price"), `${t("vehicle.status_pending")} / ${t("vehicle.status_rented")}`]],
+        head: [["#", pt("pdf.status"), t("items.name"), t("vehicle.year"), t("vehicle.color"), t("vehicle.plate_no"), t("vehicle.chassis_no"), t("items.selling_price"), `${t("vehicle.status_pending")} / ${t("vehicle.status_rented")} / ${t("vehicle.status_sold")}`]],
         body: cars.map(({ p, a, status }, i) => {
           let who = "";
           if (status === "pending") {
             const pay = depositSummary(a, p.selling_price);
             who = [a.buyer_name, a.buyer_phone, pay.paid > 0 ? `${pay.paid.toLocaleString()} / ${pay.price.toLocaleString()}` : ""].filter(Boolean).join(" · ");
+          } else if (status === "sold") {
+            who = [a.buyer_name, a.buyer_phone].filter(Boolean).join(" · ");
           } else if (status === "rented") {
             const rent = r.now[p.id];
             who = [rent?.customer, rent?.customer_phone, rent ? `${rent.start_date} → ${rent.end_date}` : ""].filter(Boolean).join(" · ");
           }
           return [i + 1, label[status], p.name, a.year ?? "", a.color ?? "", a.plate_no ?? "", a.chassis_no ?? "",
-            Number(status === "pending" ? depositSummary(a, p.selling_price).price : p.selling_price || 0).toLocaleString(), who];
+            Number(status === "pending" || status === "sold" ? depositSummary(a, p.selling_price).price : p.selling_price || 0).toLocaleString(), who];
         }),
         styles: { fontSize: 7, cellPadding: 1.4, overflow: "linebreak" },
         headStyles: { fillColor: [10, 102, 194], textColor: 255, fontStyle: "bold", fontSize: 7 },
@@ -874,7 +876,7 @@ function ItemManagementPage() {
                 onChange={(e) => { setFilter(e.target.value); setPage(1); }}
                 
               >
-                <option value="all" className="text-gray-800">{t(isCar ? "vehicle.in_stock" : "items.all")}</option>
+                <option value="all" className="text-gray-800">{t(isCar ? "vehicle.all_vehicles" : "items.all")}</option>
                 {isCar ? (<>
                   <option value="available" className="text-gray-800">{t("vehicle.status_available")}</option>
                   <option value="pending" className="text-gray-800">{t("vehicle.status_pending")}</option>
@@ -1002,7 +1004,7 @@ function ItemManagementPage() {
         {showModels ? (
           <ModelGroups
             q={debouncedSearch}
-            status={CAR_STATUS[filter] ?? "in_stock"}
+            status={CAR_STATUS[filter] ?? ""}
             extra={rentalIds(filter, rentals)}
             rentals={rentals}
             refreshKey={lastUpdated?.getTime() ?? 0}
@@ -1182,6 +1184,14 @@ function ItemManagementPage() {
                                 {t("vehicle.status_rented")} · {rentals.now[p.id].customer} · {t("vehicle.rent_until")} {rentals.now[p.id].end_date}
                               </p>
                             )}
+                            {isCar && p.quantity <= 0 && (() => {
+                              const buyer = parseAttributes(p.attributes).buyer_name;
+                              return (
+                                <span className="mt-0.5 inline-block rounded bg-slate-500 px-1.5 py-px text-[10px] font-bold uppercase tracking-wide text-white max-w-[240px] truncate">
+                                  {buyer ? `${t("vehicle.status_sold")} · ${buyer}` : t("vehicle.status_sold")}
+                                </span>
+                              );
+                            })()}
                             {!isCar && p.description && (
                               <p className="text-[11px] text-slate-400 max-w-[160px] truncate">{p.description}</p>
                             )}
