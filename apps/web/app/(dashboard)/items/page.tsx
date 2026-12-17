@@ -557,17 +557,18 @@ function ItemManagementPage() {
         .filter((c) => ORDER.includes(c.status))
         .sort((x, y) => ORDER.indexOf(x.status) - ORDER.indexOf(y.status) || x.p.name.localeCompare(y.p.name));
 
-      const doc = await pdfInLanguage(new jsPDF({ orientation: "landscape", unit: "pt", format: "a4" }));
+      const doc = await pdfInLanguage(new jsPDF({ orientation: "portrait", unit: "pt", format: "a4" }));
       doc.setFontSize(14); doc.setFont("helvetica", "bold");
       doc.text(pt("pdf.vehicle_stock"), 40, 40);
       doc.setFontSize(8); doc.setFont("helvetica", "normal"); doc.setTextColor(120);
       const counts = ORDER.map((s) => `${label[s]}: ${cars.filter((c) => c.status === s).length}`).join("   ·   ");
-      doc.text(`${pt("pdf.exported_on", { date: pdfDateTime(), n: cars.length })}   |   ${counts}`, 40, 56);
+      doc.text(pt("pdf.exported_on", { date: pdfDateTime(), n: cars.length }), 40, 56);
+      doc.text(counts, 40, 68);
       doc.setTextColor(0);
 
       const COLOR: Record<string, [number, number, number]> = { pending: [180, 110, 0], available: [22, 128, 61], rented: [30, 64, 120] };
       autoTable(doc, {
-        startY: 68,
+        startY: 80, margin: { left: 30, right: 30 },
         head: [["#", pt("pdf.status"), t("items.name"), t("vehicle.year"), t("vehicle.color"), t("vehicle.plate_no"), t("vehicle.chassis_no"), t("items.selling_price"), `${t("vehicle.status_pending")} / ${t("vehicle.status_rented")}`]],
         body: cars.map(({ p, a, status }, i) => {
           let who = "";
@@ -581,10 +582,10 @@ function ItemManagementPage() {
           return [i + 1, label[status], p.name, a.year ?? "", a.color ?? "", a.plate_no ?? "", a.chassis_no ?? "",
             Number(status === "pending" ? depositSummary(a, p.selling_price).price : p.selling_price || 0).toLocaleString(), who];
         }),
-        styles: { fontSize: 8, cellPadding: 4 },
-        headStyles: { fillColor: [10, 102, 194], textColor: 255, fontStyle: "bold", fontSize: 8 },
+        styles: { fontSize: 7, cellPadding: 3, overflow: "linebreak" },
+        headStyles: { fillColor: [10, 102, 194], textColor: 255, fontStyle: "bold", fontSize: 7 },
         alternateRowStyles: { fillColor: [245, 247, 250] },
-        columnStyles: { 0: { cellWidth: 22, halign: "center" }, 7: { halign: "right" } },
+        columnStyles: { 0: { cellWidth: 18, halign: "center" }, 7: { halign: "right" }, 8: { cellWidth: 110 } },
         didParseCell: (d) => {
           if (d.section === "body" && d.column.index === 1) {
             const s = cars[d.row.index]?.status;
