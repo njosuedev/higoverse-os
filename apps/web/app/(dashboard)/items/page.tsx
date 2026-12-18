@@ -530,8 +530,9 @@ function ItemManagementPage() {
     doc.save(`inventory_${new Date().toISOString().slice(0, 10)}.pdf`);
   }
 
-  /** Every vehicle (whatever the search or filter), grouped Pending (booked
-   *  by a buyer), Available, Rented, Sold, as a PDF to print. */
+  /** The vehicles on screen (current filter and search, every page of them),
+   *  grouped Pending (booked by a buyer), Available, Rented, Sold, as a PDF
+   *  to print. */
   async function printStockByStatus() {
     setExporting(true);
     // Opened on the click itself, so the browser doesn't block it as a popup.
@@ -542,8 +543,7 @@ function ItemManagementPage() {
       ]);
       const all: Product[] = [];
       for (let pageNo = 1; ; pageNo++) {
-        const qs = new URLSearchParams({ page: String(pageNo), limit: String(EXPORT_PAGE), threshold: String(lowStock) }); // every car, sold ones too
-        const res = await itemRequest(`/products?${qs}`);
+        const res = await itemRequest(`/products?${listQuery(pageNo, EXPORT_PAGE, r)}`);
         const items: Product[] = res?.data?.items || [];
         all.push(...items);
         if (items.length < EXPORT_PAGE || all.length >= (res?.data?.total ?? 0)) break;
@@ -563,7 +563,19 @@ function ItemManagementPage() {
       const [logo, sysLogo] = await Promise.all([imageForPdf(shop.logo_url), imageForPdf("/higoverse-logo.png")]);
       const doc = await pdfInLanguage(new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" }));
       const PW = doc.internal.pageSize.getWidth(), PH = doc.internal.pageSize.getHeight();
-      const counts = ORDER.map((s) => `${label[s]}: ${cars.filter((c) => c.status === s).length}`).join("   ·   ");
+      // What was printed: the filter and search first, then how many of each status.
+      const term = debouncedSearch.trim();
+      const oneStatus = (ORDER as string[]).includes(filter);
+      const otherFilter: Record<string, string> = { penalties: t("vehicle.has_fines"), incomplete: t("vehicle.incomplete"), unassigned: t("assign.filter") };
+      const counts = [
+        ...(term ? [`"${term}"`] : []),
+        ...(otherFilter[filter] ? [`${otherFilter[filter]}: ${cars.length}`] : []),
+        ...ORDER.filter((s) => !oneStatus || s === filter).map((s) => `${label[s]}: ${cars.filter((c) => c.status === s).length}`),
+      ].join("   ·   ");
+      // Columns that can only be empty for the chosen status are left out.
+      const showBooking = !oneStatus || filter === "pending";
+      const showWho = filter !== "available";
+      const whoTitle = oneStatus ? label[filter as VehicleStatus] : `${label.pending} / ${label.rented} / ${label.sold}`;
       const startY = pdfCompanyHeader(doc, shop, logo, pt("pdf.vehicle_stock"), pt("pdf.records", { n: cars.length }));
       doc.setFont("helvetica", "bold"); doc.setFontSize(8.5); doc.setTextColor(22, 36, 58);
       doc.text(counts, 14, startY);
@@ -572,7 +584,7 @@ function ItemManagementPage() {
       const COLOR: Record<string, [number, number, number]> = { pending: [180, 110, 0], available: [22, 128, 61], rented: [30, 64, 120], sold: [100, 108, 120] };
       autoTable(doc, {
         startY: startY + 3, margin: { left: 14, right: 14, bottom: 18 },
-        head: [["#", pt("pdf.status"), t("items.name"), t("vehicle.year"), t("vehicle.color"), t("vehicle.plate_no"), t("vehicle.chassis_no"), t("items.selling_price"), t("vehicle.booking_amount"), `${t("vehicle.status_pending")} / ${t("vehicle.status_rented")} / ${t("vehicle.status_sold")}`]],
+        head: [["#", pt("pdf.status"), t("items.name"), t("vehicle.year"), t("vehicle.color"), t("vehicle.plate_no"), t("vehicle.chassis_no"), t("items.selling_price"), ...(showBooking ? [t("vehicle.booking_amount")] : []), ...(showWho ? [whoTitle] : [])]],
         body: cars.map(({ p, a, status }, i) => {
           let who = "", booking = "";
           if (status === "pending") {
@@ -586,12 +598,13 @@ function ItemManagementPage() {
             who = [rent?.customer, rent?.customer_phone, rent ? `${rent.start_date} → ${rent.end_date}` : ""].filter(Boolean).join(" · ");
           }
           return [i + 1, label[status], p.name, a.year ?? "", a.color ?? "", a.plate_no ?? "", a.chassis_no ?? "",
-            Number(status === "pending" || status === "sold" ? depositSummary(a, p.selling_price).price : p.selling_price || 0).toLocaleString(), booking, who];
+            Number(status === "pending" || status === "sold" ? depositSummary(a, p.selling_price).price : p.selling_price || 0).toLocaleString(), ...(showBooking ? [booking] : []), ...(showWho ? [who] : [])];
         }),
         styles: { fontSize: 7, cellPadding: 1.4, overflow: "linebreak" },
         headStyles: { fillColor: [10, 102, 194], textColor: 255, fontStyle: "bold", fontSize: 7 },
         alternateRowStyles: { fillColor: [245, 247, 250] },
-        columnStyles: { 0: { cellWidth: 7, halign: "center" }, 7: { halign: "right" }, 8: { halign: "right", cellWidth: 17 }, 9: { cellWidth: 34 } },
+        columnStyles: { 0: { cellWidth: 7, halign: "center" }, 7: { halign: "right" },
+          ...(showBooking ? { 8: { halign: "right" as const, cellWidth: 17 } } : {}), ...(showWho ? { [showBooking ? 9 : 8]: { cellWidth: 34 } } : {}) },
         didParseCell: (d) => {
           if (d.section === "body" && d.column.index === 1) {
             const s = cars[d.row.index]?.status;
@@ -618,7 +631,7 @@ function ItemManagementPage() {
         doc.text(`${pt("pdf.page", { n })} / ${pages}`, PW - 14, PH - 7, { align: "right" });
       }
       doc.autoPrint();
-      const name = `vehicles_by_status_${new Date().toISOString().slice(0, 10)}.pdf`;
+      const name = `vehicles_${filter === "all" ? "by_status" : filter}_${new Date().toISOString().slice(0, 10)}.pdf`;
       if (tab) tab.location.href = String(doc.output("bloburl"));
       else doc.save(name);
     } catch (err) {
@@ -824,7 +837,7 @@ function ItemManagementPage() {
                 <button
                   onClick={printStockByStatus}
                   disabled={exporting}
-                  title={`${t("vehicle.status_pending")}, ${t("vehicle.status_available")}, ${t("vehicle.status_rented")}`}
+                  title={t("common.print")}
                   className="flex items-center gap-1.5 bg-white/10 hover:bg-white/20 border border-white/20 text-white px-3 py-1.5 rounded-lg text-xs font-bold active:scale-95 transition-all disabled:opacity-50"
                 >
                   {exporting ? <RefreshCw size={12} className="animate-spin" /> : <Printer size={12} strokeWidth={2.5} />}
