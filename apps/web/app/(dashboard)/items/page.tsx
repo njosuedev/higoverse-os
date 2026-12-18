@@ -572,12 +572,13 @@ function ItemManagementPage() {
       const COLOR: Record<string, [number, number, number]> = { pending: [180, 110, 0], available: [22, 128, 61], rented: [30, 64, 120], sold: [100, 108, 120] };
       autoTable(doc, {
         startY: startY + 3, margin: { left: 14, right: 14, bottom: 18 },
-        head: [["#", pt("pdf.status"), t("items.name"), t("vehicle.year"), t("vehicle.color"), t("vehicle.plate_no"), t("vehicle.chassis_no"), t("items.selling_price"), `${t("vehicle.status_pending")} / ${t("vehicle.status_rented")} / ${t("vehicle.status_sold")}`]],
+        head: [["#", pt("pdf.status"), t("items.name"), t("vehicle.year"), t("vehicle.color"), t("vehicle.plate_no"), t("vehicle.chassis_no"), t("items.selling_price"), t("vehicle.booking_amount"), `${t("vehicle.status_pending")} / ${t("vehicle.status_rented")} / ${t("vehicle.status_sold")}`]],
         body: cars.map(({ p, a, status }, i) => {
-          let who = "";
+          let who = "", booking = "";
           if (status === "pending") {
             const pay = depositSummary(a, p.selling_price);
-            who = [a.buyer_name, a.buyer_phone, pay.paid > 0 ? `${pay.paid.toLocaleString()} / ${pay.price.toLocaleString()}` : ""].filter(Boolean).join(" · ");
+            booking = pay.paid.toLocaleString(); // what the buyer has paid so far
+            who = [a.buyer_name, a.buyer_phone].filter(Boolean).join(" · ");
           } else if (status === "sold") {
             who = [a.buyer_name, a.buyer_phone].filter(Boolean).join(" · ");
           } else if (status === "rented") {
@@ -585,12 +586,12 @@ function ItemManagementPage() {
             who = [rent?.customer, rent?.customer_phone, rent ? `${rent.start_date} → ${rent.end_date}` : ""].filter(Boolean).join(" · ");
           }
           return [i + 1, label[status], p.name, a.year ?? "", a.color ?? "", a.plate_no ?? "", a.chassis_no ?? "",
-            Number(status === "pending" || status === "sold" ? depositSummary(a, p.selling_price).price : p.selling_price || 0).toLocaleString(), who];
+            Number(status === "pending" || status === "sold" ? depositSummary(a, p.selling_price).price : p.selling_price || 0).toLocaleString(), booking, who];
         }),
         styles: { fontSize: 7, cellPadding: 1.4, overflow: "linebreak" },
         headStyles: { fillColor: [10, 102, 194], textColor: 255, fontStyle: "bold", fontSize: 7 },
         alternateRowStyles: { fillColor: [245, 247, 250] },
-        columnStyles: { 0: { cellWidth: 7, halign: "center" }, 7: { halign: "right" }, 8: { cellWidth: 40 } },
+        columnStyles: { 0: { cellWidth: 7, halign: "center" }, 7: { halign: "right" }, 8: { halign: "right", cellWidth: 17 }, 9: { cellWidth: 34 } },
         didParseCell: (d) => {
           if (d.section === "body" && d.column.index === 1) {
             const s = cars[d.row.index]?.status;
