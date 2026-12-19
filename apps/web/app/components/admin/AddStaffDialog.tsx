@@ -1,8 +1,9 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { CheckCircle2, Eye, EyeOff, Loader2, UserPlus, X } from "lucide-react";
+import { CheckCircle2, Eye, EyeOff, UserPlus, X } from "lucide-react";
 import { createHvStaff, type AdminUser } from "@/lib/admin-api";
+import Spinner from "@/app/components/ui/Spinner";
 
 /** Adds Higoverse's own employees. Stays open after each one, so several can
  *  be added in a row. */
@@ -75,7 +76,7 @@ export default function AddStaffDialog({ t, onClose, onAdded }: {
             {t("common.close")}
           </button>
           <button type="submit" disabled={busy} className="flex items-center gap-1.5 rounded-lg bg-[#0a66c2] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#0958a8] disabled:opacity-50">
-            {busy && <Loader2 size={12} className="animate-spin" />} {t("common.save")}
+            {busy && <Spinner size={12} />} {t("common.save")}
           </button>
         </div>
       </form>

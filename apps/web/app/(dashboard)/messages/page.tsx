@@ -16,6 +16,7 @@ import { useLanguage } from "@/lib/language-context";
 import { useShop } from "@/lib/shop-context";
 import { codeWith, downloadDoc, loadThread, MAX_DOC_BYTES, MAX_DOCS, MAX_PHOTOS, photoUrl, send, setOpenConversation, startChat, unreadTotal, useChat, type Member, type Msg } from "@/lib/chat";
 import { notify } from "@/lib/dialogs";
+import Spinner from "@/app/components/ui/Spinner";
 
 const AVATAR = ["#0a66c2", "#7a3e9d", "#057642", "#b24020", "#00788a", "#915907", "#5e5ce6", "#c3277a"];
 function Avatar({ name, size = 44, online = false }: { name: string; size?: number; online?: boolean }) {
@@ -116,8 +117,8 @@ function MessagesInner() {
         <div className="flex-1 overflow-y-auto">
           {!chat.ready && Array.from({ length: 4 }).map((_, i) => (
             <div key={i} className="flex items-center gap-3 px-4 py-3">
-              <div className="h-11 w-11 animate-pulse rounded-full bg-paper-deep" />
-              <div className="flex-1 space-y-2"><div className="h-3 w-32 animate-pulse rounded bg-paper-deep" /><div className="h-2.5 w-48 animate-pulse rounded bg-paper-dim" /></div>
+              <div className="hgv-shimmer h-11 w-11 rounded-full" />
+              <div className="flex-1 space-y-2"><div className="hgv-shimmer h-3 w-32 rounded" /><div className="hgv-shimmer h-2.5 w-48 max-w-full rounded" /></div>
             </div>
           ))}
           {chat.ready && chat.error && <p className="px-4 py-6 text-sm text-accent-dark">{chat.error}</p>}
@@ -383,7 +384,7 @@ function ChatPhoto({ file, single, onOpen }: { file: FileRef; single: boolean; o
         : file.th ? <img src={file.th} alt="" className="absolute inset-0 h-full w-full scale-110 object-cover blur-md" /> : null}
       {!url && (
         <span className="absolute inset-0 flex items-center justify-center">
-          {failed ? <Lock size={18} className="text-white/80" /> : <span className="h-6 w-6 animate-spin rounded-full border-2 border-white/40 border-t-white" />}
+          {failed ? <Lock size={18} className="text-white/80" /> : <Spinner size={24} className="text-white" />}
         </span>
       )}
     </button>
@@ -411,7 +412,7 @@ function ChatDoc({ file, mine, pending }: { file: FileRef; mine: boolean; pendin
         {meta && <span className={`block text-[11px] ${mine ? "text-white/75" : "text-text-faint"}`}>{meta}</span>}
       </span>
       {busy || pending
-        ? <span className={`h-5 w-5 shrink-0 animate-spin rounded-full border-2 ${mine ? "border-white/40 border-t-white" : "border-ink/30 border-t-ink"}`} />
+        ? <Spinner size={20} className={mine ? "text-white" : "text-ink"} />
         : <Download size={18} className={`shrink-0 ${mine ? "text-white/90" : "text-text-muted"}`} />}
     </button>
   );

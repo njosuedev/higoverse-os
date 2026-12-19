@@ -2,12 +2,13 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { ChevronDown, Loader2, Search } from "lucide-react";
+import { ChevronDown, Search } from "lucide-react";
 import { itemRequest } from "@/lib/product-api";
 import { useDebounce } from "@/lib/hooks";
 import { useLanguage } from "@/lib/language-context";
 import { parseAttributes } from "@/lib/business-layout";
 import { pageZoom } from "@/lib/page-zoom";
+import Spinner from "@/app/components/ui/Spinner";
 
 export interface PickerProduct {
   id: string;
@@ -163,7 +164,7 @@ export default function ProductPicker<T extends PickerProduct = PickerProduct>({
             aria-controls={listId}
             className="hgv-search-input text-sm"
           />
-          {loading && <Loader2 size={14} className="shrink-0 animate-spin text-text-faint" />}
+          {loading && <Spinner size={14} className="shrink-0 text-text-faint" />}
         </div>
       ) : (
         <button

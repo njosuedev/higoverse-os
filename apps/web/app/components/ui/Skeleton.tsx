@@ -37,6 +37,56 @@ export function SkeletonRegion({ children, className = "" }: { children: ReactNo
   );
 }
 
+// Widths vary from row to row, as real names and values do.
+const NAME_W = [176, 232, 148, 204, 256, 164];
+const SUB_W = [112, 144, 96, 160, 108, 128];
+
+/** A list or table while it loads: rows as tall as the real ones, with a name,
+ *  a line under it and the values on the right. `avatar` adds the round
+ *  picture or icon; `announce` off inside another SkeletonRegion. */
+export function SkeletonRows({ rows = 6, avatar = false, announce = true }: { rows?: number; avatar?: boolean; announce?: boolean }) {
+  const list = (
+    <div className="divide-y divide-border">
+      {Array.from({ length: rows }, (_, i) => (
+        <div key={i} className="flex items-center gap-3 px-4 py-3">
+          {avatar && <Bone className="h-8 w-8 shrink-0 !rounded-full" />}
+          <div className="min-w-0 flex-1 space-y-2">
+            <Bone className="h-3 max-w-full" style={{ width: NAME_W[i % NAME_W.length] }} />
+            <Bone className="h-2.5 max-w-[70%]" style={{ width: SUB_W[i % SUB_W.length] }} />
+          </div>
+          <Bone className="hidden h-3 w-24 sm:block" />
+          <Bone className="hidden h-3 w-20 md:block" />
+          <Bone className="h-6 w-16 shrink-0 !rounded-full" />
+        </div>
+      ))}
+    </div>
+  );
+  return announce ? <SkeletonRegion>{list}</SkeletonRegion> : list;
+}
+
+/** A figure card while it loads: its label, the number and the note under it. */
+export function StatSkeleton() {
+  return (
+    <div aria-hidden="true" className="rounded-xl border border-border bg-white p-3">
+      <Bone className="h-2.5 w-20" />
+      <Bone className="mt-2.5 h-5 w-24" />
+      <Bone className="mt-2.5 h-2 w-16" />
+    </div>
+  );
+}
+
+// Percent of the chart's height.
+const BARS = [45, 70, 55, 85, 60, 95, 50, 75, 65, 80, 40, 60];
+
+/** A bar chart while it loads. Give it the real chart's height. */
+export function ChartSkeleton({ className = "h-48" }: { className?: string }) {
+  return (
+    <div aria-hidden="true" className={`flex items-end gap-2 sm:gap-3 ${className}`}>
+      {BARS.map((h, i) => <Bone key={i} className="flex-1 !rounded-b-none" style={{ height: `${h}%` }} />)}
+    </div>
+  );
+}
+
 /**
  * Whether to show a skeleton for something that is `loading`, following the
  * usual guidance for skeleton screens:

@@ -26,7 +26,7 @@ import {
   CheckCircle, XCircle,
   UserX,
   Pencil, X, Download,
-  Plus, Loader2, Lock, User as UserIcon, UserPlus,
+  Plus, Lock, User as UserIcon, UserPlus,
   Users, Activity, TrendingUp, Car, Hash, Landmark,
 } from "lucide-react";
 import AddStaffDialog from "@/app/components/admin/AddStaffDialog";
@@ -43,6 +43,8 @@ import EditUserDialog from "@/app/components/admin/EditUserDialog";
 import { HealthBadge, ago } from "@/app/components/admin/insight-ui";
 import SetPasswordDialog from "@/app/components/ui/SetPasswordDialog";
 import { normalizeLayout, type BusinessLayout } from "@/lib/business-layout";
+import Spinner from "@/app/components/ui/Spinner";
+import { SkeletonRows, StatSkeleton } from "@/app/components/ui/Skeleton";
 
 type ShopSort = "newest" | "mostActive" | "lastActive" | "name" | "users";
 
@@ -646,7 +648,7 @@ function AdminPanel() {
             {loading ? (
               <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
                 {Array.from({ length: 8 }).map((_, i) => (
-                  <div key={i} className="h-20 hgv-shimmer rounded-xl border border-gray-200" />
+                  <StatSkeleton key={i} />
                 ))}
               </div>
             ) : stats ? (
@@ -858,11 +860,7 @@ function AdminPanel() {
             </div>
 
             {loading ? (
-              <div className="p-4 space-y-2">
-                {Array.from({ length: 5 }).map((_, i) => (
-                  <div key={i} className="h-14 rounded-xl hgv-shimmer" />
-                ))}
-              </div>
+              <SkeletonRows rows={6} avatar />
             ) : filteredShops.length === 0 ? (
               <div className="py-16 text-center">
                 <Store size={32} className="mx-auto mb-3 text-gray-200" />
@@ -1037,11 +1035,7 @@ function AdminPanel() {
             </div>
 
             {loading ? (
-              <div className="p-4 space-y-2">
-                {Array.from({ length: 5 }).map((_, i) => (
-                  <div key={i} className="h-12 rounded-xl hgv-shimmer" />
-                ))}
-              </div>
+              <SkeletonRows rows={6} avatar />
             ) : filteredUsers.length === 0 ? (
               <div className="py-16 text-center">
                 <Users size={32} className="mx-auto mb-3 text-gray-200" />
@@ -1298,7 +1292,7 @@ function AdminPanel() {
               <button onClick={handleCreateShop} disabled={creatingShop}
                 className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold text-white transition disabled:opacity-60 hover:opacity-90 shadow-sm"
                 style={{ background: LI_BLUE }}>
-                {creatingShop ? <><Loader2 size={12} className="animate-spin" /> {t("admin.creating")}</> : <><Plus size={12} /> {t("admin.create_shop")}</>}
+                {creatingShop ? <><Spinner size={12} /> {t("admin.creating")}</> : <><Plus size={12} /> {t("admin.create_shop")}</>}
               </button>
             </div>
           </div>
@@ -1374,7 +1368,7 @@ function AdminPanel() {
               <button onClick={handleUpdateShop} disabled={editShopSaving || !editShopForm.name.trim()}
                 className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold text-white transition disabled:opacity-60 hover:opacity-90 shadow-sm"
                 style={{ background: LI_BLUE }}>
-                {editShopSaving ? <><Loader2 size={12} className="animate-spin" /> {t("common.saving")}</> : t("common.save")}
+                {editShopSaving ? <><Spinner size={12} /> {t("common.saving")}</> : t("common.save")}
               </button>
             </div>
           </div>
@@ -1490,7 +1484,7 @@ function AdminPanel() {
               <button onClick={handleCreateUser} disabled={creatingUser}
                 className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold text-white transition disabled:opacity-60 hover:opacity-90 shadow-sm"
                 style={{ background: LI_BLUE }}>
-                {creatingUser ? <><Loader2 size={12} className="animate-spin" /> {t("admin.registering")}</> : <><UserPlus size={12} /> {t("admin.register_user")}</>}
+                {creatingUser ? <><Spinner size={12} /> {t("admin.registering")}</> : <><UserPlus size={12} /> {t("admin.register_user")}</>}
               </button>
             </div>
           </div>

@@ -12,6 +12,7 @@ import {
   getSystemLog, getSystemLogPeople, type AdminShop, type SystemLogEntry, type SystemLogFilter, type SystemLogPerson,
 } from "@/lib/admin-api";
 import { describeActivity, deviceName, isAccess } from "@/app/components/team/activity-format";
+import { SkeletonRows } from "@/app/components/ui/Skeleton";
 
 const ROLES = ["accountant", "", "owner", "manager", "cashier", "storekeeper", "admin"] as const;
 const ACTIONS: [string, string][] = [
@@ -186,7 +187,7 @@ export default function SystemLogs({ t, lang, shops }: { t: (k: string) => strin
       )}
 
       {view === "timeline" ? (
-        items === null && !error ? <Skeleton /> : days.length === 0 ? <Empty t={t} /> : (
+        items === null && !error ? <SkeletonRows rows={6} avatar /> : days.length === 0 ? <Empty t={t} /> : (
           <div>
             {days.map((g) => (
               <section key={g.day}>
@@ -225,7 +226,7 @@ export default function SystemLogs({ t, lang, shops }: { t: (k: string) => strin
             )}
           </div>
         )
-      ) : people === null && !error ? <Skeleton /> : !people?.length ? <Empty t={t} /> : (
+      ) : people === null && !error ? <SkeletonRows rows={6} avatar /> : !people?.length ? <Empty t={t} /> : (
         <div className="overflow-x-auto">
           <table className="w-full min-w-[760px] text-xs">
             <thead className="bg-slate-50 text-left text-[11px] uppercase tracking-wider text-gray-500">
@@ -261,10 +262,6 @@ export default function SystemLogs({ t, lang, shops }: { t: (k: string) => strin
       )}
     </div>
   );
-}
-
-function Skeleton() {
-  return <div className="space-y-2 p-4">{Array.from({ length: 6 }).map((_, i) => <div key={i} className="hgv-shimmer h-10 rounded-lg" />)}</div>;
 }
 
 function Empty({ t }: { t: (k: string) => string }) {

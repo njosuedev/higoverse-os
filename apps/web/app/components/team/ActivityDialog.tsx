@@ -8,6 +8,7 @@ import { X } from "lucide-react";
 import { useLanguage } from "@/lib/language-context";
 import { loadActivity, type ActivityItem } from "@/lib/activity";
 import { describeActivity, deviceName, isAccess } from "./activity-format";
+import { SkeletonRows } from "@/app/components/ui/Skeleton";
 
 type Filter = "" | "access" | "page" | "download" | "write";
 const FILTER_ACTION: Record<Filter, string | undefined> = { "": undefined, access: "login", page: "page", download: "download", write: "write" };
@@ -101,7 +102,7 @@ export default function ActivityDialog({ userId, name, onClose }: { userId: stri
               </ul>
             </div>
           ))}
-          {loading && <p className="py-4 text-center text-sm text-slate-400">{t("common.loading")}</p>}
+          {loading && <SkeletonRows rows={items.length ? 2 : 6} avatar />}
           {more && !loading && (
             <button type="button" onClick={() => void fetchPage(items[items.length - 1]?.at)}
               className="mx-auto mb-2 block rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-50">{t("actlog.more")}</button>

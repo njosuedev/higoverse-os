@@ -32,6 +32,7 @@ import {
   FileSpreadsheet, FileText, Upload, Download, CheckCircle, XCircle, Car, LayoutGrid, List, Hash, Layers, Share2, Printer,
 } from "lucide-react";
 import { askConfirm, notify } from "@/lib/dialogs";
+import Spinner from "@/app/components/ui/Spinner";
 
 interface Product {
   id: string;
@@ -840,7 +841,7 @@ function ItemManagementPage() {
                   title={t("common.print")}
                   className="flex items-center gap-1.5 bg-white/10 hover:bg-white/20 border border-white/20 text-white px-3 py-1.5 rounded-lg text-xs font-bold active:scale-95 transition-all disabled:opacity-50"
                 >
-                  {exporting ? <RefreshCw size={12} className="animate-spin" /> : <Printer size={12} strokeWidth={2.5} />}
+                  {exporting ? <Spinner size={12} /> : <Printer size={12} strokeWidth={2.5} />}
                   <span className="hidden sm:inline">{t("common.print")}</span>
                 </button>
               )}
@@ -1090,7 +1091,7 @@ function ItemManagementPage() {
                 title={t("items.import_title_hint")}
                 className="flex items-center gap-1 text-[11px] font-semibold text-slate-700 bg-slate-50 hover:bg-slate-100 border border-slate-200 px-2 py-0.5 rounded transition disabled:opacity-50"
               >
-                {importLoading ? <RefreshCw size={11} className="animate-spin" /> : <Upload size={11} />}
+                {importLoading ? <Spinner size={11} /> : <Upload size={11} />}
                 {importLoading ? t("common.importing") : t("common.import")}
               </button>
               <span className="w-px h-3 bg-slate-200" />
@@ -1432,13 +1433,13 @@ function ItemManagementPage() {
                   </div>
                   <div className="md:col-span-2">
                     {loadingEdit
-                      ? <p className="text-xs text-slate-400 flex items-center gap-1.5"><RefreshCw size={11} className="animate-spin" /> {t("vehicle.loading_photos")}</p>
+                      ? <p className="text-xs text-slate-400 flex items-center gap-1.5"><Spinner size={11} /> {t("vehicle.loading_photos")}</p>
                       : <CarImagesPicker images={form.images} onChange={(images) => setForm((f) => ({ ...f, images }))} />}
                   </div>
                 </>) : (<>
                 <div className="md:col-span-2">
                   {loadingEdit
-                    ? <p className="text-xs text-slate-400 flex items-center gap-1.5"><RefreshCw size={11} className="animate-spin" /> {t("vehicle.loading_photos")}</p>
+                    ? <p className="text-xs text-slate-400 flex items-center gap-1.5"><Spinner size={11} /> {t("vehicle.loading_photos")}</p>
                     : <CarImagesPicker label={t("items.photos")} images={form.images} onChange={(images) => setForm((f) => ({ ...f, images }))} />}
                 </div>
                 <div className="md:col-span-2">
@@ -1564,19 +1565,18 @@ function ItemsSkeleton() {
   return (
     // Screen readers hear "Loading" once, never the placeholders.
     <div className="min-h-screen" role="status" aria-busy="true" aria-label="Loading">
-      <style>{`@keyframes itm-sh{0%{background-position:-200% 0}100%{background-position:200% 0}}.itm-sh-w{background:linear-gradient(90deg,rgba(255,255,255,.1) 25%,rgba(255,255,255,.22) 50%,rgba(255,255,255,.1) 75%);background-size:200% 100%;animation:itm-sh 1.4s infinite;border-radius:5px}`}</style>
       <div className="max-w-7xl mx-auto px-3 sm:px-5 py-3 sm:py-4">
         <div className="hgv-surface relative rounded-2xl mb-2 overflow-hidden">
           <div className="relative flex items-center gap-3 px-4 pt-3 pb-2">
-            <div className="w-8 h-8 rounded-xl itm-sh-w shrink-0" />
-            <div><div className="itm-sh-w h-2 w-14 mb-1 rounded" /><div className="itm-sh-w h-4 w-28 rounded" /></div>
+            <div className="w-8 h-8 rounded-xl hgv-shimmer shrink-0" />
+            <div><div className="hgv-shimmer h-2 w-14 mb-1 rounded" /><div className="hgv-shimmer h-4 w-28 rounded" /></div>
             <div className="hidden md:flex items-center gap-2 ml-auto">
-              {[68,68,68].map((_,i)=><div key={i} className="itm-sh-w rounded-xl" style={{width:68,height:44}} />)}
+              {[68,68,68].map((_,i)=><div key={i} className="hgv-shimmer rounded-xl" style={{width:68,height:44}} />)}
             </div>
-            <div className="ml-auto md:ml-0 flex gap-1.5"><div className="itm-sh-w w-7 h-7 rounded-lg" /><div className="itm-sh-w h-7 w-20 rounded-lg" /></div>
+            <div className="ml-auto md:ml-0 flex gap-1.5"><div className="hgv-shimmer w-7 h-7 rounded-lg" /><div className="hgv-shimmer h-7 w-20 rounded-lg" /></div>
           </div>
-          <div className="px-4 pb-2 flex gap-1.5"><div className="itm-sh-w h-2 w-4 rounded-full" /><div className="itm-sh-w h-2 w-40 rounded" /></div>
-          <div className="px-4 pb-3 flex gap-2"><div className="itm-sh-w flex-1 h-9 rounded-xl" /><div className="itm-sh-w h-9 w-28 rounded-xl" /></div>
+          <div className="px-4 pb-2 flex gap-1.5"><div className="hgv-shimmer h-2 w-4 rounded-full" /><div className="hgv-shimmer h-2 w-40 rounded" /></div>
+          <div className="px-4 pb-3 flex gap-2"><div className="hgv-shimmer flex-1 h-9 rounded-xl" /><div className="hgv-shimmer h-9 w-28 rounded-xl" /></div>
         </div>
         <div className="hgv-shimmer h-7 rounded-lg mb-2" />
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-1.5 mb-2">

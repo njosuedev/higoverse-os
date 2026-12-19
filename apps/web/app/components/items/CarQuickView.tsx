@@ -2,12 +2,13 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { Car, ChevronLeft, ChevronRight, ExternalLink, Loader2, X } from "lucide-react";
+import { Car, ChevronLeft, ChevronRight, ExternalLink, X } from "lucide-react";
 import { useLanguage } from "@/lib/language-context";
 import { itemRequest } from "@/lib/product-api";
 import { parseImages } from "@/lib/image";
 import { carTypeLabel, depositSummary, parseAttributes, vehicleStatus } from "@/lib/business-layout";
 import { useRentals } from "@/lib/rentals-now";
+import Spinner from "@/app/components/ui/Spinner";
 
 interface Product {
   id: string; name: string; quantity: number; selling_price: number;
@@ -101,7 +102,7 @@ export default function CarQuickView({ productId, cover, onClose }: {
             ) : car || failed ? (
               <span className="flex flex-col items-center gap-2 text-white/60 text-sm"><Car size={30} />{t("vehicle.no_images")}</span>
             ) : null}
-            {!car && !failed && <Loader2 size={26} className="absolute animate-spin text-white/80" />}
+            {!car && !failed && <Spinner size={26} className="absolute text-white/80" />}
             {n > 1 && (<>
               <button onClick={() => setI((i - 1 + n) % n)} aria-label={t("admin.prev")}
                 className="absolute left-2 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-white/90 hover:bg-white flex items-center justify-center shadow"><ChevronLeft size={20} /></button>

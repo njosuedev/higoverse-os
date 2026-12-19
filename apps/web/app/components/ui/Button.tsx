@@ -2,7 +2,7 @@
 
 import React from "react";
 import Link from "next/link";
-import { Loader2 } from "lucide-react";
+import Spinner from "@/app/components/ui/Spinner";
 
 type Variant = "primary" | "secondary" | "danger" | "ghost";
 type Tone = "blue" | "orange";
@@ -63,7 +63,7 @@ export default function Button({
 
   const content = (
     <>
-      {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : leftIcon}
+      {loading ? <Spinner className="h-4 w-4" /> : leftIcon}
       {children}
       {!loading && rightIcon}
     </>

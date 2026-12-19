@@ -19,6 +19,7 @@ import {
   Bone, Chip, EmptyState, Fab, IconAvatar, InfoRow, ListSkeleton, Segmented, Sheet,
   daysAgo, groupDigits, hhmm, lastDays, money, num, parseTimestamp, shortDate, useEndOfList, weekdayShort,
 } from "./kit";
+import Spinner from "@/app/components/ui/Spinner";
 
 type Row = Record<string, unknown>;
 const PAGE = 25;
@@ -136,7 +137,7 @@ export default function MobileSales({ proforma: startProforma = false }: { profo
               );
             })}
             <div ref={end} />
-            {loading && <div className="flex justify-center py-5"><span className="h-6 w-6 animate-spin rounded-full border-2 border-ink border-t-transparent" /></div>}
+            {loading && <div className="flex justify-center py-5"><Spinner size={24} className="text-ink" /></div>}
             {error && items.length > 0 && <EmptyState icon={<CloudOff size={32} />} message={t("dash.offline")} onRetry={more} retry={t("app.retry")} />}
           </div>
         )}

@@ -1,10 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { KeyRound, Loader2, ShieldCheck, ShieldAlert } from "lucide-react";
+import { KeyRound, ShieldCheck, ShieldAlert } from "lucide-react";
 import { useLanguage } from "@/lib/language-context";
 import { qrSvg } from "@/lib/doc-qr";
 import { mfaDisable, mfaEnable, mfaSetup, mfaStatus } from "@/lib/mfa-api";
+import Spinner from "@/app/components/ui/Spinner";
 
 type Stage = "loading" | "off" | "setup" | "codes" | "on" | "disable";
 
@@ -55,7 +56,7 @@ export default function TwoStepCard() {
           {stage === "off" && (
             <button disabled={busy} onClick={() => run(async () => { setSetup(await mfaSetup()); setCode(""); setStage("setup"); })}
               className={`${btn} mt-3 bg-[#0a66c2] text-white hover:bg-[#0958a8]`}>
-              {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <KeyRound className="h-4 w-4" />} {t("mfa.turn_on")}
+              {busy ? <Spinner className="h-4 w-4" /> : <KeyRound className="h-4 w-4" />} {t("mfa.turn_on")}
             </button>
           )}
 
@@ -71,7 +72,7 @@ export default function TwoStepCard() {
                   <input value={code} onChange={(e) => setCode(e.target.value)} inputMode="numeric" autoComplete="one-time-code" maxLength={6}
                     placeholder="123456" className={`${input} w-32 text-center tracking-[0.25em]`} />
                   <button disabled={busy || code.trim().length !== 6} className={`${btn} bg-[#0a66c2] text-white hover:bg-[#0958a8]`}>
-                    {busy && <Loader2 className="h-4 w-4 animate-spin" />} {t("mfa.confirm")}
+                    {busy && <Spinner className="h-4 w-4" />} {t("mfa.confirm")}
                   </button>
                   <button type="button" onClick={() => { setStage("off"); setSetup(null); setError(""); }} className={`${btn} border border-slate-200 text-slate-700`}>
                     {t("common.cancel")}
@@ -103,7 +104,7 @@ export default function TwoStepCard() {
               <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder={t("mfa.your_password")} className={`${input} w-48`} />
               <input value={code} onChange={(e) => setCode(e.target.value)} placeholder={t("mfa.code_label")} maxLength={20} className={`${input} w-40`} />
               <button disabled={busy || !password || code.trim().length < 6} className={`${btn} bg-red-600 text-white hover:bg-red-700`}>
-                {busy && <Loader2 className="h-4 w-4 animate-spin" />} {t("mfa.turn_off")}
+                {busy && <Spinner className="h-4 w-4" />} {t("mfa.turn_off")}
               </button>
               <button type="button" onClick={() => { setStage("on"); setError(""); }} className={`${btn} border border-slate-200 text-slate-700`}>{t("common.cancel")}</button>
             </form>

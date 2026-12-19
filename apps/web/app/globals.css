@@ -217,11 +217,11 @@ input, textarea, select, button {
 }
 .hgv-shimmer {
   background-color: var(--color-paper-dim);
-  background-image: linear-gradient(105deg, transparent 40%, var(--color-paper-deep) 50%, transparent 60%);
-  background-size: 200vw 100vh;
+  background-image: linear-gradient(105deg, transparent 38%, var(--color-paper-deep) 50%, transparent 62%);
+  background-size: 200vw 150vh; /* taller than the screen: the page may be zoomed out */
   background-repeat: no-repeat;
   background-attachment: fixed;
-  animation: hgv-shimmer 1.5s linear infinite;
+  animation: hgv-shimmer 1.7s cubic-bezier(0.4, 0.1, 0.6, 0.9) infinite;
 }
 
 /* Real content replacing a skeleton fades in rather than popping. */
@@ -231,8 +231,16 @@ input, textarea, select, button {
 }
 .hgv-fade-in { animation: hgv-fade-in 220ms ease-out both; }
 
+/* ── SPINNER ───────────────────────────────────────────────
+   One ring for every button and small wait (ui/Spinner.tsx). Under "reduce
+   motion" it fades slowly instead of turning. */
+@keyframes hgv-spin { to { transform: rotate(360deg); } }
+@keyframes hgv-spin-fade { 50% { opacity: 0.4; } }
+.hgv-spinner { animation: hgv-spin 0.8s linear infinite; transform-origin: center; }
+
 @media (prefers-reduced-motion: reduce) {
-  .hgv-shimmer { animation: none; background-image: none; }
+  .hgv-spinner { animation: hgv-spin-fade 2s ease-in-out infinite; }
+  .hgv-shimmer, html[data-theme="dark"] .hgv-shimmer { animation: none; background-image: none; }
   .hgv-fade-in { animation: none; }
 }
 
@@ -357,12 +365,6 @@ input, textarea, select, button {
 .hgv-surface [class*="text-[#f0c2b3]"] { color: var(--color-accent); }
 /* same light remapping, on the warm-grey page colour instead of white */
 .hgv-surface.hgv-surface--paper { background: var(--color-paper) !important; }
-/* skeleton shimmer placeholders that were translucent-white on blue */
-.hgv-surface [class*="-sh-w"],
-.hgv-surface .exp-sh-blue {
-  background: linear-gradient(90deg, var(--color-paper-dim) 25%, var(--color-paper-deep) 50%, var(--color-paper-dim) 75%) !important;
-  background-size: 700px 100% !important;
-}
 
 /* Browser autofill paints filled inputs light blue (#e8f0fe); keep them the
    field colour instead: white in light mode, the dark surface in dark mode. */
@@ -815,23 +817,11 @@ html[data-theme="dark"] .shadow-xl { box-shadow: none; }
 html[data-theme="dark"] :is(.shadow, .shadow-sm, .shadow-md, [class*="shadow-["]) { box-shadow: none !important; }
 
 /* skeletons and soft rows */
-html[data-theme="dark"] .hgv-ledger-row:hover { background-color: var(--color-paper-dim); }
-/* every page's skeleton bars (exp-, home-, itm-, pf-, ptr-, pur-, rep-,
-   sal-sh) hard-code light greys, and the -sh-w / -sh-blue ones translucent
-   white: all get the Reports dark shimmer instead of white blocks */
-html[data-theme="dark"] .exp-sh, html[data-theme="dark"] .exp-sh-blue,
-html[data-theme="dark"] .home-sh, html[data-theme="dark"] .home-sh-w,
-html[data-theme="dark"] .itm-sh, html[data-theme="dark"] .itm-sh-w,
-html[data-theme="dark"] .pf-sh, html[data-theme="dark"] .pf-sh-w,
-html[data-theme="dark"] .ptr-sh, html[data-theme="dark"] .ptr-sh-w,
-html[data-theme="dark"] .pur-sh, html[data-theme="dark"] .pur-sh-w,
-html[data-theme="dark"] .rep-sh, html[data-theme="dark"] .rep-sh-w,
-html[data-theme="dark"] .sal-sh, html[data-theme="dark"] .sal-sh-w {
-  background: linear-gradient(90deg, #1a1e23 25%, #2b3036 50%, #1a1e23 75%) !important;
-  background-size: 200% 100% !important;
+html[data-theme="dark"] .hgv-shimmer {
+  background-color: #1a1e23;
+  background-image: linear-gradient(105deg, transparent 38%, #2b3036 50%, transparent 62%);
 }
-html[data-theme="dark"] .pf-sh, html[data-theme="dark"] .pf-sh-w { background-size: 700px 100% !important; }
-
+html[data-theme="dark"] .hgv-ledger-row:hover { background-color: var(--color-paper-dim); }
 /* pinned table action column (see PHONES & TOUCH) */
 @media (max-width: 1023px) {
   html[data-theme="dark"] .overflow-x-auto > table tr > td:last-child:has(button, a) { background-color: var(--surface); }

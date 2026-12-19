@@ -1,10 +1,11 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { ImagePlus, Loader2, Star, X } from "lucide-react";
+import { ImagePlus, Star, X } from "lucide-react";
 import { useLanguage } from "@/lib/language-context";
 import { compressImage } from "@/lib/image";
 import { notify } from "@/lib/dialogs";
+import Spinner from "@/app/components/ui/Spinner";
 
 export const MAX_CAR_IMAGES = 7;
 
@@ -71,7 +72,7 @@ export default function CarImagesPicker({
         {left > 0 && (
           <button type="button" onClick={() => inputRef.current?.click()} disabled={busy}
             className="aspect-square rounded-lg border-2 border-dashed border-slate-300 text-slate-400 hover:border-[#0a66c2] hover:text-[#0a66c2] flex flex-col items-center justify-center gap-0.5 transition disabled:opacity-60">
-            {busy ? <Loader2 size={18} className="animate-spin" /> : <ImagePlus size={18} />}
+            {busy ? <Spinner size={18} /> : <ImagePlus size={18} />}
             <span className="text-[11px] font-semibold">{t("vehicle.add_images")}</span>
           </button>
         )}

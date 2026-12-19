@@ -8,7 +8,7 @@
 
 import AmountInput from "@/app/components/ui/AmountInput";
 import { useEffect, useState } from "react";
-import { FileSignature, ImageUp, Loader2, Pencil, Plus, Printer, Stamp, Trash2, X } from "lucide-react";
+import { FileSignature, ImageUp, Pencil, Plus, Printer, Stamp, Trash2, X } from "lucide-react";
 import {
   createTaxContract, deleteTaxContract, getClientStamp, getCompanyStamp, getTaxContractCompany, getTaxContracts,
   setClientStamp, setCompanyStamp, updateTaxContract,
@@ -16,6 +16,8 @@ import {
 } from "@/lib/admin-api";
 import { printHtml } from "@/lib/print-frame";
 import { taxContractHtml } from "@/lib/tax-contract-print";
+import Spinner from "@/app/components/ui/Spinner";
+import { SkeletonRows } from "@/app/components/ui/Skeleton";
 
 type T = (k: string) => string;
 
@@ -69,7 +71,7 @@ function StampTile({ title, hint, value, busy, onPick, onRemove, t }: {
   return (
     <div className="flex min-w-0 flex-1 items-center gap-3 rounded-xl border border-slate-200 p-2.5">
       <div className="flex h-16 w-20 shrink-0 items-center justify-center rounded-lg border border-dashed border-slate-300 bg-[repeating-conic-gradient(#f1f5f9_0%_25%,#fff_0%_50%)] bg-[length:10px_10px]">
-        {value === undefined ? <Loader2 size={14} className="animate-spin text-slate-400" />
+        {value === undefined ? <Spinner size={14} className="text-slate-400" />
           // eslint-disable-next-line @next/next/no-img-element
           : value ? <img src={value} alt="" className="max-h-full max-w-full object-contain" /> : <Stamp size={20} className="text-slate-300" />}
       </div>
@@ -239,7 +241,7 @@ export default function TaxContracts({ client, t, onClose }: { client: TaxClient
               </section>
             </div>
           ) : rows === null ? (
-            <div className="flex justify-center py-12"><Loader2 size={20} className="animate-spin text-slate-400" /></div>
+            <SkeletonRows rows={3} />
           ) : rows.length === 0 ? (
             <div className="px-6 py-12 text-center">
               <FileSignature size={30} className="mx-auto mb-2 text-slate-200" />
@@ -279,7 +281,7 @@ export default function TaxContracts({ client, t, onClose }: { client: TaxClient
             <button onClick={() => { setForm(null); setEditingId(null); }} disabled={busy} className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-600">{t("common.cancel")}</button>
             <button onClick={() => void save(false)} disabled={busy} className="rounded-lg border border-[#0a66c2] px-3 py-1.5 text-xs font-semibold text-[#0a66c2] disabled:opacity-50">{t("common.save")}</button>
             <button onClick={() => void save(true)} disabled={busy} className="flex items-center gap-1.5 rounded-lg bg-[#0a66c2] px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50">
-              {busy ? <Loader2 size={13} className="animate-spin" /> : <Printer size={13} />} {t("contract.save_print")}
+              {busy ? <Spinner size={13} /> : <Printer size={13} />} {t("contract.save_print")}
             </button>
           </div>
         )}

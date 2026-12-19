@@ -1,9 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { CheckCircle2, Eye, EyeOff, Loader2, Lock } from "lucide-react";
+import { CheckCircle2, Eye, EyeOff, Lock } from "lucide-react";
 import { useLanguage } from "@/lib/language-context";
 import { changePassword } from "@/lib/auth-api";
+import Spinner from "@/app/components/ui/Spinner";
 
 const EMPTY = { current: "", next: "", confirm: "" };
 
@@ -71,7 +72,7 @@ export default function PasswordCard() {
           )}
           <button type="submit" disabled={busy || !form.current || !form.next}
             className="inline-flex items-center gap-1.5 rounded-lg bg-[#0a66c2] px-3 py-2 text-sm font-semibold text-white hover:bg-[#0958a8] disabled:opacity-50">
-            {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Lock className="h-4 w-4" />}
+            {busy ? <Spinner className="h-4 w-4" /> : <Lock className="h-4 w-4" />}
             {busy ? t("settings.changing") : t("settings.change_password")}
           </button>
         </form>

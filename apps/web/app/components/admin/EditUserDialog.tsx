@@ -1,8 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { Loader2, Pencil, X } from "lucide-react";
+import { Pencil, X } from "lucide-react";
 import { updateUser, type AdminUser } from "@/lib/admin-api";
+import Spinner from "@/app/components/ui/Spinner";
 
 /** Corrects a user's name or email (their role and company are set elsewhere). */
 export default function EditUserDialog({ user, t, onClose, onSaved }: {
@@ -54,7 +55,7 @@ export default function EditUserDialog({ user, t, onClose, onSaved }: {
             {t("common.cancel")}
           </button>
           <button type="submit" disabled={busy} className="flex items-center gap-1.5 rounded-lg bg-[#0a66c2] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#0958a8] disabled:opacity-50">
-            {busy && <Loader2 size={12} className="animate-spin" />} {t("common.save")}
+            {busy && <Spinner size={12} />} {t("common.save")}
           </button>
         </div>
       </form>

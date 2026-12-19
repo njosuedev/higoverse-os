@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
-  AlertTriangle, CheckCircle2, ClipboardPaste, Download, FileSignature, Landmark, Wallet, Loader2, Pencil, Phone, Plus, RefreshCw, Search, Store, Trash2, X,
+  AlertTriangle, CheckCircle2, ClipboardPaste, Download, FileSignature, Landmark, Wallet, Pencil, Phone, Plus, RefreshCw, Search, Store, Trash2, X,
 } from "lucide-react";
 import {
   createTaxClient, deleteTaxClient, fillMissingTaxContracts, getTaxClients, importTaxClients, updateTaxClient,
@@ -11,6 +11,8 @@ import {
 import { cleanTin, normalizePhone, prettyPhone, shopTin, tinError } from "@/lib/company";
 import TaxContracts from "@/app/components/admin/TaxContracts";
 import { TaxIncomeSummary, TaxPaymentsDialog, useTaxIncome } from "@/app/components/admin/TaxIncome";
+import Spinner from "@/app/components/ui/Spinner";
+import { SkeletonRows } from "@/app/components/ui/Skeleton";
 
 type T = (k: string) => string;
 
@@ -110,7 +112,7 @@ function ClientDialog({ client, t, showFee, onClose, onSaved }: {
             {t("common.cancel")}
           </button>
           <button type="submit" disabled={busy} className="flex items-center gap-1.5 rounded-lg bg-[#0a66c2] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#0958a8] disabled:opacity-50">
-            {busy && <Loader2 size={12} className="animate-spin" />} {t("common.save")}
+            {busy && <Spinner size={12} />} {t("common.save")}
           </button>
         </div>
       </form>
@@ -186,7 +188,7 @@ function ImportDialog({ t, onClose, onDone }: { t: T; onClose: () => void; onDon
           </button>
           <button onClick={run} disabled={busy || !good.length}
             className="flex items-center gap-1.5 rounded-lg bg-[#0a66c2] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#0958a8] disabled:opacity-50">
-            {busy && <Loader2 size={12} className="animate-spin" />} {t("common.import")} ({good.length})
+            {busy && <Spinner size={12} />} {t("common.import")} ({good.length})
           </button>
         </div>
       </div>
@@ -313,7 +315,7 @@ export default function TaxClients({ t, shops, onOpenCompany, onRows, initialQue
           {isAdmin && missing.length > 0 && (
             <button onClick={() => void fillMissing()} disabled={filling} title={t("clients.fill_hint")}
               className="flex items-center gap-1.5 rounded-lg border border-amber-300 bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-800 hover:bg-amber-100 disabled:opacity-50">
-              {filling ? <Loader2 size={12} className="animate-spin" /> : <FileSignature size={12} />} {t("clients.fill").replace("{n}", String(missing.length))}
+              {filling ? <Spinner size={12} /> : <FileSignature size={12} />} {t("clients.fill").replace("{n}", String(missing.length))}
             </button>
           )}
           {isAdmin && <button onClick={exportCsv} disabled={!shown.length} className={btn}><Download size={12} /> {t("admin.export_csv")}</button>}
@@ -334,7 +336,7 @@ export default function TaxClients({ t, shops, onOpenCompany, onRows, initialQue
       )}
 
       {rows === null && !error ? (
-        <div className="space-y-2 p-4">{Array.from({ length: 6 }).map((_, i) => <div key={i} className="hgv-shimmer h-10 rounded-lg" />)}</div>
+        <SkeletonRows rows={6} />
       ) : shown.length === 0 ? (
         <div className="py-16 text-center">
           <Landmark size={32} className="mx-auto mb-3 text-gray-200" />
@@ -432,7 +434,7 @@ export default function TaxClients({ t, shops, onOpenCompany, onRows, initialQue
                           className="rounded-md p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-700"><Pencil size={13} /></button>
                         {isAdmin && <button onClick={() => setConfirmId(r.id)} aria-label={`${t("common.delete")} ${r.name}`}
                           className="rounded-md p-1.5 text-gray-400 hover:bg-red-50 hover:text-red-600">
-                          {deleting === r.id ? <Loader2 size={13} className="animate-spin" /> : <Trash2 size={13} />}
+                          {deleting === r.id ? <Spinner size={13} /> : <Trash2 size={13} />}
                         </button>}
                       </span>
                     )}

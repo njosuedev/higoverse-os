@@ -7,6 +7,7 @@ import {
 import { AlertTriangle, ArrowDownRight, ArrowUpRight, ChevronRight, Table2, TrendingUp, Trophy } from "lucide-react";
 import type { AdminInsights, AdminShop, CompanyHealth, CompanyInsight } from "@/lib/admin-api";
 import { HealthBadge, HealthIcon, SETUP_STEPS, TOOLTIP_STYLE, ago, monthLong, monthShort, setupDone, trend } from "./insight-ui";
+import { ChartSkeleton, StatSkeleton } from "@/app/components/ui/Skeleton";
 
 const S1 = "var(--hgv-series-1)";
 const S2 = "var(--hgv-series-2)";
@@ -32,9 +33,9 @@ export default function GrowthPanel({ insights, shops, loading, t, lang, onOpenC
     return (
       <div className="space-y-3">
         <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
-          {Array.from({ length: 4 }).map((_, i) => <div key={i} className="hgv-shimmer h-[88px] rounded-xl border border-gray-200" />)}
+          {Array.from({ length: 4 }).map((_, i) => <StatSkeleton key={i} />)}
         </div>
-        <div className="hgv-shimmer h-64 rounded-xl border border-gray-200" />
+        <ChartSkeleton className="h-64 rounded-xl border border-gray-200 bg-white p-4" />
       </div>
     );
   }

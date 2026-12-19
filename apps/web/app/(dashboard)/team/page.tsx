@@ -13,6 +13,7 @@ import SetPasswordDialog from "@/app/components/ui/SetPasswordDialog";
 import { askConfirm, notify } from "@/lib/dialogs";
 import { TRACKED_ROLES } from "@/lib/activity";
 import ActivityDialog from "@/app/components/team/ActivityDialog";
+import { SkeletonRows } from "@/app/components/ui/Skeleton";
 
 const ROLES = ["manager", "cashier", "storekeeper", "accountant"];
 const inputCls = "border border-slate-200 text-gray-800 placeholder:text-gray-400 rounded-lg px-3 py-2 w-full text-sm focus:outline-none focus:ring-2 focus:ring-[#0a66c2]/30 focus:border-[#0a66c2] transition";
@@ -49,7 +50,7 @@ export default function TeamPage() {
       </div>
 
       <div className="mt-6 divide-y divide-slate-100 overflow-visible rounded-data border border-border bg-white">
-        {chat.members.length === 0 && <p className="px-4 py-6 text-sm text-text-faint">{t("common.loading")}</p>}
+        {chat.members.length === 0 && <SkeletonRows rows={5} avatar />}
         {chat.members.map((m) => {
           const employee = ROLES.includes(m.role);
           return (

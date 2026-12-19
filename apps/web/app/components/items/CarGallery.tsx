@@ -1,10 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ChevronLeft, ChevronRight, Loader2, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, X } from "lucide-react";
 import { useLanguage } from "@/lib/language-context";
 import { itemRequest } from "@/lib/product-api";
 import { parseImages } from "@/lib/image";
+import Spinner from "@/app/components/ui/Spinner";
 
 /** Full-size photo viewer for one car; fetches its images on open. */
 export default function CarGallery({ productId, title, onClose }: { productId: string; title: string; onClose: () => void }) {
@@ -43,7 +44,7 @@ export default function CarGallery({ productId, title, onClose }: { productId: s
 
         <div className="relative bg-black rounded-xl overflow-hidden aspect-[4/3] flex items-center justify-center">
           {images === null ? (
-            <Loader2 size={28} className="animate-spin text-white/70" />
+            <Spinner size={28} className="text-white/70" />
           ) : n === 0 ? (
             <p className="text-white/70 text-sm">{t("vehicle.no_images")}</p>
           ) : (

@@ -24,6 +24,7 @@ import { itemRequest } from "@/lib/product-api";
 import { saleRequest } from "@/lib/sale-api";
 import { partnerRequest } from "@/lib/supplier-api";
 import { useChat } from "@/lib/chat";
+import Spinner from "@/app/components/ui/Spinner";
 
 interface Hit { key: string; group: string; title: string; sub?: string; icon: typeof Home; href: string; query?: string }
 
@@ -222,7 +223,7 @@ export default function GlobalSearch() {
               else if (e.key === "ArrowUp") { e.preventDefault(); setActive((a) => Math.max(0, a - 1)); }
               else if (e.key === "Enter" && hits[active]) { e.preventDefault(); go(hits[active]); }
             }} />
-          {(loading || scanning) && <span className="h-4 w-4 shrink-0 animate-spin rounded-full border-2 border-slate-200 border-t-ink" />}
+          {(loading || scanning) && <Spinner size={16} className="text-ink" />}
           {canScan() && (
             <button type="button" onClick={scan} disabled={scanning} aria-label={t("search.scan")} title={t("search.scan")}
               className="shrink-0 rounded-full p-1.5 text-text-muted hover:bg-slate-100 disabled:opacity-40"><ScanBarcode size={18} /></button>

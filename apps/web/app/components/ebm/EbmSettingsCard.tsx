@@ -6,13 +6,14 @@
 // enforces the same.
 
 import { useEffect, useMemo, useState } from "react";
-import { BadgeCheck, CheckCircle2, Landmark, Loader2, RefreshCw, Search } from "lucide-react";
+import { BadgeCheck, CheckCircle2, Landmark, RefreshCw, Search } from "lucide-react";
 import { useLanguage } from "@/lib/language-context";
 import { useAuth } from "@/lib/auth-context";
 import { useShop } from "@/lib/shop-context";
 import { shopTin } from "@/lib/company";
 import { itemRequest } from "@/lib/product-api";
 import { ebmApi, type EbmCodes, type EbmConfig, type EbmItem, type EbmItemClass } from "@/lib/ebm-api";
+import Spinner from "@/app/components/ui/Spinner";
 
 interface Product { id: string; name: string }
 
@@ -65,7 +66,7 @@ export default function EbmSettingsCard() {
     return (
       <Card>
         {msg ? <p className="px-5 py-4 text-sm text-red-600">{msg.text}</p>
-          : <p className="flex items-center gap-2 px-5 py-4 text-sm text-slate-500"><Loader2 size={14} className="animate-spin" /> {t("common.loading")}</p>}
+          : <p className="flex items-center gap-2 px-5 py-4 text-sm text-slate-500"><Spinner size={14} /> {t("common.loading")}</p>}
       </Card>
     );
   }
@@ -106,7 +107,7 @@ export default function EbmSettingsCard() {
               )}
               <button type="button" onClick={connect} disabled={!!busy || !cfg.server_ready || form.tin.length !== 9 || !form.device_serial}
                 className="flex items-center gap-1.5 rounded-lg bg-[#0a66c2] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#004182] disabled:opacity-40">
-                {busy === "connect" ? <Loader2 size={13} className="animate-spin" /> : <Landmark size={13} />}
+                {busy === "connect" ? <Spinner size={13} /> : <Landmark size={13} />}
                 {cfg.connected ? t("ebm.reconnect") : t("ebm.connect")}
               </button>
             </div>

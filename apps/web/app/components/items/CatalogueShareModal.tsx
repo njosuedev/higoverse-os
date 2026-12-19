@@ -1,13 +1,14 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Check, Copy, Download, ExternalLink, Loader2, MessageCircle, X } from "lucide-react";
+import { Check, Copy, Download, ExternalLink, MessageCircle, X } from "lucide-react";
 import { useLanguage } from "@/lib/language-context";
 import { useShopSettings } from "@/lib/shop-settings-context";
 import { itemRequest } from "@/lib/product-api";
 import { PRODUCT_API } from "@/lib/api-config";
 import { LANGUAGES, type Lang } from "@/lib/i18n";
 import { notify } from "@/lib/dialogs";
+import Spinner from "@/app/components/ui/Spinner";
 
 /** Models per Status card (lib/catalogue.ts MODELS_PER_CARD). */
 const PER_CARD = 6;
@@ -168,7 +169,7 @@ export default function CatalogueShareModal({ onClose }: { onClose: () => void }
           {failed ? (
             <p className="rounded-xl bg-red-50 px-3 py-3 text-sm text-red-600">{t("catalogue.load_failed")}</p>
           ) : !token ? (
-            <div className="flex h-56 items-center justify-center text-slate-400"><Loader2 className="animate-spin" size={22} /></div>
+            <div className="flex h-56 items-center justify-center text-slate-400"><Spinner size={22} /></div>
           ) : (
             <>
               <p className="text-xs text-slate-500">
@@ -188,10 +189,10 @@ export default function CatalogueShareModal({ onClose }: { onClose: () => void }
           {/* Actions */}
           <div className="grid grid-cols-2 gap-2">
             <button onClick={toStatus} disabled={!token || !!busy} className={`${btn} col-span-2 bg-[#25d366] text-[#06260f] hover:brightness-95`}>
-              {busy === "status" ? <Loader2 size={16} className="animate-spin" /> : <MessageCircle size={16} />} {t("catalogue.to_status")}
+              {busy === "status" ? <Spinner size={16} /> : <MessageCircle size={16} />} {t("catalogue.to_status")}
             </button>
             <button onClick={download} disabled={!token || !!busy} className={`${btn} border border-slate-200 text-slate-700 hover:bg-slate-50`}>
-              {busy === "download" ? <Loader2 size={16} className="animate-spin" /> : <Download size={16} />} {t("catalogue.download")}
+              {busy === "download" ? <Spinner size={16} /> : <Download size={16} />} {t("catalogue.download")}
             </button>
             <button onClick={copy} disabled={!token} className={`${btn} border border-slate-200 text-slate-700 hover:bg-slate-50`}>
               {copied ? <Check size={16} /> : <Copy size={16} />} {copied ? t("catalogue.copied") : t("catalogue.copy_link")}

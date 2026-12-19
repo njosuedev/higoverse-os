@@ -8,13 +8,14 @@ import { useAuth } from "@/lib/auth-context";
 import { useLanguage } from "@/lib/language-context";
 import { LANGUAGES } from "@/lib/i18n";
 import {
-  Loader2, ArrowLeft, Eye, EyeOff, RefreshCw,
+  ArrowLeft, Eye, EyeOff, RefreshCw,
   CheckCircle2, KeyRound, Mail, Lock,
   Boxes, BarChart3, ShieldCheck, Truck,
 } from "lucide-react";
 import { AUTH_API as AUTH_URL } from "@/lib/api-config";
 import { checkNow } from "@/lib/connection";
 import { SITE } from "@/lib/site";
+import Spinner from "@/app/components/ui/Spinner";
 
 type Step = "login" | "mfa" | "forgot" | "otp" | "success";
 
@@ -314,7 +315,7 @@ export default function LoginScreen({ initialStep = "login" }: { initialStep?: "
 
                 <button type="submit" disabled={loading}
                   className="w-full h-12 rounded-press bg-ink hover:bg-ink-dark text-paper text-sm font-semibold flex items-center justify-center gap-2 disabled:opacity-60 transition-colors duration-200">
-                  {loading ? <><Loader2 className="w-4 h-4 animate-spin" /> {t("login.signing_in")}</> : t("login.sign_in")}
+                  {loading ? <><Spinner className="w-4 h-4" /> {t("login.signing_in")}</> : t("login.sign_in")}
                 </button>
               </form>
 
@@ -352,7 +353,7 @@ export default function LoginScreen({ initialStep = "login" }: { initialStep?: "
                 </div>
                 <button type="submit" disabled={loading}
                   className="w-full h-12 rounded-press bg-ink hover:bg-ink-dark text-paper text-sm font-semibold flex items-center justify-center gap-2 disabled:opacity-60 transition-colors duration-200">
-                  {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : t("mfa.verify")}
+                  {loading ? <Spinner className="w-4 h-4" /> : t("mfa.verify")}
                 </button>
                 <button type="button" onClick={() => { setStep("login"); setMfaTicket(""); setError(""); }}
                   className="w-full text-xs text-ink hover:text-ink-dark font-medium">{t("mfa.back")}</button>
@@ -389,7 +390,7 @@ export default function LoginScreen({ initialStep = "login" }: { initialStep?: "
                 </div>
                 <button type="submit" disabled={fpLoading}
                   className="w-full h-12 rounded-press bg-ink hover:bg-ink-dark text-paper text-sm font-semibold flex items-center justify-center gap-2 disabled:opacity-60 transition-colors duration-200">
-                  {fpLoading ? <><Loader2 className="w-4 h-4 animate-spin" /> {t("login.sending")}</> : t("login.send_code")}
+                  {fpLoading ? <><Spinner className="w-4 h-4" /> {t("login.sending")}</> : t("login.send_code")}
                 </button>
               </form>
             </>
@@ -444,7 +445,7 @@ export default function LoginScreen({ initialStep = "login" }: { initialStep?: "
                 </div>
                 <button type="submit" disabled={fpLoading || resending || otp.length !== 6 || newPw.length < 6}
                   className="w-full h-12 rounded-press bg-ink hover:bg-ink-dark text-paper text-sm font-semibold flex items-center justify-center gap-2 disabled:opacity-50 transition-colors duration-200">
-                  {fpLoading ? <><Loader2 className="w-4 h-4 animate-spin" /> {t("login.resetting")}</> : t("login.reset_password")}
+                  {fpLoading ? <><Spinner className="w-4 h-4" /> {t("login.resetting")}</> : t("login.reset_password")}
                 </button>
               </form>
 
@@ -454,7 +455,7 @@ export default function LoginScreen({ initialStep = "login" }: { initialStep?: "
                 ) : (
                   <button onClick={handleResend} disabled={fpLoading || resending}
                     className="inline-flex items-center gap-1.5 text-sm text-ink hover:text-ink-dark font-medium disabled:opacity-50">
-                    {resending ? <Loader2 size={12} className="animate-spin" /> : <RefreshCw size={12} />} {t("login.resend_code")}
+                    {resending ? <Spinner size={12} /> : <RefreshCw size={12} />} {t("login.resend_code")}
                   </button>
                 )}
               </div>

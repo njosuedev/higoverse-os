@@ -5,7 +5,7 @@ import { useCovers } from "@/lib/covers";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { CalendarClock, Car, CarFront, Clock, FileDown, Loader2, Pencil, ReceiptText, ShieldAlert, ShieldCheck, ShieldQuestion, ShoppingCart, UserCheck, UserX, Wallet, X } from "lucide-react";
+import { CalendarClock, Car, CarFront, Clock, FileDown, Pencil, ReceiptText, ShieldAlert, ShieldCheck, ShieldQuestion, ShoppingCart, UserCheck, UserX, Wallet, X } from "lucide-react";
 import { itemRequest } from "@/lib/product-api";
 import { saleRequest } from "@/lib/sale-api";
 import { loadCustomers, type Customer } from "@/lib/supplier-api";
@@ -19,6 +19,7 @@ import {
   DEPOSIT_METHODS, PENALTY_RECHECK_DAYS, type Attributes, type Deposit,
 } from "@/lib/business-layout";
 import { EMPTY_RENTALS, type ActiveRental, type RentalsByCar } from "@/lib/rentals-now";
+import Spinner from "@/app/components/ui/Spinner";
 
 export interface Vehicle {
   id: string;
@@ -595,12 +596,12 @@ function DepositForm({ v, currency, onClose, onSaved, onRefresh, onSellByHand }:
       footer={<>
         <button type="button" onClick={downloadProforma} disabled={proformaBusy || pay.price <= 0} title={t("vehicle.download_proforma")}
           className="inline-flex h-10 items-center gap-1.5 rounded-full border border-border-strong px-4 text-sm font-semibold text-text hover:bg-paper-dim disabled:opacity-50">
-          {proformaBusy ? <Loader2 size={15} className="animate-spin" /> : <FileDown size={15} />}
+          {proformaBusy ? <Spinner size={15} /> : <FileDown size={15} />}
           <span className="hidden sm:inline">{t("vehicle.download_proforma")}</span>
         </button>
         <button type="button" onClick={downloadInvoice} disabled={invoiceBusy || pay.price <= 0 || pay.paid <= 0} title={t("invoice.partial_button")}
           className="mr-auto inline-flex h-10 items-center gap-1.5 rounded-full border border-border-strong px-4 text-sm font-semibold text-text hover:bg-paper-dim disabled:opacity-50">
-          {invoiceBusy ? <Loader2 size={15} className="animate-spin" /> : <ReceiptText size={15} />}
+          {invoiceBusy ? <Spinner size={15} /> : <ReceiptText size={15} />}
           <span className="hidden sm:inline">{t("invoice.partial_button")}</span>
         </button>
         <button onClick={onClose} className="h-10 rounded-full border border-border-strong px-5 text-sm font-semibold text-text hover:bg-paper-dim">{t("common.cancel")}</button>

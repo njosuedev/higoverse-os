@@ -650,37 +650,36 @@ export default function PartnerManagementPage() {
 function PartnersSkeleton() {
   return (
     <div className="min-h-screen">
-      <style>{`@keyframes ptr-sh{0%{background-position:-200% 0}100%{background-position:200% 0}}.ptr-sh{background:linear-gradient(90deg,#f1f5f9 25%,#e2e8f0 50%,#f1f5f9 75%);background-size:200% 100%;animation:ptr-sh 1.4s infinite;border-radius:5px}.ptr-sh-w{background:linear-gradient(90deg,rgba(255,255,255,.1) 25%,rgba(255,255,255,.22) 50%,rgba(255,255,255,.1) 75%);background-size:200% 100%;animation:ptr-sh 1.4s infinite;border-radius:5px}`}</style>
       <div className="max-w-7xl mx-auto px-3 sm:px-5 py-3 sm:py-4">
         <div className="hgv-surface relative rounded-2xl mb-2 overflow-hidden">
           <div className="relative flex items-center gap-3 px-4 pt-3 pb-2">
-            <div className="w-8 h-8 rounded-xl ptr-sh-w shrink-0" />
-            <div><div className="ptr-sh-w h-2 w-14 mb-1 rounded" /><div className="ptr-sh-w h-4 w-32 rounded" /></div>
-            <div className="ml-auto flex gap-1.5"><div className="ptr-sh-w w-7 h-7 rounded-lg" /><div className="ptr-sh-w h-7 w-24 rounded-lg" /></div>
+            <div className="w-8 h-8 rounded-xl hgv-shimmer shrink-0" />
+            <div><div className="hgv-shimmer h-2 w-14 mb-1 rounded" /><div className="hgv-shimmer h-4 w-32 rounded" /></div>
+            <div className="ml-auto flex gap-1.5"><div className="hgv-shimmer w-7 h-7 rounded-lg" /><div className="hgv-shimmer h-7 w-24 rounded-lg" /></div>
           </div>
-          <div className="px-4 pb-2 flex gap-1.5"><div className="ptr-sh-w h-2 w-4 rounded-full" /><div className="ptr-sh-w h-2 w-40 rounded" /></div>
-          <div className="px-4 pb-3 flex gap-2"><div className="ptr-sh-w flex-1 h-9 rounded-xl" /><div className="ptr-sh-w h-9 w-28 rounded-xl" /></div>
+          <div className="px-4 pb-2 flex gap-1.5"><div className="hgv-shimmer h-2 w-4 rounded-full" /><div className="hgv-shimmer h-2 w-40 rounded" /></div>
+          <div className="px-4 pb-3 flex gap-2"><div className="hgv-shimmer flex-1 h-9 rounded-xl" /><div className="hgv-shimmer h-9 w-28 rounded-xl" /></div>
         </div>
         <div className="grid grid-cols-2 sm:grid-cols-5 gap-1.5 mb-2">
           {Array.from({length:5}).map((_,i)=>(
             <div key={i} className="bg-white rounded-lg border border-slate-200 px-2.5 py-2">
-              <div className="ptr-sh h-2 w-16 mb-2 rounded" /><div className="ptr-sh h-6 w-8 rounded" />
+              <div className="hgv-shimmer h-2 w-16 mb-2 rounded" /><div className="hgv-shimmer h-6 w-8 rounded" />
             </div>
           ))}
         </div>
         <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
           <div className="px-3 py-1.5 border-b border-slate-100 bg-slate-50 flex justify-between items-center">
-            <div className="ptr-sh h-2.5 w-28 rounded" />
-            <div className="flex gap-1.5">{[56,52,50,46,46].map((w,i)=><div key={i} className="ptr-sh h-5 rounded" style={{width:w}} />)}</div>
+            <div className="hgv-shimmer h-2.5 w-28 rounded" />
+            <div className="flex gap-1.5">{[56,52,50,46,46].map((w,i)=><div key={i} className="hgv-shimmer h-5 rounded" style={{width:w}} />)}</div>
           </div>
           <div className="flex gap-3 px-3 py-2 bg-slate-50 border-b border-slate-200">
-            {[120,70,70,60,80,80,40].map((w,i)=><div key={i} className="ptr-sh h-2 rounded" style={{width:w}} />)}
+            {[120,70,70,60,80,80,40].map((w,i)=><div key={i} className="hgv-shimmer h-2 rounded" style={{width:w}} />)}
           </div>
           {Array.from({length:7}).map((_,i)=>(
             <div key={i} className="flex items-center gap-3 px-3 border-b border-slate-50" style={{padding:"6px 12px"}}>
-              <div className="flex-1 min-w-0"><div className="ptr-sh h-2.5 w-28 rounded mb-1" /><div className="ptr-sh h-2 w-16 rounded" /></div>
-              <div className="ptr-sh h-5 w-16 rounded-full" />
-              {[60,56,64,72,64,28].map((w,j)=><div key={j} className="ptr-sh h-2.5 rounded shrink-0" style={{width:w}} />)}
+              <div className="flex-1 min-w-0"><div className="hgv-shimmer h-2.5 w-28 rounded mb-1" /><div className="hgv-shimmer h-2 w-16 rounded" /></div>
+              <div className="hgv-shimmer h-5 w-16 rounded-full" />
+              {[60,56,64,72,64,28].map((w,j)=><div key={j} className="hgv-shimmer h-2.5 rounded shrink-0" style={{width:w}} />)}
             </div>
           ))}
         </div>

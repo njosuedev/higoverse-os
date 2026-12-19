@@ -8,6 +8,7 @@ import { expenseRequest } from "@/lib/expense-api";
 import { itemRequest } from "@/lib/product-api";
 import { useLanguage } from "@/lib/language-context";
 import { parseAttributes } from "@/lib/business-layout";
+import { ChartSkeleton } from "@/app/components/ui/Skeleton";
 
 const WEEKS = 8;
 
@@ -135,7 +136,7 @@ export default function WeeklyPerformance({ isCar, currency, fmt }: { isCar: boo
       {/* Sales and expenses per week, with the number of sales as a line */}
       <div className="mt-3">
         {!weeks ? (
-          <div className="h-48 animate-pulse rounded-lg bg-slate-100" />
+          <ChartSkeleton className="h-[200px]" />
         ) : (
           <ResponsiveContainer width="100%" height={200}>
             <ComposedChart data={weeks} margin={{ top: 6, right: 4, left: 0, bottom: 0 }}>

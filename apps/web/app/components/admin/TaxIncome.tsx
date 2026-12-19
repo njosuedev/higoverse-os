@@ -6,12 +6,14 @@
 // window to record a client's payment and see their payments.
 
 import { useEffect, useState } from "react";
-import { Check, Loader2, Pencil, Plus, Trash2, Wallet, X } from "lucide-react";
+import { Check, Pencil, Plus, Trash2, Wallet, X } from "lucide-react";
 import {
   deleteTaxPayment, getTaxIncome, getTaxPaymentBalance, getTaxPayments, recordTaxPayment, updateTaxPayment,
   type TaxClient, type TaxIncome as Income, type TaxPayment,
 } from "@/lib/admin-api";
 import AmountInput from "@/app/components/ui/AmountInput";
+import Spinner from "@/app/components/ui/Spinner";
+import { SkeletonRows, StatSkeleton } from "@/app/components/ui/Skeleton";
 
 type T = (k: string) => string;
 const money = (n: number) => Math.round(n || 0).toLocaleString("en-US");
@@ -39,7 +41,7 @@ export function TaxIncomeSummary({ t, period, setPeriod, data }: {
         <input type="month" value={period} max={thisMonth()} onChange={(e) => e.target.value && setPeriod(e.target.value)}
           className="ml-auto rounded-lg border border-gray-200 px-2 py-1 text-xs" />
       </div>
-      {!data ? <div className="hgv-shimmer h-16 rounded-lg" /> : (
+      {!data ? <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">{[0, 1, 2, 3].map((i) => <StatSkeleton key={i} />)}</div> : (
         <>
           <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
             {card(t("tinc.expected"), `Rwf ${money(data.expected)}`, `${data.clients_expected} ${t("tinc.clients")}`, "text-slate-900")}
@@ -183,12 +185,12 @@ export function TaxPaymentsDialog({ client, period, expected, received, t, onClo
               {editing && <button onClick={cancelEdit} disabled={busy} className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-600">{t("common.cancel")}</button>}
               <button onClick={() => void save()} disabled={busy || full || nothingDue}
                 className="flex items-center gap-1.5 rounded-lg bg-[#057642] px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50">
-                {busy ? <Loader2 size={13} className="animate-spin" /> : editing ? <Check size={13} /> : <Plus size={13} />} {t(editing ? "tinc.save_changes" : "tinc.record")}
+                {busy ? <Spinner size={13} /> : editing ? <Check size={13} /> : <Plus size={13} />} {t(editing ? "tinc.save_changes" : "tinc.record")}
               </button>
             </div>
           </div>
           {rows === null ? (
-            <div className="flex justify-center py-8"><Loader2 size={18} className="animate-spin text-slate-400" /></div>
+            <SkeletonRows rows={3} />
           ) : rows.length === 0 ? (
             <p className="px-4 py-8 text-center text-sm text-slate-500">{t("tinc.none")}</p>
           ) : (

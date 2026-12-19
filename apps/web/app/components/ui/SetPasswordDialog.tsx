@@ -1,8 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { Eye, EyeOff, KeyRound, Loader2, Wand2, X } from "lucide-react";
+import { Eye, EyeOff, KeyRound, Wand2, X } from "lucide-react";
 import { useLanguage } from "@/lib/language-context";
+import Spinner from "@/app/components/ui/Spinner";
 
 /** A random password that is easy to read out or type (no 0/O, 1/l/I). */
 function suggest(): string {
@@ -76,7 +77,7 @@ export default function SetPasswordDialog({ name, onSave, onClose }: {
               <button onClick={onClose} className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-50">{t("common.cancel")}</button>
               <button onClick={save} disabled={saving || pw.length < 8}
                 className="flex items-center gap-1.5 rounded-lg bg-[#0a66c2] px-5 py-2 text-sm font-semibold text-white hover:opacity-90 disabled:opacity-50">
-                {saving && <Loader2 size={14} className="animate-spin" />} {t("setpw.save")}
+                {saving && <Spinner size={14} />} {t("setpw.save")}
               </button>
             </>
           )}

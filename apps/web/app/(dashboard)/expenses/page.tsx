@@ -24,6 +24,7 @@ import { NO_EBM_REASONS, SUPPORTS, type NoEbmReason, type Support } from "@/lib/
 import type { DataValidation as ExcelDataValidation } from "exceljs";
 import {
   Plus, Pencil, Trash2, X, Calendar, BarChart3, AlertCircle, Download, Upload, FileSpreadsheet, FileText, Paperclip, ImageIcon, FileIcon, Receipt, RefreshCw, Search, Filter, ChevronDown, ArrowRightLeft, History, Globe2, Landmark } from "lucide-react";
+import Spinner from "@/app/components/ui/Spinner";
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -1331,14 +1332,14 @@ export default function ExpenseManagementPage() {
                 {inRwanda.length > 0 && (
                   <button onClick={() => void moveScope(inRwanda, "abroad")} disabled={scopeBusy}
                     className="flex items-center gap-1 rounded-md bg-indigo-600 px-2.5 py-1 font-semibold text-white hover:bg-indigo-700 disabled:opacity-50">
-                    {scopeBusy ? <RefreshCw size={11} className="animate-spin" /> : <Globe2 size={11} />}
+                    {scopeBusy ? <Spinner size={11} /> : <Globe2 size={11} />}
                     {t("scope.move_to_abroad")} ({inRwanda.length})
                   </button>
                 )}
                 {abroad.length > 0 && (
                   <button onClick={() => void moveScope(abroad, "rwanda")} disabled={scopeBusy}
                     className="flex items-center gap-1 rounded-md bg-[#0a66c2] px-2.5 py-1 font-semibold text-white hover:opacity-90 disabled:opacity-50">
-                    {scopeBusy ? <RefreshCw size={11} className="animate-spin" /> : <Landmark size={11} />}
+                    {scopeBusy ? <Spinner size={11} /> : <Landmark size={11} />}
                     {t("scope.move_to_rwanda")} ({abroad.length})
                   </button>
                 )}
@@ -1432,7 +1433,7 @@ export default function ExpenseManagementPage() {
                           <button onClick={() => pickProofFor(e.id)} disabled={uploadingProofId === e.id}
                             title={t("expenses.attach_receipts")}
                             className="flex items-center gap-0.5 px-1.5 py-0.5 rounded border border-dashed border-slate-300 hover:border-[#0a66c2] hover:bg-[#EBF2FD] text-slate-500 hover:text-[#0a66c2] transition text-[11px] font-medium disabled:opacity-40">
-                            {uploadingProofId === e.id ? <RefreshCw size={9} className="animate-spin" /> : <Plus size={9} />} {t("common.add")}
+                            {uploadingProofId === e.id ? <Spinner size={9} /> : <Plus size={9} />} {t("common.add")}
                           </button>
                         )}
                       </td>
@@ -1903,36 +1904,20 @@ export default function ExpenseManagementPage() {
 function ExpenseSkeleton() {
   return (
     <div className="min-h-screen">
-      <style>{`
-        @keyframes exp-sh {
-          0%   { background-position: -600px 0; }
-          100% { background-position:  600px 0; }
-        }
-        .exp-sh {
-          background: linear-gradient(90deg, #f0f0f0 25%, #e4e4e4 50%, #f0f0f0 75%);
-          background-size: 600px 100%;
-          animation: exp-sh 1.4s infinite linear;
-        }
-        .exp-sh-blue {
-          background: linear-gradient(90deg, rgba(255,255,255,0.10) 25%, rgba(255,255,255,0.20) 50%, rgba(255,255,255,0.10) 75%);
-          background-size: 600px 100%;
-          animation: exp-sh 1.4s infinite linear;
-        }
-      `}</style>
 
       <div className="max-w-7xl mx-auto px-3 sm:px-5 py-3 sm:py-4">
 
         {/* Banner */}
         <div className="hgv-surface rounded-xl mb-2 overflow-hidden px-3 pt-2 pb-2">
           <div className="flex items-center gap-2 mb-1.5">
-            <div className="exp-sh-blue w-3.5 h-3.5 rounded shrink-0" />
-            <div className="exp-sh-blue h-2.5 w-28 rounded flex-1" />
-            <div className="exp-sh-blue h-2 w-16 rounded" />
-            <div className="exp-sh-blue h-5 w-5 rounded-md shrink-0" />
-            <div className="exp-sh-blue h-5 w-16 rounded-md shrink-0" />
+            <div className="hgv-shimmer w-3.5 h-3.5 rounded shrink-0" />
+            <div className="hgv-shimmer h-2.5 w-28 rounded flex-1" />
+            <div className="hgv-shimmer h-2 w-16 rounded" />
+            <div className="hgv-shimmer h-5 w-5 rounded-md shrink-0" />
+            <div className="hgv-shimmer h-5 w-16 rounded-md shrink-0" />
           </div>
-          <div className="exp-sh-blue h-6 rounded-lg mb-1" />
-          <div className="exp-sh-blue h-5 rounded-lg" />
+          <div className="hgv-shimmer h-6 rounded-lg mb-1" />
+          <div className="hgv-shimmer h-5 rounded-lg" />
         </div>
 
         {/* Stat cards */}
@@ -1940,11 +1925,11 @@ function ExpenseSkeleton() {
           {[...Array(4)].map((_, i) => (
             <div key={i} className="bg-white rounded-lg border border-slate-200 px-2.5 py-2">
               <div className="flex items-center gap-1 mb-1.5">
-                <div className="exp-sh w-1.5 h-1.5 rounded-full shrink-0" />
-                <div className="exp-sh h-1.5 w-16 rounded" />
+                <div className="hgv-shimmer w-1.5 h-1.5 rounded-full shrink-0" />
+                <div className="hgv-shimmer h-1.5 w-16 rounded" />
               </div>
-              <div className="exp-sh h-4 w-14 rounded mb-1" />
-              <div className="exp-sh h-1.5 w-10 rounded" />
+              <div className="hgv-shimmer h-4 w-14 rounded mb-1" />
+              <div className="hgv-shimmer h-1.5 w-10 rounded" />
             </div>
           ))}
         </div>
@@ -1954,10 +1939,10 @@ function ExpenseSkeleton() {
 
           {/* Toolbar */}
           <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 px-3 py-1.5 border-b border-slate-100 bg-slate-50/60">
-            <div className="exp-sh h-2 w-24 rounded" />
+            <div className="hgv-shimmer h-2 w-24 rounded" />
             <div className="flex flex-wrap items-center gap-1.5">
               {[56, 44, 48, 40].map((w, i) => (
-                <div key={i} className="exp-sh h-5 rounded" style={{ width: w }} />
+                <div key={i} className="hgv-shimmer h-5 rounded" style={{ width: w }} />
               ))}
             </div>
           </div>
@@ -1966,7 +1951,7 @@ function ExpenseSkeleton() {
           <div className="grid gap-3 px-2.5 py-1.5 border-b border-slate-200 bg-slate-50"
             style={{ gridTemplateColumns: "80px 1fr 80px 70px 120px 50px 30px" }}>
             {[...Array(7)].map((_, i) => (
-              <div key={i} className="exp-sh h-1.5 rounded" />
+              <div key={i} className="hgv-shimmer h-1.5 rounded" />
             ))}
           </div>
 
@@ -1975,36 +1960,36 @@ function ExpenseSkeleton() {
             <div key={i} className="grid gap-3 px-2.5 py-1 border-b border-slate-50 items-center"
               style={{ gridTemplateColumns: "80px 1fr 80px 70px 120px 50px 30px" }}>
               <div className="space-y-0.5">
-                <div className="exp-sh h-2 w-16 rounded" />
-                <div className="exp-sh h-1.5 w-10 rounded" />
+                <div className="hgv-shimmer h-2 w-16 rounded" />
+                <div className="hgv-shimmer h-1.5 w-10 rounded" />
               </div>
               <div className="space-y-0.5">
-                <div className="exp-sh h-2.5 rounded" />
-                <div className="exp-sh h-1.5 w-3/4 rounded" />
+                <div className="hgv-shimmer h-2.5 rounded" />
+                <div className="hgv-shimmer h-1.5 w-3/4 rounded" />
               </div>
-              <div className="exp-sh h-4 w-14 rounded-full" />
-              <div className="exp-sh h-2.5 w-12 rounded" />
-              <div className="exp-sh h-2 rounded" />
-              <div className="exp-sh h-4 w-9 rounded" />
-              <div className="exp-sh h-5 w-5 rounded" />
+              <div className="hgv-shimmer h-4 w-14 rounded-full" />
+              <div className="hgv-shimmer h-2.5 w-12 rounded" />
+              <div className="hgv-shimmer h-2 rounded" />
+              <div className="hgv-shimmer h-4 w-9 rounded" />
+              <div className="hgv-shimmer h-5 w-5 rounded" />
             </div>
           ))}
 
           {/* Pagination row */}
           <div className="flex items-center justify-between px-3 py-2 border-t border-slate-100">
-            <div className="exp-sh h-2 w-20 rounded" />
+            <div className="hgv-shimmer h-2 w-20 rounded" />
             <div className="flex gap-1">
-              {[...Array(4)].map((_, i) => <div key={i} className="exp-sh h-6 w-7 rounded" />)}
+              {[...Array(4)].map((_, i) => <div key={i} className="hgv-shimmer h-6 w-7 rounded" />)}
             </div>
           </div>
         </div>
 
         {/* Breakdown strip */}
         <div className="mt-2 bg-white rounded-xl border border-slate-200 px-3 py-2">
-          <div className="exp-sh h-2.5 w-32 rounded mb-2" />
+          <div className="hgv-shimmer h-2.5 w-32 rounded mb-2" />
           <div className="grid grid-cols-5 gap-1.5">
             {[...Array(5)].map((_, i) => (
-              <div key={i} className="exp-sh h-14 rounded-lg" />
+              <div key={i} className="hgv-shimmer h-14 rounded-lg" />
             ))}
           </div>
         </div>

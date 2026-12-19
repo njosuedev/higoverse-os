@@ -23,9 +23,10 @@ import { printHtml } from "@/lib/print-frame";
 import PageSkeleton from "@/app/components/dashboard/PageSkeleton";
 import EbmSettingsCard from "@/app/components/ebm/EbmSettingsCard";
 import {
-  Save, Store, Phone, MapPin, DollarSign, AlertCircle, FileText, Lock, Eye, EyeOff, CheckCircle2, ChevronDown, Globe, BarChart, ShieldCheck, Pencil, ImagePlus, X, Loader2, Target, Car, Plus, Settings, RefreshCw, Landmark, BellRing, BellOff, Volume2,
+  Save, Store, Phone, MapPin, DollarSign, AlertCircle, FileText, Lock, Eye, EyeOff, CheckCircle2, ChevronDown, Globe, BarChart, ShieldCheck, Pencil, ImagePlus, X, Target, Car, Plus, Settings, RefreshCw, Landmark, BellRing, BellOff, Volume2,
   Printer,
 } from "lucide-react";
+import Spinner from "@/app/components/ui/Spinner";
 
 const HigoMapPicker = dynamic(() => import("@/app/components/ui/HigoMapPicker"), { ssr: false });
 
@@ -597,7 +598,7 @@ export default function SettingsPage() {
                   </div>
                 ) : (
                   <div className="w-16 h-16 rounded-xl border-2 border-dashed border-slate-300 flex items-center justify-center text-slate-300 shrink-0">
-                    {logoLoading ? <Loader2 size={20} className="animate-spin text-blue-400" /> : <ImagePlus size={20} />}
+                    {logoLoading ? <Spinner size={20} className="text-blue-400" /> : <ImagePlus size={20} />}
                   </div>
                 )}
                 <label className="cursor-pointer flex-1">
@@ -667,7 +668,7 @@ export default function SettingsPage() {
                     />
                     <div className="absolute right-2.5 top-1/2 -translate-y-1/2">
                       {addrSearching
-                        ? <Loader2 size={13} className="animate-spin text-[#0a66c2]" />
+                        ? <Spinner size={13} className="text-[#0a66c2]" />
                         : shopForm.address
                           ? <button type="button" onClick={() => { setShopForm(f=>({...f,address:""})); setAddrResults([]); setAddrDropOpen(false); }}
                               className="text-slate-300 hover:text-slate-500 transition"><X size={13} /></button>

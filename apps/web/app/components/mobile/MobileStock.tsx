@@ -21,6 +21,7 @@ import { full } from "./PhoneOr";
 import {
   Chip, EmptyState, Fab, ListSkeleton, Photo, attributesOf, groupDigits, money, num, tf, useEndOfList,
 } from "./kit";
+import Spinner from "@/app/components/ui/Spinner";
 
 type Row = Record<string, unknown>;
 const PAGE = 20;
@@ -134,7 +135,7 @@ export default function MobileStock() {
           )}
           {items.map((it, i) => <ProductRow key={String(it.id)} item={it} first={i === 0} isCar={isCar} currency={currency} lowStock={lowStock} t={t} onOpen={() => openRow(it)} />)}
           <div ref={end} />
-          {loading && <div className="flex justify-center py-5"><span className="h-6 w-6 animate-spin rounded-full border-2 border-ink border-t-transparent" /></div>}
+          {loading && <div className="flex justify-center py-5"><Spinner size={24} className="text-ink" /></div>}
         </div>
       )}
 

@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState, useCallback } from "react";
-import { MapPin, Search, Navigation, Check, Loader2, X, AlertCircle } from "lucide-react";
+import { MapPin, Search, Navigation, Check, X, AlertCircle } from "lucide-react";
 import { useLanguage } from "@/lib/language-context";
+import Spinner from "@/app/components/ui/Spinner";
 
 export interface LatLng { lat: number; lng: number; }
 
@@ -269,7 +270,7 @@ export default function HigoMapPicker({ initialLat, initialLng, onConfirm, onClo
             <div className="flex gap-2">
               <div className="relative flex-1">
                 {searching
-                  ? <Loader2 size={13} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#0a66c2] animate-spin" />
+                  ? <Spinner size={13} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#0a66c2]" />
                   : <Search size={13} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
                 }
                 <input
@@ -296,7 +297,7 @@ export default function HigoMapPicker({ initialLat, initialLng, onConfirm, onClo
                 className="px-3 py-2 rounded-lg border border-slate-200 bg-white text-slate-600 text-xs font-bold hover:bg-blue-50 hover:border-blue-300 hover:text-blue-700 transition flex items-center gap-1.5 disabled:opacity-50 shrink-0"
               >
                 {geoLoading
-                  ? <><Loader2 size={13} className="animate-spin text-blue-500" /> {t("map.locating")}</>
+                  ? <><Spinner size={13} className="text-blue-500" /> {t("map.locating")}</>
                   : <><Navigation size={13} className="text-[#0a66c2]" /> {t("map.my_location")}</>
                 }
               </button>

@@ -38,10 +38,11 @@ import { companySheet, getPrintShop, imageForPdf, pdfCompanyHeader, periodText }
 import { pdfDate, pdfInLanguage, pt } from "@/lib/pdf-i18n";
 import {
   ShoppingBag, Filter, Plus, Trash2, Pencil, X, ReceiptText, Printer, Wallet, AlertCircle, CheckCircle2, Phone, ChevronDown, Download, Upload, FileSpreadsheet, FileText, RefreshCw, Search, Info,
-  Landmark, Undo2, Loader2,
+  Landmark, Undo2, 
   Lock, CarFront } from "lucide-react";
 import { askConfirm, notify } from "@/lib/dialogs";
 import { pageZoom } from "@/lib/page-zoom";
+import Spinner from "@/app/components/ui/Spinner";
 
 interface Sale {
   id: string; product_id: string; product_name?: string;
@@ -1879,7 +1880,7 @@ function SaleManagementPage() {
                   className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-medium text-slate-600 hover:bg-slate-50">{t("common.cancel")}</button>
                 <button onClick={() => void confirmRefund()} disabled={ebmBusy}
                   className="flex items-center gap-1.5 rounded-lg bg-red-600 px-3 py-2 text-xs font-semibold text-white hover:bg-red-700 disabled:opacity-50">
-                  {ebmBusy && <Loader2 size={12} className="animate-spin" />} {t("ebm.refund_confirm")}
+                  {ebmBusy && <Spinner size={12} />} {t("ebm.refund_confirm")}
                 </button>
               </div>
             </div>
@@ -1979,7 +1980,7 @@ function SaleManagementPage() {
                 <div className="flex items-center gap-2 border-t border-slate-100 px-3 py-2 text-xs">
                   <Landmark size={14} className="shrink-0 text-slate-400" />
                   {ebmBusy ? (
-                    <span className="flex items-center gap-1.5 text-slate-500"><Loader2 size={12} className="animate-spin" /> {t("ebm.sending")}</span>
+                    <span className="flex items-center gap-1.5 text-slate-500"><Spinner size={12} /> {t("ebm.sending")}</span>
                   ) : receiptEbm?.status === "signed" ? (
                     <div className="min-w-0 flex-1">
                       <p className="font-semibold text-green-700">{t("ebm.signed")} · {receiptEbm.receipt_no}/{receiptEbm.total_receipt_no} {receiptEbm.label}</p>
@@ -2036,45 +2037,44 @@ function SaleManagementPage() {
 function SalesSkeleton() {
   return (
     <div className="min-h-screen">
-      <style>{`@keyframes sal-sh{0%{background-position:-200% 0}100%{background-position:200% 0}}.sal-sh{background:linear-gradient(90deg,#f1f5f9 25%,#e2e8f0 50%,#f1f5f9 75%);background-size:200% 100%;animation:sal-sh 1.4s infinite;border-radius:5px}.sal-sh-w{background:linear-gradient(90deg,rgba(255,255,255,.1) 25%,rgba(255,255,255,.22) 50%,rgba(255,255,255,.1) 75%);background-size:200% 100%;animation:sal-sh 1.4s infinite;border-radius:5px}`}</style>
       <div className="max-w-7xl mx-auto px-3 sm:px-5 py-3 sm:py-4">
         <div className="hgv-surface relative rounded-2xl mb-2 overflow-hidden">
           <div className="relative flex items-center gap-3 px-4 pt-3 pb-2">
-            <div className="w-8 h-8 rounded-xl sal-sh-w shrink-0" />
-            <div><div className="sal-sh-w h-2 w-10 mb-1 rounded" /><div className="sal-sh-w h-4 w-28 rounded" /></div>
-            <div className="ml-auto flex gap-1.5"><div className="sal-sh-w w-7 h-7 rounded-lg" /><div className="sal-sh-w h-7 w-24 rounded-lg" /></div>
+            <div className="w-8 h-8 rounded-xl hgv-shimmer shrink-0" />
+            <div><div className="hgv-shimmer h-2 w-10 mb-1 rounded" /><div className="hgv-shimmer h-4 w-28 rounded" /></div>
+            <div className="ml-auto flex gap-1.5"><div className="hgv-shimmer w-7 h-7 rounded-lg" /><div className="hgv-shimmer h-7 w-24 rounded-lg" /></div>
           </div>
-          <div className="px-4 pb-2 flex gap-1.5"><div className="sal-sh-w h-2 w-4 rounded-full" /><div className="sal-sh-w h-2 w-40 rounded" /></div>
+          <div className="px-4 pb-2 flex gap-1.5"><div className="hgv-shimmer h-2 w-4 rounded-full" /><div className="hgv-shimmer h-2 w-40 rounded" /></div>
           <div className="px-4 pb-3 space-y-2">
-            <div className="flex gap-2"><div className="sal-sh-w flex-1 h-9 rounded-xl" /><div className="sal-sh-w h-9 w-28 rounded-xl" /></div>
-            <div className="sal-sh-w h-9 w-full rounded-xl" />
+            <div className="flex gap-2"><div className="hgv-shimmer flex-1 h-9 rounded-xl" /><div className="hgv-shimmer h-9 w-28 rounded-xl" /></div>
+            <div className="hgv-shimmer h-9 w-full rounded-xl" />
           </div>
         </div>
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-1.5 mb-2">
           {Array.from({length:5}).map((_,i)=>(
             <div key={i} className="bg-white rounded-lg border border-slate-200 px-2.5 py-2">
-              <div className="sal-sh h-2 w-14 mb-2 rounded" /><div className="sal-sh h-6 w-12 rounded" />
+              <div className="hgv-shimmer h-2 w-14 mb-2 rounded" /><div className="hgv-shimmer h-6 w-12 rounded" />
             </div>
           ))}
         </div>
-        <div className="sal-sh h-9 rounded-xl mb-2" />
+        <div className="hgv-shimmer h-9 rounded-xl mb-2" />
         <div className="bg-white rounded-xl border border-slate-200 overflow-hidden mb-6">
           <div className="px-3 py-1.5 border-b border-slate-100 bg-slate-50 flex justify-between items-center">
-            <div className="sal-sh h-2.5 w-28 rounded" />
-            <div className="flex gap-1.5">{[56,52,50,46].map((w,i)=><div key={i} className="sal-sh h-5 rounded" style={{width:w}} />)}</div>
+            <div className="hgv-shimmer h-2.5 w-28 rounded" />
+            <div className="flex gap-1.5">{[56,52,50,46].map((w,i)=><div key={i} className="hgv-shimmer h-5 rounded" style={{width:w}} />)}</div>
           </div>
           <div className="flex gap-2 px-3 py-2 bg-slate-50 border-b border-slate-200">
-            {[80,100,80,60,40,55,64,80,64,40].map((w,i)=><div key={i} className="sal-sh h-2 rounded" style={{width:w}} />)}
+            {[80,100,80,60,40,55,64,80,64,40].map((w,i)=><div key={i} className="hgv-shimmer h-2 rounded" style={{width:w}} />)}
           </div>
           {Array.from({length:8}).map((_,i)=>(
             <div key={i} className="flex items-center gap-2 border-b border-slate-50" style={{padding:"6px 12px"}}>
-              <div><div className="sal-sh h-2.5 w-16 rounded mb-1" /><div className="sal-sh h-2 w-10 rounded" /></div>
-              <div><div className="sal-sh h-2.5 w-24 rounded mb-1" /><div className="sal-sh h-2 w-16 rounded" /></div>
-              {[60,52,40,36,52,60,52,28].map((w,j)=><div key={j} className="sal-sh h-2.5 rounded shrink-0" style={{width:w}} />)}
+              <div><div className="hgv-shimmer h-2.5 w-16 rounded mb-1" /><div className="hgv-shimmer h-2 w-10 rounded" /></div>
+              <div><div className="hgv-shimmer h-2.5 w-24 rounded mb-1" /><div className="hgv-shimmer h-2 w-16 rounded" /></div>
+              {[60,52,40,36,52,60,52,28].map((w,j)=><div key={j} className="hgv-shimmer h-2.5 rounded shrink-0" style={{width:w}} />)}
             </div>
           ))}
         </div>
-        <div className="sal-sh h-32 rounded-xl" />
+        <div className="hgv-shimmer h-32 rounded-xl" />
       </div>
     </div>
   );

@@ -6,7 +6,7 @@
 // §7.31, §18, §19, §21). Every report can be printed.
 
 import { useEffect, useState } from "react";
-import { Loader2, Printer, X as Close } from "lucide-react";
+import { Printer, X as Close } from "lucide-react";
 import { useLanguage } from "@/lib/language-context";
 import { useAuth } from "@/lib/auth-context";
 import { printHtml } from "@/lib/print-frame";
@@ -14,6 +14,7 @@ import { receiptPaper } from "@/lib/print-settings";
 import { askConfirm, notify } from "@/lib/dialogs";
 import { ebmApi, type EbmCashMove, type EbmDailyReport, type EbmPluReport } from "@/lib/ebm-api";
 import { dailyReportHtml, pluReportHtml, stockReportHtml } from "@/lib/ebm-report-print";
+import Spinner from "@/app/components/ui/Spinner";
 
 type Tab = "x" | "z" | "plu" | "stock" | "cash";
 
@@ -79,7 +80,7 @@ export default function EbmReportsPanel({ onClose }: { onClose: () => void }) {
         className="flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-xl bg-white shadow-xl">
         <div className="flex items-center gap-2 border-b border-slate-100 px-4 py-3">
           <h2 className="mr-auto text-sm font-semibold text-slate-800">{t("ebmr.title")}</h2>
-          {busy && <Loader2 size={14} className="animate-spin text-slate-400" />}
+          {busy && <Spinner size={14} className="text-slate-400" />}
           <button onClick={onClose} aria-label={t("common.close")} className="text-slate-400 hover:text-slate-600"><Close size={16} /></button>
         </div>
         <div role="tablist" className="flex gap-1 overflow-x-auto border-b border-slate-100 px-3 py-2">

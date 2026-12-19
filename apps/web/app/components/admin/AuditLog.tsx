@@ -6,6 +6,7 @@ import {
 } from "lucide-react";
 import { getAdminAudit, type AuditEntry } from "@/lib/admin-api";
 import { fullDate } from "./insight-ui";
+import { SkeletonRows } from "@/app/components/ui/Skeleton";
 
 const ICONS: Record<string, typeof History> = {
   "shop.create": Plus, "shop.edit": Pencil, "shop.enable": ToggleRight, "shop.disable": ToggleLeft,
@@ -99,7 +100,7 @@ export default function AuditLog({ t, lang }: { t: (k: string) => string; lang: 
 
       {error && <p className="px-4 py-3 text-sm text-red-600">{error}</p>}
       {rows === null && !error ? (
-        <div className="space-y-2 p-4">{Array.from({ length: 6 }).map((_, i) => <div key={i} className="hgv-shimmer h-10 rounded-lg" />)}</div>
+        <SkeletonRows rows={6} avatar />
       ) : days.length === 0 ? (
         <div className="py-16 text-center">
           <History size={32} className="mx-auto mb-3 text-gray-200" />

@@ -7,7 +7,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  Banknote, Building2, Car, Check, CreditCard, Download, Ellipsis, Landmark, Laptop, Loader2, Megaphone, Pencil, Plus, Receipt,
+  Banknote, Building2, Car, Check, CreditCard, Download, Ellipsis, Landmark, Laptop, Megaphone, Pencil, Plus, Receipt,
   RefreshCw, Trash2, UserPlus, Users, Wifi, X, Zap,
 } from "lucide-react";
 import {
@@ -15,6 +15,8 @@ import {
   saveHvEmployee, saveHvExpense, type HvCategory, type HvEmployee, type HvExpense, type HvSummary,
 } from "@/lib/admin-api";
 import AmountInput from "@/app/components/ui/AmountInput";
+import Spinner from "@/app/components/ui/Spinner";
+import { SkeletonRows, StatSkeleton } from "@/app/components/ui/Skeleton";
 
 type T = (k: string) => string;
 type Method = HvExpense["method"];
@@ -300,7 +302,7 @@ function ExpenseDialog({ t, period, start, employees, rows, owedLeft, onClose, o
             </button>
           )}
           <button type="submit" disabled={busy || (room !== null && room <= 0)} className={primary}>
-            {busy ? <Loader2 size={13} className="animate-spin" /> : editing ? <Check size={13} /> : <Plus size={13} />}
+            {busy ? <Spinner size={13} /> : editing ? <Check size={13} /> : <Plus size={13} />}
             {t(editing ? "hvx.save" : "hvx.record")}
           </button>
         </div>
@@ -380,7 +382,7 @@ function EmployeeDialog({ t, start, onClose, onSaved }: {
           )}
           <button onClick={onClose} disabled={busy} className={btn}>{t("common.cancel")}</button>
           <button onClick={() => void save()} disabled={busy} className={primary}>
-            {busy ? <Loader2 size={13} className="animate-spin" /> : <Check size={13} />} {t("hvx.save")}
+            {busy ? <Spinner size={13} /> : <Check size={13} />} {t("hvx.save")}
           </button>
         </div>
       </div>
@@ -498,7 +500,7 @@ export default function HigoverseExpenses({ t }: { t: T }) {
         )}
 
         <div className="border-b border-gray-100 px-4 py-3">
-          {!summary ? <div className="hgv-shimmer h-16 rounded-lg" /> : (
+          {!summary ? <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">{[0, 1, 2, 3].map((i) => <StatSkeleton key={i} />)}</div> : (
             <>
               <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
                 {card(t("hvx.total"), `Rwf ${money(summary.total)}`, monthLabel(summary.period), "text-slate-900")}
@@ -549,7 +551,7 @@ export default function HigoverseExpenses({ t }: { t: T }) {
         </div>
 
         {rows === null ? (
-          <div className="space-y-2 p-4">{Array.from({ length: 4 }).map((_, i) => <div key={i} className="hgv-shimmer h-10 rounded-lg" />)}</div>
+          <SkeletonRows rows={4} />
         ) : rows.length === 0 ? (
           <div className="py-12 text-center">
             <Receipt size={30} className="mx-auto mb-2 text-gray-200" />
@@ -589,7 +591,7 @@ export default function HigoverseExpenses({ t }: { t: T }) {
           {summary && summary.salaries_left > 0 && (
             <button onClick={() => void payAll()} disabled={paying} title={t("hvx.pay_all_hint")}
               className="flex items-center gap-1.5 rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-800 hover:bg-emerald-100 disabled:opacity-50">
-              {paying ? <Loader2 size={12} className="animate-spin" /> : <Banknote size={12} />}
+              {paying ? <Spinner size={12} /> : <Banknote size={12} />}
               {t("hvx.pay_all").replace("{total}", money(summary.salaries_left))}
             </button>
           )}

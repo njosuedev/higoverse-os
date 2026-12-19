@@ -213,7 +213,7 @@ export default function TodayStatus({ leading }: {
     <section className={`rounded-xl border border-border bg-white px-3 py-3 ${entries && entries.length === 0 ? "hidden" : ""}`}>
       {entries === null ? (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
-          {Array.from({ length: 4 }, (_, i) => <div key={i} className="h-[230px] animate-pulse rounded-xl bg-paper-dim" />)}
+          {Array.from({ length: 4 }, (_, i) => <div key={i} className="hgv-shimmer h-[230px] rounded-xl" />)}
         </div>
       ) : entries.length === 0 ? (
         <p className="mt-3 text-center text-sm text-text-muted">{t("dash.recent_nothing")}</p>
