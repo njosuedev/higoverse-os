@@ -9,6 +9,14 @@ export interface User {
 
 export type AppRole = "GUEST" | "SHOP_OWNER" | "ADMIN";
 
+/** Higoverse's own people (no company): the platform admin, and the employees
+ *  the admin adds ("hv_staff": tax clients and a read-only list of users).
+ *  Keep in sync with PLATFORM_ROLES in auth-service app/core/permissions.py. */
+export const HV_STAFF = "hv_staff";
+export function isPlatformRole(role: string | null | undefined): boolean {
+  return role === "admin" || role === HV_STAFF;
+}
+
 /** Derive the effective app role from the logged-in user. Every authenticated
  *  user gets full dashboard access — there is no shop-application approval gate. */
 export function getEffectiveRole(user: User | null): AppRole {

@@ -176,6 +176,12 @@ export async function createShopUser(payload: CreateShopUserPayload): Promise<Ad
   return res?.data;
 }
 
+/** Adds one of Higoverse's own employees (role hv_staff, no company). */
+export async function createHvStaff(payload: { name: string; email: string; password: string }): Promise<AdminUser> {
+  const res = await adminRequest("/api/v1/admin/staff", { method: "POST", body: JSON.stringify(payload) });
+  return res?.data;
+}
+
 export async function toggleUser(userId: string): Promise<AdminUser> {
   const res = await adminRequest(`/api/v1/admin/users/${userId}/toggle`, { method: "PATCH" });
   return res?.data;

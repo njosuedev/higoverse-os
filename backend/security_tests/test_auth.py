@@ -900,3 +900,91 @@ def test_changes_are_recorded_by_the_server(client):
     acc, _ = _staff_tokens(client, acc_email)
     r = client.post("/api/v1/activity", headers=auth(acc), json={"events": [{"action": "write", "detail": {"method": "POST"}}]})
     assert r.json()["saved"] == 0
+
+
+# ── Higoverse's own staff: tax clients and a read-only list of users ─────────
+
+def _hv_staff(client, h):
+    email = f"hv-{uuid.uuid4().hex[:8]}@sectest.example.com"
+    r = client.post("/api/v1/admin/staff", headers=h, json={"name": " Test  Staff ", "email": email, "password": PASSWORD})
+    assert r.status_code == 201, r.text[:200]
+    d = r.json()["data"]
+    assert d["role"] == "hv_staff" and d["shop_id"] is None and d["name"] == "Test Staff"
+    return d["id"], email
+
+
+def test_admin_adds_many_staff_who_can_sign_in(client):
+    h = _admin_h(client)
+    for _ in range(3):
+        _, email = _hv_staff(client, h)
+        access, refresh = _tokens(client, email)
+        assert client.post("/api/v1/auth/refresh", json={"refresh_token": refresh}).status_code == 200
+        # They can't add others, and an email is used once.
+        assert client.post("/api/v1/admin/staff", headers=auth(access), json={
+            "name": "X", "email": f"x-{uuid.uuid4().hex[:6]}@sectest.example.com", "password": PASSWORD}).status_code == 403
+        assert client.post("/api/v1/admin/staff", headers=h, json={
+            "name": "X", "email": email.upper(), "password": PASSWORD}).status_code == 400
+    assert client.post("/api/v1/admin/staff", headers=h, json={
+        "name": "X", "email": "short@sectest.example.com", "password": "short"}).status_code == 422
+
+
+def test_staff_tax_clients_without_fees(client):
+    h = _admin_h(client)
+    s = auth(_tokens(client, _hv_staff(client, h)[1])[0])
+    url = "/api/v1/admin/tax-clients"
+    c = client.post(url, headers=h, json={"name": "Fee client", "monthly_fee": 20000}).json()["data"]
+    seen = next(x for x in client.get(url, headers=s).json()["data"] if x["id"] == c["id"])
+    assert "monthly_fee" not in seen
+    assert client.patch(f"{url}/{c['id']}", headers=s, json={"monthly_fee": 1}).status_code == 403
+    # An empty fee is ignored, never clearing the agreed one.
+    r = client.patch(f"{url}/{c['id']}", headers=s, json={"delegate": "Doe", "monthly_fee": None})
+    assert r.status_code == 200 and "monthly_fee" not in r.json()["data"]
+    now = next(x for x in client.get(url, headers=h).json()["data"] if x["id"] == c["id"])
+    assert now["monthly_fee"] == 20000 and now["delegate"] == "Doe"
+    r = client.post(url, headers=s, json={"name": "Added by staff"})
+    assert r.status_code == 201 and "monthly_fee" not in r.json()["data"]
+    assert client.post(url, headers=s, json={"name": "X", "monthly_fee": 5}).status_code == 403
+    assert client.delete(f"{url}/{c['id']}", headers=s).status_code == 403
+    assert client.post(f"{url}/import", headers=s, json={"rows": [{"name": "X"}]}).status_code == 403
+
+
+def test_staff_reach_nothing_else_in_the_panel(client):
+    """Every admin route, present and future, refuses staff unless listed here."""
+    h = _admin_h(client)
+    s = auth(_tokens(client, _hv_staff(client, h)[1])[0])
+    assert client.get("/api/v1/admin/users", headers=s).status_code == 200
+    allowed = {("GET", "/api/v1/admin/users"), ("GET", "/api/v1/admin/tax-clients"),
+               ("POST", "/api/v1/admin/tax-clients"), ("PATCH", "/api/v1/admin/tax-clients/{client_id}")}
+    from app.api.v1 import admin, hv_expenses, tax_clients, tax_contracts, tax_income, tax_stamps
+    from app.api.v1.admin import require_admin
+    checked = 0
+    for mod in (admin, hv_expenses, tax_clients, tax_contracts, tax_income, tax_stamps):
+        for r in mod.router.routes:
+            for m in r.methods - {"HEAD", "OPTIONS"}:
+                if (m, "/api/v1/admin" + r.path) in allowed:
+                    continue
+                assert require_admin in [d.call for d in r.dependant.dependencies], (m, r.path)
+                checked += 1
+    assert checked > 35
+    for path in ("stats", "insights", "audit", "shops", "activity", "hv-employees", "hv-expenses", "tax-income", "tax-contracts"):
+        assert client.get(f"/api/v1/admin/{path}", headers=s).status_code == 403, path
+
+
+def test_staff_turned_off_or_deleted_lose_access(client):
+    h = _admin_h(client)
+    uid, email = _hv_staff(client, h)
+    s = auth(_tokens(client, email)[0])
+    assert client.patch(f"/api/v1/admin/users/{uid}/toggle", headers=h).status_code == 200
+    assert client.get("/api/v1/admin/tax-clients", headers=s).status_code == 403   # at once
+    assert _login(client, email).status_code == 403
+    # Never turned into a company's person, nor the other way round.
+    assert client.patch(f"/api/v1/admin/users/{uid}/role", headers=h, json={"role": "owner"}).status_code == 400
+    assert client.delete(f"/api/v1/admin/users/{uid}", headers=h).status_code == 200
+    assert _login(client, email).status_code == 401
+
+
+def test_staff_can_use_two_step_sign_in(client):
+    h = _admin_h(client)
+    _, email = _hv_staff(client, h)
+    _enable(client, email)
+    assert _login(client, email).json().get("mfa_required") is True

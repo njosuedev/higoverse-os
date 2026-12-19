@@ -8,7 +8,7 @@ import { useAuth } from "@/lib/auth-context";
 import { useLanguage } from "@/lib/language-context";
 import { useThemePref } from "@/lib/theme";
 import { LANGUAGES } from "@/lib/i18n";
-import { ADMIN_TABS, adminTabHref, toAdminTab, type AdminTab } from "@/lib/admin-nav";
+import { adminTabHref, adminTabsFor, toAdminTab, type AdminTab } from "@/lib/admin-nav";
 
 /** The platform admin's own frame: a dark bar marked "Admin", and the admin
  *  sections down the side (the tab bar on phones). None of a business's
@@ -44,7 +44,7 @@ function AdminBar() {
         <img src="/higoverse-logo.png" alt="Higoverse" draggable={false} className="h-8 w-8 rounded-press object-cover" />
         <span className="font-display text-[17px] font-semibold tracking-tight">Higoverse</span>
         <span className="flex items-center gap-1 rounded-full bg-[#cc1016] px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide">
-          <ShieldCheck size={12} /> {t("nav.admin")}
+          <ShieldCheck size={12} /> {user && user.role !== "admin" ? t(`role.${user.role}`) : t("nav.admin")}
         </span>
       </Link>
 
@@ -101,16 +101,18 @@ function AdminBar() {
  *  bottom on phones. The open one comes from /admin?tab=… */
 function AdminNav() {
   const { t } = useLanguage();
+  const { user } = useAuth();
+  const tabs = adminTabsFor(user?.role);
   const pathname = usePathname();
   const params = useSearchParams();
-  const current: AdminTab | null = pathname === "/admin" ? toAdminTab(params.get("tab")) : null;
+  const current: AdminTab | null = pathname === "/admin" ? toAdminTab(params.get("tab"), user?.role) : null;
 
   return (
     <>
       <aside aria-label={t("admin.panel_title")} className="hgv-aside">
         <nav className="flex flex-1 flex-col gap-0.5 overflow-y-auto px-2 py-3 lg:px-3">
           <p className="px-3 pb-1.5 text-[11px] font-bold uppercase tracking-[0.08em] text-text-faint max-lg:hidden">{t("admin.panel_title")}</p>
-          {ADMIN_TABS.map(({ key, label, icon: Icon }) => {
+          {tabs.map(({ key, label, icon: Icon }) => {
             const active = current === key;
             return (
               <Link key={key} href={adminTabHref(key)} aria-current={active ? "page" : undefined} title={t(label)}
@@ -126,7 +128,7 @@ function AdminNav() {
       </aside>
 
       <nav aria-label={t("admin.panel_title")} className="hgv-tabbar md:hidden">
-        {ADMIN_TABS.map(({ key, label, icon: Icon }) => {
+        {tabs.map(({ key, label, icon: Icon }) => {
           const active = current === key;
           return (
             <Link key={key} href={adminTabHref(key)} aria-current={active ? "page" : undefined} aria-label={t(label)}

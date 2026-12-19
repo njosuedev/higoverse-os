@@ -7,6 +7,7 @@
 
 import { AUTH_API } from "@/lib/api-config";
 import { authFetch } from "@/lib/session";
+import { isPlatformRole } from "@/lib/auth";
 
 /** Whose activity a business's owner sees (mirrors TRACKED_ROLES in auth-service). */
 export const TRACKED_ROLES = new Set(["accountant"]);
@@ -42,7 +43,7 @@ const URL_ = () => `${AUTH_API}/api/v1/activity`;
 
 /** Starts (or stops) recording for the signed-in user. */
 export function setActivityTracking(role: string | null | undefined) {
-  on = !!role && role !== "admin";
+  on = !!role && !isPlatformRole(role);
   if (on) patchDownloads();
   else queue = [];
 }

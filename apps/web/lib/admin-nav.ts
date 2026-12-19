@@ -17,8 +17,17 @@ export const ADMIN_TABS = [
 
 export type AdminTab = (typeof ADMIN_TABS)[number]["key"];
 
-export function toAdminTab(v: string | null | undefined): AdminTab {
-  return ADMIN_TABS.some((t) => t.key === v) ? (v as AdminTab) : "overview";
+// What a Higoverse employee sees of the panel (the server refuses the rest).
+const STAFF_TABS: readonly AdminTab[] = ["clients", "users", "account"];
+
+/** The sections this person may open; the first one is where they start. */
+export function adminTabsFor(role: string | null | undefined) {
+  return role === "admin" ? [...ADMIN_TABS] : STAFF_TABS.map((k) => ADMIN_TABS.find((t) => t.key === k)!);
+}
+
+export function toAdminTab(v: string | null | undefined, role: string | null | undefined): AdminTab {
+  const tabs = adminTabsFor(role);
+  return tabs.find((t) => t.key === v)?.key ?? tabs[0].key;
 }
 
 export function adminTabHref(tab: AdminTab): string {

@@ -217,7 +217,7 @@ export function TaxPaymentsDialog({ client, period, expected, received, t, onClo
 /** Loads the month's figures: again when [version] or [clientsKey] change
  *  (a payment, a client's fee, a new or deleted client…), when the tab comes
  *  back into view, and every minute (another admin's changes). */
-export function useTaxIncome(period: string, version: number, clientsKey = "") {
+export function useTaxIncome(period: string, version: number, clientsKey = "", enabled = true) {
   const [data, setData] = useState<Income | null>(null);
   const [tick, setTick] = useState(0);
   useEffect(() => {
@@ -228,10 +228,11 @@ export function useTaxIncome(period: string, version: number, clientsKey = "") {
     return () => { clearInterval(timer); document.removeEventListener("visibilitychange", again); window.removeEventListener("focus", again); };
   }, []);
   useEffect(() => {
+    if (!enabled) return;
     let alive = true;
     // The figures on screen stay while the new ones load (no flicker).
     getTaxIncome(period).then((d) => { if (alive) setData(d); }).catch(() => {});
     return () => { alive = false; };
-  }, [period, version, tick, clientsKey]);
+  }, [period, version, tick, clientsKey, enabled]);
   return data;
 }

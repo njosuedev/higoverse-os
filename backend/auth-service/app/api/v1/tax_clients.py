@@ -1,6 +1,7 @@
 """Higoverse's tax clients: the companies and people whose taxes we file.
 
-Platform admin only. Kept in the auth database, apart from every company's
+The platform admin, and Higoverse's staff: they see, add and edit clients, but
+never the agreed fees, and they can't import or delete. Kept in the auth database, apart from every company's
 own data; adding, editing or deleting one is noted in the admin activity log.
 """
 import uuid as _uuid
@@ -12,7 +13,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy.orm import Session
 
-from app.api.v1.admin import _audit, require_admin
+from app.api.v1.admin import _audit, require_admin, require_platform
 from app.core.company import clean_phone, clean_tin
 from app.db.deps import get_db
 from app.models.tax_client import TaxClient
@@ -96,6 +97,20 @@ def _fmt(c: TaxClient, contracts: int = 0) -> dict:
     }
 
 
+def _for(user: User, c: dict) -> dict:
+    """What this person may see of a client: fees are for the admin only."""
+    if user.role != "admin":
+        c.pop("monthly_fee", None)
+    return c
+
+
+def _allowed(user: User, values: dict) -> dict:
+    """What this person may set on a client: never the fee, unless the admin."""
+    if user.role != "admin" and values.get("monthly_fee") is not None:
+        raise HTTPException(status_code=403, detail="Only the admin can set the monthly fee.")
+    return values if user.role == "admin" else {k: v for k, v in values.items() if k != "monthly_fee"}
+
+
 def _get(db: Session, client_id: str) -> TaxClient:
     try:
         cid = _uuid.UUID(client_id)
@@ -117,23 +132,24 @@ def _tin_taken(db: Session, tin: str | None, except_id=None) -> bool:
 
 
 @router.get("/tax-clients")
-def list_tax_clients(db: Session = Depends(get_db), _: User = Depends(require_admin)):
+def list_tax_clients(db: Session = Depends(get_db), me: User = Depends(require_platform)):
     rows = db.query(TaxClient).order_by(TaxClient.created_at.asc(), TaxClient.name.asc()).all()
     counts = dict(db.query(TaxContract.client_id, func.count(TaxContract.id)).group_by(TaxContract.client_id).all())
-    return {"success": True, "data": [_fmt(c, counts.get(c.id, 0)) for c in rows]}
+    return {"success": True, "data": [_for(me, _fmt(c, counts.get(c.id, 0))) for c in rows]}
 
 
 @router.post("/tax-clients", status_code=201)
-def create_tax_client(body: TaxClientIn, db: Session = Depends(get_db), admin: User = Depends(require_admin)):
+def create_tax_client(body: TaxClientIn, db: Session = Depends(get_db), me: User = Depends(require_platform)):
+    values = _allowed(me, body.model_dump())
     if _tin_taken(db, body.tin):
         raise HTTPException(status_code=409, detail="A client with this TIN is already on the list")
-    c = TaxClient(**body.model_dump())
+    c = TaxClient(**values)
     db.add(c)
     db.flush()
-    _audit(db, admin, "client.create", "client", c.id, c.name)
+    _audit(db, me, "client.create", "client", c.id, c.name)
     db.commit()
     db.refresh(c)
-    return {"success": True, "data": _fmt(c)}
+    return {"success": True, "data": _for(me, _fmt(c))}
 
 
 @router.post("/tax-clients/import")
@@ -161,9 +177,9 @@ def import_tax_clients(body: TaxClientImport, db: Session = Depends(get_db), adm
 
 
 @router.patch("/tax-clients/{client_id}")
-def update_tax_client(client_id: str, body: TaxClientPatch, db: Session = Depends(get_db), admin: User = Depends(require_admin)):
+def update_tax_client(client_id: str, body: TaxClientPatch, db: Session = Depends(get_db), me: User = Depends(require_platform)):
     c = _get(db, client_id)
-    changes = body.model_dump(exclude_unset=True)
+    changes = _allowed(me, body.model_dump(exclude_unset=True))
     if "name" in changes and not changes["name"]:
         raise HTTPException(status_code=422, detail="Name is required")
     if "tin" in changes and _tin_taken(db, changes["tin"], except_id=c.id):
@@ -172,11 +188,11 @@ def update_tax_client(client_id: str, body: TaxClientPatch, db: Session = Depend
     for f in changed:
         setattr(c, f, changes[f])
     if changed:
-        _audit(db, admin, "client.edit", "client", c.id, c.name, fields=changed)
+        _audit(db, me, "client.edit", "client", c.id, c.name, fields=changed)
     db.commit()
     db.refresh(c)
     n = db.query(func.count(TaxContract.id)).filter(TaxContract.client_id == c.id).scalar() or 0
-    return {"success": True, "data": _fmt(c, n)}
+    return {"success": True, "data": _for(me, _fmt(c, n))}
 
 
 @router.delete("/tax-clients/{client_id}")

@@ -1,6 +1,6 @@
-"""Two-step sign-in for the platform admin (authenticator-app codes).
+"""Two-step sign-in for the platform admin and Higoverse's staff (authenticator-app codes).
 
-Off until the admin turns it on (setup, then enable with a first code).
+Off until they turn it on (setup, then enable with a first code).
 From then on, sign-in with the right password answers {mfa_required,
 mfa_ticket} instead of tokens, and /verify exchanges the ticket plus a code
 (or a one-time recovery code) for the session.
@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session
 
 from app.core import mfa
 from app.core.auth_bearer import get_current_user
+from app.core.permissions import PLATFORM_ROLES
 from app.core.security import verify_password
 from app.core.throttle import Throttle, too_many
 from app.db.deps import get_db, get_shop_db
@@ -44,8 +45,8 @@ class DisableIn(BaseModel):
 
 
 def _admin(user: User = Depends(get_current_user)) -> User:
-    if user.role != "admin":
-        raise HTTPException(status_code=403, detail="Two-step sign-in is for the platform admin.")
+    if user.role not in PLATFORM_ROLES:
+        raise HTTPException(status_code=403, detail="Two-step sign-in is for Higoverse's own accounts.")
     return user
 
 
@@ -55,7 +56,7 @@ def _row(db: Session, user_id) -> AdminMfa | None:
 
 def required_for(db: Session, user: User) -> bool:
     """Whether this user must give a code after the password."""
-    if user.role != "admin":
+    if user.role not in PLATFORM_ROLES:
         return False
     row = _row(db, user.id)
     return bool(row and row.enabled)

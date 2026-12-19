@@ -45,8 +45,8 @@ function parsePaste(text: string) {
     .map(([name = "", delegate = "", phone = "", tin = "", fee = ""]) => check({ name, delegate, phone, tin, notes: "", fee }));
 }
 
-function ClientDialog({ client, t, onClose, onSaved }: {
-  client: TaxClient | null; t: T; onClose: () => void; onSaved: (c: TaxClient) => void;
+function ClientDialog({ client, t, showFee, onClose, onSaved }: {
+  client: TaxClient | null; t: T; showFee: boolean; onClose: () => void; onSaved: (c: TaxClient) => void;
 }) {
   const [v, setV] = useState({
     name: client?.name ?? "", delegate: client?.delegate ?? "", phone: client?.phone ? prettyPhone(client.phone) : "",
@@ -98,7 +98,7 @@ function ClientDialog({ client, t, onClose, onSaved }: {
             {field("phone", t("common.phone"), { inputMode: "tel", placeholder: "0788 123 456" })}
             {field("tin", t("clients.tin"), { inputMode: "numeric", maxLength: 11, placeholder: "123456789" })}
           </div>
-          {field("fee", t("clients.fee"), { inputMode: "numeric", placeholder: "20000" })}
+          {showFee && field("fee", t("clients.fee"), { inputMode: "numeric", placeholder: "20000" })}
           <label className="block">
             <span className="mb-1 block text-xs font-semibold text-slate-600">{t("common.notes")}</span>
             <textarea value={v.notes} onChange={set("notes")} maxLength={2000} rows={2}
@@ -195,8 +195,10 @@ function ImportDialog({ t, onClose, onDone }: { t: T; onClose: () => void; onDon
 }
 
 /** Higoverse's own tax clients: who they are, who we deal with, how to reach them. */
-export default function TaxClients({ t, shops, onOpenCompany, onRows, initialQuery = "" }: {
+export default function TaxClients({ t, shops, onOpenCompany, onRows, initialQuery = "", isAdmin = true }: {
   t: T; shops: AdminShop[];
+  /** False for a Higoverse employee: they see, add and edit clients, without fees, contracts, income, import, export or delete. */
+  isAdmin?: boolean;
   /** Opens a company's details (a client whose TIN is on Higoverse). */
   onOpenCompany: (shopId: string) => void;
   /** The list as it now stands, so the Companies tab can mark tax clients. */
@@ -221,7 +223,7 @@ export default function TaxClients({ t, shops, onOpenCompany, onRows, initialQue
   // Any change to the clients (fee, new, deleted, imported, contracts made)
   // shows in the income at once.
   const clientsKey = useMemo(() => (rows ?? []).map((r) => `${r.id}:${r.monthly_fee ?? ""}:${r.contracts ?? 0}`).join("|"), [rows]);
-  const income = useTaxIncome(period, incomeVersion, clientsKey);
+  const income = useTaxIncome(period, incomeVersion, clientsKey, isAdmin);
   const incomeOf = useMemo(() => new Map((income?.clients ?? []).map((c) => [c.client_id, c])), [income]);
   const [payingFor, setPayingFor] = useState<TaxClient | null>(null);
   // Every client must have a contract.
@@ -307,21 +309,21 @@ export default function TaxClients({ t, shops, onOpenCompany, onRows, initialQue
           <button onClick={() => setEditing("new")} className="flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-[#0a66c2] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#0958a8] sm:flex-none">
             <Plus size={12} /> {t("clients.add")}
           </button>
-          <button onClick={() => setImporting(true)} className={btn}><ClipboardPaste size={12} /> {t("clients.paste_short")}</button>
-          {missing.length > 0 && (
+          {isAdmin && <button onClick={() => setImporting(true)} className={btn}><ClipboardPaste size={12} /> {t("clients.paste_short")}</button>}
+          {isAdmin && missing.length > 0 && (
             <button onClick={() => void fillMissing()} disabled={filling} title={t("clients.fill_hint")}
               className="flex items-center gap-1.5 rounded-lg border border-amber-300 bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-800 hover:bg-amber-100 disabled:opacity-50">
               {filling ? <Loader2 size={12} className="animate-spin" /> : <FileSignature size={12} />} {t("clients.fill").replace("{n}", String(missing.length))}
             </button>
           )}
-          <button onClick={exportCsv} disabled={!shown.length} className={btn}><Download size={12} /> {t("admin.export_csv")}</button>
+          {isAdmin && <button onClick={exportCsv} disabled={!shown.length} className={btn}><Download size={12} /> {t("admin.export_csv")}</button>}
           <button onClick={load} disabled={busy} aria-label={t("common.refresh")} className={btn}>
             <RefreshCw size={12} className={busy ? "animate-spin" : ""} />
           </button>
         </div>
       </div>
 
-      <TaxIncomeSummary t={t} period={period} setPeriod={setPeriod} data={income} />
+      {isAdmin && <TaxIncomeSummary t={t} period={period} setPeriod={setPeriod} data={income} />}
 
       {error && <p className="px-4 py-3 text-sm text-red-600">{error}</p>}
       {notice && (
@@ -349,9 +351,11 @@ export default function TaxClients({ t, shops, onOpenCompany, onRows, initialQue
                 <th className="px-2 py-2 font-semibold">{t("clients.delegate")}</th>
                 <th className="px-2 py-2 font-semibold">{t("common.phone")}</th>
                 <th className="px-2 py-2 font-semibold">{t("clients.tin")}</th>
-                <th className="px-2 py-2 font-semibold text-right">{t("clients.fee_short")}</th>
-                <th className="px-2 py-2 font-semibold">{t("contract.title_short")}</th>
-                <th className="px-2 py-2 font-semibold">{t("tinc.this_month")}</th>
+                {isAdmin && <>
+                  <th className="px-2 py-2 font-semibold text-right">{t("clients.fee_short")}</th>
+                  <th className="px-2 py-2 font-semibold">{t("contract.title_short")}</th>
+                  <th className="px-2 py-2 font-semibold">{t("tinc.this_month")}</th>
+                </>}
                 <th className="w-28 px-4 py-2" />
               </tr>
             </thead>
@@ -383,6 +387,7 @@ export default function TaxClients({ t, shops, onOpenCompany, onRows, initialQue
                     ) : <span className="text-gray-400">-</span>}
                   </td>
                   <td className="px-2 py-2 font-mono text-[13px] text-gray-700">{r.tin ?? "-"}</td>
+                  {isAdmin && <>
                   <td className="px-2 py-2 text-right tabular-nums text-gray-700">{r.monthly_fee != null ? Math.round(r.monthly_fee).toLocaleString() : <span className="text-amber-600">—</span>}</td>
                   <td className="px-2 py-2">
                     <button onClick={() => setContractsOf(r)}
@@ -407,6 +412,7 @@ export default function TaxClients({ t, shops, onOpenCompany, onRows, initialQue
                       );
                     })()}
                   </td>
+                  </>}
                   <td className="px-4 py-2">
                     {confirmId === r.id ? (
                       <span className="flex items-center justify-end gap-1">
@@ -420,14 +426,14 @@ export default function TaxClients({ t, shops, onOpenCompany, onRows, initialQue
                       </span>
                     ) : (
                       <span className="flex items-center justify-end gap-1">
-                        <button onClick={() => setContractsOf(r)} title={t("contract.title")} aria-label={`${t("contract.title")} ${r.name}`}
-                          className="rounded-md p-1.5 text-gray-400 hover:bg-blue-50 hover:text-[#0a66c2]"><FileSignature size={13} /></button>
+                        {isAdmin && <button onClick={() => setContractsOf(r)} title={t("contract.title")} aria-label={`${t("contract.title")} ${r.name}`}
+                          className="rounded-md p-1.5 text-gray-400 hover:bg-blue-50 hover:text-[#0a66c2]"><FileSignature size={13} /></button>}
                         <button onClick={() => setEditing(r)} aria-label={`${t("common.edit")} ${r.name}`}
                           className="rounded-md p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-700"><Pencil size={13} /></button>
-                        <button onClick={() => setConfirmId(r.id)} aria-label={`${t("common.delete")} ${r.name}`}
+                        {isAdmin && <button onClick={() => setConfirmId(r.id)} aria-label={`${t("common.delete")} ${r.name}`}
                           className="rounded-md p-1.5 text-gray-400 hover:bg-red-50 hover:text-red-600">
                           {deleting === r.id ? <Loader2 size={13} className="animate-spin" /> : <Trash2 size={13} />}
-                        </button>
+                        </button>}
                       </span>
                     )}
                   </td>
@@ -439,13 +445,13 @@ export default function TaxClients({ t, shops, onOpenCompany, onRows, initialQue
       )}
 
       {editing && (
-        <ClientDialog client={editing === "new" ? null : editing} t={t} onClose={() => setEditing(null)}
+        <ClientDialog client={editing === "new" ? null : editing} t={t} showFee={isAdmin} onClose={() => setEditing(null)}
           onSaved={(c) => {
             const isNew = !(rows ?? []).some((r) => r.id === c.id);
             setRows((p) => (p ?? []).some((r) => r.id === c.id) ? (p ?? []).map((r) => (r.id === c.id ? c : r)) : [...(p ?? []), c]);
             setEditing(null);
             // Every client must have a contract: a new one goes straight to it.
-            if (isNew || !c.contracts) setContractsOf(c);
+            if (isAdmin && (isNew || !c.contracts)) setContractsOf(c);
           }} />
       )}
       {contractsOf && <TaxContracts client={contractsOf} t={t} onClose={() => { setContractsOf(null); void load(); setIncomeVersion((v) => v + 1); }} />}

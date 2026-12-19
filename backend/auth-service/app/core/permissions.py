@@ -3,6 +3,13 @@ ADMIN_PERMISSIONS = [
     "customers", "suppliers", "expenses", "reports", "settings", "staff",
 ]
 
+# Higoverse's own people: they belong to no company.
+#   admin     runs the platform.
+#   hv_staff  an employee of Higoverse: the tax clients (without the fees) and
+#             a read-only list of the system's users, nothing else.
+HV_STAFF = "hv_staff"
+PLATFORM_ROLES = {"admin", HV_STAFF}
+
 # Default permission slugs granted to each staff role at creation time.
 ROLE_PERMISSIONS: dict[str, list[str]] = {
     "admin":       ADMIN_PERMISSIONS,

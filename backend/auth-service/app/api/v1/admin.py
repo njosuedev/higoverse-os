@@ -9,7 +9,7 @@ from sqlalchemy import case, func, text
 from sqlalchemy.orm import Session
 
 from app.core.auth_bearer import get_current_user
-from app.core.permissions import default_permissions
+from app.core.permissions import HV_STAFF, PLATFORM_ROLES, default_permissions
 from app.core.security import hash_password
 from app.services.auth_service import revoke_all_sessions
 from app.services import admin_insights
@@ -21,7 +21,7 @@ from app.models.shop import Shop
 from app.models.user import User
 from app.schemas.shop import AdminCreateShopRequest, AdminShopPatch
 from app.core.company import shop_tin
-from app.schemas.user import AdminCreateUserRequest
+from app.schemas.user import AdminCreateStaffRequest, AdminCreateUserRequest
 
 # The roles a company's people can have. "admin" is the platform admin: no
 # company, and never given to anyone in one (that would hand them control of
@@ -38,6 +38,14 @@ router = APIRouter()
 
 def require_admin(current_user=Depends(get_current_user)):
     if current_user.role != "admin" or not current_user.is_active:
+        raise HTTPException(status_code=403, detail="Admin access required")
+    return current_user
+
+
+def require_platform(current_user=Depends(get_current_user)):
+    """The platform admin or one of Higoverse's own staff. Only for what staff
+    may see; everything else in the panel uses require_admin."""
+    if current_user.role not in PLATFORM_ROLES or not current_user.is_active:
         raise HTTPException(status_code=403, detail="Admin access required")
     return current_user
 
@@ -434,12 +442,12 @@ def admin_delete_shop(
     return {"success": True, "message": "Shop deleted"}
 
 
-# ── All users ─────────────────────────────────────────────
+# ── All users (Higoverse's staff may read the list, not change it) ──
 @router.get("/users")
 def admin_list_users(
     db: Session = Depends(get_db),
     shop_db: Session = Depends(get_shop_db),
-    _: User = Depends(require_admin),
+    _: User = Depends(require_platform),
 ):
     users = db.query(User).order_by(User.created_at.desc()).all()
     shops = {str(s.id): s.name for s in shop_db.query(Shop).all()}
@@ -486,6 +494,33 @@ def admin_create_user(
     db.refresh(user)
 
     return {"success": True, "message": "User created", "data": _fmt_user(user, shop.name)}
+
+
+# ── Add one of Higoverse's own employees ──────────────────
+# As many as needed. Turning off, editing, a new password and deleting are
+# the same as for any other user (below).
+@router.post("/staff", status_code=201)
+def admin_create_staff(
+    payload: AdminCreateStaffRequest,
+    db: Session = Depends(get_db),
+    admin: User = Depends(require_admin),
+):
+    name = " ".join(payload.name.split())
+    if not name:
+        raise HTTPException(status_code=422, detail="Name is required")
+    if db.query(User).filter(func.lower(User.email) == payload.email.lower()).first():
+        raise HTTPException(status_code=400, detail="An account with this email already exists")
+    user = User(
+        name=name, email=payload.email, password_hash=hash_password(payload.password),
+        shop_id=None, role=HV_STAFF, permissions=default_permissions(HV_STAFF), is_active=True,
+    )
+    db.add(user)
+    db.flush()
+    _audit(db, admin, "user.create", "user", user.id, user.email, role=user.role)
+    db.commit()
+    db.refresh(user)
+    logger.warning("security: higoverse staff added user=%s by=%s", user.id, admin.id)
+    return {"success": True, "data": _fmt_user(user)}
 
 
 class AdminUserPatch(BaseModel):

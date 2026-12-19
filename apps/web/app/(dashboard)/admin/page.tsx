@@ -6,6 +6,7 @@ import { useLanguage } from "@/lib/language-context";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { toAdminTab } from "@/lib/admin-nav";
+import { HV_STAFF, isPlatformRole } from "@/lib/auth";
 import {
   getAdminStats, getAdminShops, getAdminUsers, getAdminInsights, getTaxClients,
   toggleShop, deleteShop, updateShop, verifyShopEmail, toggleUser, updateUserRole, setUserPassword, deleteUser, createShop, createShopUser,
@@ -28,6 +29,7 @@ import {
   Plus, Loader2, Lock, User as UserIcon, UserPlus,
   Users, Activity, TrendingUp, Car, Hash, Landmark,
 } from "lucide-react";
+import AddStaffDialog from "@/app/components/admin/AddStaffDialog";
 import LayoutPicker from "@/app/components/admin/LayoutPicker";
 import TwoStepCard from "@/app/components/admin/TwoStepCard";
 import PasswordCard from "@/app/components/admin/PasswordCard";
@@ -149,7 +151,10 @@ function AdminPanel() {
   const router = useRouter();
 
   const params = useSearchParams();
-  const tab = toAdminTab(params.get("tab"));
+  const tab = toAdminTab(params.get("tab"), user?.role);
+  // Higoverse's employees see the tax clients and read the list of users.
+  const isAdmin = user?.role === "admin";
+  const [addingStaff, setAddingStaff]     = useState(false);
   const [stats, setStats]                 = useState<AdminStats | null>(null);
   const [shops, setShops]                 = useState<AdminShop[]>([]);
   const [users, setUsers]                 = useState<AdminUser[]>([]);
@@ -163,7 +168,7 @@ function AdminPanel() {
   const [shopFilter, setShopFilter]       = useState<"all" | CompanyHealth>("all");
   const [shopSort, setShopSort]           = useState<ShopSort>("newest");
   const [userSearch, setUserSearch]       = useState("");
-  const [userRoleFilter, setUserRoleFilter] = useState<"all" | "admin" | "owner" | "staff">("all");
+  const [userRoleFilter, setUserRoleFilter] = useState<"all" | "admin" | "hv_staff" | "owner" | "staff">("all");
   const [insights, setInsights]           = useState<AdminInsights | null>(null);
   const [detailId, setDetailId]           = useState<string | null>(null);
   // TINs on the tax clients list: matching companies are marked "Tax client".
@@ -205,13 +210,20 @@ function AdminPanel() {
   useEffect(() => {
     if (!ready) return;
     if (!user) { router.replace("/login"); return; }
-    if (user.role !== "admin") router.replace("/");
+    if (!isPlatformRole(user.role)) router.replace("/");
   }, [ready, user, router]);
 
   const loadAll = useCallback(async (silent = false) => {
     if (!silent) setLoading(true); else setRefreshing(true);
     setError(null);
     try {
+      if (!isAdmin) {
+        setUsers(await getAdminUsers());
+        setLastUpdated(new Date());
+        nextAtRef.current = Date.now() + POLL_INTERVAL * 1000;
+        setNextAt(nextAtRef.current);
+        return;
+      }
       const [s, sh, u, ins, tc] = await Promise.all([
         getAdminStats(), getAdminShops(), getAdminUsers(), getAdminInsights().catch(() => null),
         getTaxClients().catch(() => null),
@@ -225,12 +237,12 @@ function AdminPanel() {
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : t("admin.err_load"));
     } finally { setLoading(false); setRefreshing(false); }
-  }, [t]);
+  }, [t, isAdmin]);
 
-  useEffect(() => { if (user?.role === "admin") loadAll(); }, [user, loadAll]);
+  useEffect(() => { if (isPlatformRole(user?.role)) loadAll(); }, [user, loadAll]);
 
   useEffect(() => {
-    if (!user || user.role !== "admin") return;
+    if (!user || !isPlatformRole(user.role)) return;
     // Checks once a second; only refreshes when due and the tab is visible.
     const id = setInterval(() => {
       if (!document.hidden && Date.now() >= nextAtRef.current) {
@@ -271,7 +283,7 @@ function AdminPanel() {
 
   const userRoleData = [
     { name: t("admin.role_owners"), value: users.filter((u) => u.role === "owner").length, fill: LI_BLUE  },
-    { name: t("admin.role_staff"),  value: users.filter((u) => u.role !== "owner" && u.role !== "admin").length, fill: LI_LIGHT },
+    { name: t("admin.role_staff"),  value: users.filter((u) => u.role !== "owner" && !isPlatformRole(u.role)).length, fill: LI_LIGHT },
     { name: t("admin.role_admins"), value: users.filter((u) => u.role === "admin").length, fill: "#004182" },
   ];
 
@@ -524,7 +536,7 @@ function AdminPanel() {
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   };
 
-  if (!ready || !user || user.role !== "admin") return null;
+  if (!ready || !user || !isPlatformRole(user.role)) return null;
 
   // ── Filtered shops / users / applications ─────────────────────────────────
   // From every visible shop (not just active ones), so "Inactive" and "All" work.
@@ -550,7 +562,7 @@ function AdminPanel() {
   const filteredUsers = users
     .filter((u) => {
       if (userRoleFilter === "all") return true;
-      if (userRoleFilter === "staff") return u.role !== "admin" && u.role !== "owner";
+      if (userRoleFilter === "staff") return !isPlatformRole(u.role) && u.role !== "owner";
       return u.role === userRoleFilter;
     })
     .filter((u) => {
@@ -577,6 +589,9 @@ function AdminPanel() {
             onVerify={() => handleVerifyEmail(detailShop.id)}
             onDelete={() => setConfirm({ type: "delete-shop", id: detailShop.id, label: detailShop.name ?? t("admin.this_shop"), extra: detailShop.owner_email ?? undefined })}
             onAddUser={() => openCreateUser(detailShop.id)} />
+        )}
+        {addingStaff && (
+          <AddStaffDialog t={t} onClose={() => setAddingStaff(false)} onAdded={(u) => setUsers((p) => [u, ...p])} />
         )}
         {pwFor && <SetPasswordDialog name={pwFor.name} onClose={() => setPwFor(null)} onSave={(pw) => setUserPassword(pwFor.id, pw)} />}
 
@@ -987,11 +1002,11 @@ function AdminPanel() {
           <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
             <div className="flex flex-col sm:flex-row sm:items-center gap-2 px-4 py-2.5 border-b border-gray-100 bg-slate-50/60">
               <div className="flex text-xs rounded-lg overflow-hidden border border-gray-200">
-                {(["all", "admin", "owner", "staff"] as const).map((r) => (
+                {(["all", "admin", "hv_staff", "owner", "staff"] as const).map((r) => (
                   <button key={r} onClick={() => setUserRoleFilter(r)}
                     className="px-2.5 py-1.5 capitalize border-r last:border-r-0 border-gray-200 transition font-medium"
                     style={userRoleFilter === r ? { background: LI_BLUE, color: "#fff" } : { background: "#fff", color: "#666" }}>
-                    {r === "all" ? t("common.all") : r === "admin" ? t("nav.admin") : r === "owner" ? t("admin.role_owner") : t("admin.role_staff")}
+                    {r === "all" ? t("common.all") : r === "admin" ? t("nav.admin") : r === "hv_staff" ? t("role.hv_staff") : r === "owner" ? t("admin.role_owner") : t("admin.role_staff")}
                   </button>
                 ))}
               </div>
@@ -1002,17 +1017,21 @@ function AdminPanel() {
                   className="pl-7 pr-3 py-1.5 text-xs border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-100 w-44" />
               </div>
               <span className="text-xs text-gray-400 shrink-0 font-medium">{filteredUsers.length} / {users.length}</span>
-              <button onClick={() => openCreateUser()} disabled={activeShops.length === 0}
+              {isAdmin && <button onClick={() => setAddingStaff(true)}
+                className="flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-lg border border-[#0a66c2] text-[#0a66c2] bg-white font-semibold transition shrink-0 hover:bg-blue-50">
+                <UserPlus size={12} /> {t("admin.add_staff")}
+              </button>}
+              {isAdmin && <button onClick={() => openCreateUser()} disabled={activeShops.length === 0}
                 title={activeShops.length === 0 ? t("admin.no_shops_available_title") : t("admin.register_new_shop_user_title")}
                 className="flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-lg text-white font-semibold transition disabled:opacity-40 shrink-0 shadow-sm hover:opacity-90"
                 style={{ background: LI_BLUE }}>
                 <UserPlus size={12} /> {t("admin.register_user")}
-              </button>
+              </button>}
             </div>
 
             {/* Header */}
             <div className="hidden sm:grid grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_6.5rem_7.5rem_15rem] gap-4 px-4 py-1.5 border-b border-gray-100" style={{ background: "#F9F8F6" }}>
-              {[t("common.user"), t("admin.shop_label"), t("admin.role_label"), t("admin.last_activity"), t("common.actions")].map((h) => (
+              {[t("common.user"), t("admin.shop_label"), t("admin.role_label"), t("admin.last_activity"), isAdmin ? t("common.actions") : ""].map((h) => (
                 <span key={h} className="text-[11px] font-semibold text-gray-400 uppercase tracking-wider">{h}</span>
               ))}
             </div>
@@ -1047,7 +1066,11 @@ function AdminPanel() {
                         </div>
                       </div>
                       <div className="min-w-0">
-                        {u.shop_name
+                        {u.shop_name && !isAdmin
+                          ? <p className="text-xs text-gray-600 truncate">{u.shop_name}</p>
+                          : u.role === HV_STAFF
+                          ? <p className="text-xs text-gray-600">Higoverse</p>
+                          : u.shop_name
                           ? <button onClick={() => u.shop_id && setDetailId(u.shop_id)} className="text-xs text-gray-600 truncate hover:text-[#0a66c2] hover:underline text-left max-w-full">{u.shop_name}</button>
                           : <p className="text-xs text-gray-300 italic">{t("admin.no_shop")}</p>}
                       </div>
@@ -1080,7 +1103,7 @@ function AdminPanel() {
                         <span className="text-xs text-gray-500 truncate">{u.is_active ? ago(u.last_active_at, t) : t("admin.status_inactive")}</span>
                       </div>
                       <div className="flex items-center gap-1 shrink-0">
-                        {!isMe ? (
+                        {!isAdmin ? null : !isMe ? (
                           <>
                             <button onClick={() => handleToggleUser(u.id)} disabled={busy}
                               className="flex items-center gap-0.5 text-xs px-2.5 py-1 rounded-full border border-gray-300 text-gray-600 hover:border-gray-400 font-medium transition disabled:opacity-40">
@@ -1125,7 +1148,7 @@ function AdminPanel() {
 
         {/* ══ TAX CLIENTS: Higoverse's own customers for tax filing ═════════ */}
         {tab === "clients" && (
-          <TaxClients t={t} shops={shops} onOpenCompany={setDetailId} initialQuery={params.get("tin") ?? ""}
+          <TaxClients t={t} isAdmin={isAdmin} shops={shops} onOpenCompany={setDetailId} initialQuery={params.get("tin") ?? ""}
             onRows={onTaxRows} />
         )}
 

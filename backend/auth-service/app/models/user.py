@@ -27,7 +27,8 @@ class User(Base):
     role_id = Column(UUID(as_uuid=True), ForeignKey("roles.id"), nullable=True)
 
     # Staff role: owner | manager | cashier | storekeeper | accountant.
-    # "admin" is a platform admin (shop_id is NULL). Legacy "customer" rows from
+    # "admin" is a platform admin and "hv_staff" a Higoverse employee
+    # (shop_id is NULL for both). Legacy "customer" rows from
     # the removed self-registration flow may still exist but can no longer log in.
     role = Column(String(50), default="owner")
 

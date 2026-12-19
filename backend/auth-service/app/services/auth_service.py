@@ -7,7 +7,7 @@ from fastapi import HTTPException
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
-from app.core.permissions import default_permissions
+from app.core.permissions import PLATFORM_ROLES, default_permissions
 from app.core.security import hash_password, verify_password, create_access_token
 from app.models.refresh_token import RefreshToken
 from app.models.shop import Shop
@@ -77,14 +77,14 @@ def login_user(db: Session, shop_db: Session, email: str, password: str) -> dict
     if not user.is_active:
         raise HTTPException(status_code=403, detail="This account is inactive. Contact your shop owner or platform administrator.")
 
-    # Platform admins have no shop and skip the shop-active gate.
-    if user.role != "admin":
+    # Higoverse's own people have no shop and skip the shop-active gate.
+    if user.role not in PLATFORM_ROLES:
         shop = shop_db.query(Shop).filter(Shop.id == user.shop_id).first() if user.shop_id else None
         if not shop or not shop.is_active:
             raise HTTPException(status_code=403, detail="This shop is not active. Contact your platform administrator.")
         return _issue_tokens(db, user, shop.layout or "retail")
 
-    # The platform admin may have the second step on: then a code is needed
+    # They may have the second step on: then a code is needed
     # before any token is issued (app/api/v1/mfa.py).
     from app.api.v1.mfa import required_for
     from app.core.mfa import make_ticket
@@ -119,7 +119,7 @@ def refresh_tokens(db: Session, shop_db: Session, raw_refresh_token: str) -> dic
         db.commit()
         raise HTTPException(status_code=401, detail="Invalid refresh token")
 
-    if user.role != "admin":
+    if user.role not in PLATFORM_ROLES:
         shop = shop_db.query(Shop).filter(Shop.id == user.shop_id).first() if user.shop_id else None
         if not shop or not shop.is_active:
             db.delete(record)
@@ -144,7 +144,7 @@ def refresh_tokens(db: Session, shop_db: Session, raw_refresh_token: str) -> dic
         # The device holds the newest token: the one before it can go.
         db.query(RefreshToken).filter(RefreshToken.replaced_by == record.id).delete()
 
-    layout = (shop.layout or "retail") if user.role != "admin" else "retail"
+    layout = (shop.layout or "retail") if user.role not in PLATFORM_ROLES else "retail"
     return _issue_tokens(db, user, layout, rotated=record)
 
 
@@ -161,7 +161,7 @@ def revoke_all_sessions(db: Session, user_id) -> None:
 
 def issue_tokens(db: Session, shop_db: Session, user: User) -> dict:
     """A new session for [user] (as at sign-in)."""
-    if user.role == "admin":
+    if user.role in PLATFORM_ROLES:
         return _issue_tokens(db, user)
     shop = shop_db.query(Shop).filter(Shop.id == user.shop_id).first() if user.shop_id else None
     return _issue_tokens(db, user, (shop.layout or "retail") if shop else "retail")

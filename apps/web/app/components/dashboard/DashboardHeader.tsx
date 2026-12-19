@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { useState, useRef, useEffect } from "react";
 import { useLanguage } from "@/lib/language-context";
 import { useAuth } from "@/lib/auth-context";
+import { isPlatformRole } from "@/lib/auth";
 import { useShop } from "@/lib/shop-context";
 import { useAppTheme, useThemePref } from "@/lib/theme";
 import { LANGUAGES } from "@/lib/i18n";
@@ -116,7 +117,7 @@ export default function DashboardHeader({ loading = false }: { loading?: boolean
   const canUseLedger = useCanUseLedger();
   // The platform admin gets a frame of their own: no business menus at all.
   // Known as soon as the user is (an admin has no business to wait for).
-  if (ready && user?.role === "admin") return <AdminChrome />;
+  if (ready && isPlatformRole(user?.role)) return <AdminChrome />;
   /** The logo: Home, or the top of Home when already there (as on Facebook). */
   const goHome = (e: React.MouseEvent) => {
     if (pathname !== "/") return;
