@@ -9,6 +9,8 @@ ADMIN_PERMISSIONS = [
 #             a read-only list of the system's users, nothing else.
 HV_STAFF = "hv_staff"
 PLATFORM_ROLES = {"admin", HV_STAFF}
+# Given by the admin to one employee at a time: changing a tax client's details.
+EDIT_CLIENTS = "clients.edit"
 
 # Default permission slugs granted to each staff role at creation time.
 ROLE_PERMISSIONS: dict[str, list[str]] = {

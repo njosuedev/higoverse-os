@@ -9,7 +9,7 @@ import { toAdminTab } from "@/lib/admin-nav";
 import { isPlatformRole } from "@/lib/auth";
 import {
   getAdminStats, getAdminShops, getAdminUsers, getAdminInsights, getTaxClients,
-  toggleShop, deleteShop, updateShop, verifyShopEmail, toggleUser, updateUserRole, setUserPassword, deleteUser, createShop, createShopUser,
+  canEditClients, toggleShop, deleteShop, updateShop, verifyShopEmail, toggleUser, updateUserRole, setUserPassword, deleteUser, createShop, createShopUser,
   STAFF_ROLES, type AdminStats, type AdminShop, type AdminUser, type CreateShopPayload, type CreateShopUserPayload, type StaffRole,
   type AdminInsights, type CompanyHealth, COMPANY_HEALTH,
 } from "@/lib/admin-api";
@@ -592,7 +592,7 @@ function AdminPanel() {
       <main className="max-w-6xl mx-auto px-3 sm:px-4 py-2.5 sm:py-3 space-y-3">
         {editingUser && (
           <EditUserDialog user={editingUser} t={t} onClose={() => setEditingUser(null)}
-            onSaved={(u) => { setUsers((p) => p.map((x) => x.id === u.id ? u : x)); setEditingUser(null); }} />
+            onSaved={(u) => { setUsers((p) => p.map((x) => x.id === u.id ? { ...x, ...u, last_active_at: x.last_active_at } : x)); setEditingUser(null); }} />
         )}
         {detailShop && (
           <CompanyDetail shop={detailShop} insight={insightOf.get(detailShop.id)} months={insights?.months ?? []}
@@ -1084,6 +1084,7 @@ function AdminPanel() {
                           ? <>
                               <p className="text-xs text-gray-600 truncate">Higoverse{u.job_title ? ` · ${u.job_title}` : ""}</p>
                               {u.phone && <a href={`tel:${u.phone}`} className="text-[11px] text-gray-400 hover:text-[#0a66c2]">{prettyPhone(u.phone)}</a>}
+                              {isAdmin && u.role !== "admin" && canEditClients(u) && <p className="flex items-center gap-1 text-[11px] text-gray-500"><Pencil size={9} /> {t("perm.edit_clients")}</p>}
                             </>
                           : u.shop_name
                           ? <button onClick={() => u.shop_id && setDetailId(u.shop_id)} className="text-xs text-gray-600 truncate hover:text-[#0a66c2] hover:underline text-left max-w-full">{u.shop_name}</button>
@@ -1163,7 +1164,7 @@ function AdminPanel() {
 
         {/* ══ TAX CLIENTS: Higoverse's own customers for tax filing ═════════ */}
         {tab === "clients" && (
-          <TaxClients t={t} isAdmin={isAdmin} shops={shops} onOpenCompany={setDetailId} initialQuery={params.get("tin") ?? ""}
+          <TaxClients t={t} isAdmin={isAdmin} canEdit={isAdmin || canEditClients(users.find((u) => u.id === user.id))} shops={shops} onOpenCompany={setDetailId} initialQuery={params.get("tin") ?? ""}
             onRows={onTaxRows} />
         )}
 

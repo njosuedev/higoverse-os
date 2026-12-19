@@ -1,7 +1,8 @@
 """Higoverse's tax clients: the companies and people whose taxes we file.
 
-The platform admin, and Higoverse's staff: they see, add and edit clients, but
-never the agreed fees, and they can't import or delete. Kept in the auth database, apart from every company's
+The platform admin, and Higoverse's staff: they see and add clients, and edit
+them if the admin allowed it, but never the agreed fees; they can't import or
+delete. Kept in the auth database, apart from every company's
 own data; adding, editing or deleting one is noted in the admin activity log.
 """
 import uuid as _uuid
@@ -13,7 +14,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy.orm import Session
 
-from app.api.v1.admin import _audit, require_admin, require_platform
+from app.api.v1.admin import _audit, require_admin, require_client_editor, require_platform
 from app.core.company import clean_phone, clean_tin
 from app.db.deps import get_db
 from app.models.tax_client import TaxClient
@@ -200,7 +201,7 @@ def import_tax_clients(body: TaxClientImport, db: Session = Depends(get_db), adm
 
 
 @router.patch("/tax-clients/{client_id}")
-def update_tax_client(client_id: str, body: TaxClientPatch, db: Session = Depends(get_db), me: User = Depends(require_platform)):
+def update_tax_client(client_id: str, body: TaxClientPatch, db: Session = Depends(get_db), me: User = Depends(require_client_editor)):
     c = _get(db, client_id)
     changes = _allowed(me, body.model_dump(exclude_unset=True))
     if "name" in changes and not changes["name"]:

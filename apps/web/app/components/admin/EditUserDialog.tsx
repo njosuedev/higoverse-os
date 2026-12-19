@@ -2,15 +2,18 @@
 
 import { useState } from "react";
 import { Pencil, X } from "lucide-react";
-import { updateUser, type AdminUser } from "@/lib/admin-api";
+import { canEditClients, updateUser, type AdminUser } from "@/lib/admin-api";
+import { HV_STAFF } from "@/lib/auth";
 import Spinner from "@/app/components/ui/Spinner";
 
-/** Corrects a user's name or email (their role and company are set elsewhere). */
+/** Corrects a user's name or email (their role and company are set elsewhere),
+ *  and says whether one of Higoverse's employees may edit tax clients. */
 export default function EditUserDialog({ user, t, onClose, onSaved }: {
   user: AdminUser; t: (k: string) => string; onClose: () => void; onSaved: (u: AdminUser) => void;
 }) {
   const [name, setName] = useState(user.name ?? "");
   const [email, setEmail] = useState(user.email);
+  const [canEdit, setCanEdit] = useState(canEditClients(user));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -20,9 +23,10 @@ export default function EditUserDialog({ user, t, onClose, onSaved }: {
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(clean)) return setError(t("admin.err_email_required"));
     setBusy(true); setError("");
     try {
-      const payload: { name?: string | null; email?: string } = {};
+      const payload: { name?: string | null; email?: string; can_edit_clients?: boolean } = {};
       if (name.trim() !== (user.name ?? "")) payload.name = name.trim() || null;
       if (clean.toLowerCase() !== user.email.toLowerCase()) payload.email = clean;
+      if (user.role === HV_STAFF && canEdit !== canEditClients(user)) payload.can_edit_clients = canEdit;
       onSaved(Object.keys(payload).length ? await updateUser(user.id, payload) : user);
     } catch (err) {
       setError(err instanceof Error ? err.message : t("admin.err_generic"));
@@ -49,6 +53,13 @@ export default function EditUserDialog({ user, t, onClose, onSaved }: {
             <span className="mb-1 block text-xs font-semibold text-slate-600">{t("common.email")}</span>
             <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} className={input} />
           </label>
+          {user.role === HV_STAFF && <label className="flex cursor-pointer items-start gap-2.5 rounded-lg border border-slate-200 px-3 py-2.5">
+            <input type="checkbox" checked={canEdit} onChange={(e) => setCanEdit(e.target.checked)} className="mt-0.5 h-4 w-4 shrink-0 accent-[#0a66c2]" />
+            <span>
+              <span className="block text-sm font-medium text-slate-800">{t("perm.edit_clients")}</span>
+              <span className="block text-xs text-slate-500">{t("perm.edit_clients_hint")}</span>
+            </span>
+          </label>}
         </div>
         <div className="flex justify-end gap-2 border-t border-slate-100 px-4 py-3">
           <button type="button" onClick={onClose} className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50">

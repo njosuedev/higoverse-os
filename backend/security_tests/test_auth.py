@@ -904,9 +904,9 @@ def test_changes_are_recorded_by_the_server(client):
 
 # ── Higoverse's own staff: tax clients and a read-only list of users ─────────
 
-def _hv_staff(client, h):
+def _hv_staff(client, h, edit=True):
     email = f"hv-{uuid.uuid4().hex[:8]}@sectest.example.com"
-    r = client.post("/api/v1/admin/staff", headers=h, json={"name": " Test  Staff ", "email": email, "password": PASSWORD})
+    r = client.post("/api/v1/admin/staff", headers=h, json={"name": " Test  Staff ", "email": email, "password": PASSWORD, "can_edit_clients": edit})
     assert r.status_code == 201, r.text[:200]
     d = r.json()["data"]
     assert d["role"] == "hv_staff" and d["shop_id"] is None and d["name"] == "Test Staff"
@@ -1118,3 +1118,34 @@ def test_tax_work_done_by_month(client):
     # Deleting the client takes its marks along.
     assert client.delete(f"{base}/{cid}", headers=h).status_code == 200
     assert row() is None
+
+
+def test_only_allowed_staff_edit_tax_clients(client):
+    h = _admin_h(client)
+    uid, email = _hv_staff(client, h, edit=False)
+    s = auth(_tokens(client, email)[0])
+    base = "/api/v1/admin/tax-clients"
+    cid = client.post(base, headers=s, json={"name": "Guarded", "tax_types": ["vat"]}).json()["data"]["id"]
+
+    def edit():
+        return client.patch(f"{base}/{cid}", headers=s, json={"delegate": uuid.uuid4().hex}).status_code
+
+    assert edit() == 403
+    # Marking taxes done is their work, not an edit.
+    assert client.put(f"{base}/{cid}/done", headers=s, json={"month": "2026-12", "done": True}).status_code == 200
+    # Nobody gives it to themselves.
+    url = f"/api/v1/admin/users/{uid}"
+    assert client.patch(url, headers=s, json={"can_edit_clients": True}).status_code == 403
+    client.put("/api/v1/admin/profile", headers=s, json={"name": "A", "permissions": ["clients.edit"], "can_edit_clients": True})
+    assert edit() == 403
+    # The admin gives it and takes it back: at once, without signing in again.
+    r = client.patch(url, headers=h, json={"can_edit_clients": True})
+    assert r.status_code == 200 and r.json()["data"]["permissions"] == ["clients.edit"]
+    assert edit() == 200
+    client.patch(url, headers=h, json={"name": "Renamed"})
+    assert edit() == 200
+    assert client.patch(url, headers=h, json={"can_edit_clients": False}).json()["data"]["permissions"] == []
+    assert edit() == 403
+    _, owner = _company()
+    oid = next(u["id"] for u in client.get("/api/v1/admin/users", headers=h).json()["data"] if u["email"] == owner)
+    assert client.patch(f"/api/v1/admin/users/{oid}", headers=h, json={"can_edit_clients": True}).status_code == 422

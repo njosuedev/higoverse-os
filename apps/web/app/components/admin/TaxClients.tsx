@@ -235,10 +235,12 @@ function ImportDialog({ t, onClose, onDone }: { t: T; onClose: () => void; onDon
 }
 
 /** Higoverse's own tax clients: who they are, who we deal with, how to reach them. */
-export default function TaxClients({ t, shops, onOpenCompany, onRows, initialQuery = "", isAdmin = true }: {
+export default function TaxClients({ t, shops, onOpenCompany, onRows, initialQuery = "", isAdmin = true, canEdit = isAdmin }: {
   t: T; shops: AdminShop[];
-  /** False for a Higoverse employee: they see, add and edit clients, without fees, contracts, income, import, export or delete. */
+  /** False for a Higoverse employee: they see and add clients, without fees, contracts, income, import, export or delete. */
   isAdmin?: boolean;
+  /** Whether they may change a client (the server checks it too). */
+  canEdit?: boolean;
   /** Opens a company's details (a client whose TIN is on Higoverse). */
   onOpenCompany: (shopId: string) => void;
   /** The list as it now stands, so the Companies tab can mark tax clients. */
@@ -516,7 +518,7 @@ export default function TaxClients({ t, shops, onOpenCompany, onRows, initialQue
                           );
                         })}
                       </span>
-                    ) : (
+                    ) : !canEdit ? <span className="text-gray-400">-</span> : (
                       <button onClick={() => setEditing(r)} className="whitespace-nowrap text-[11px] font-semibold text-[#0a66c2] hover:underline">+ {t("clients.add_taxes")}</button>
                     )}
                   </td>
@@ -578,8 +580,8 @@ export default function TaxClients({ t, shops, onOpenCompany, onRows, initialQue
                       <span className="flex items-center justify-end gap-1">
                         {isAdmin && <button onClick={() => setContractsOf(r)} title={t("contract.title")} aria-label={`${t("contract.title")} ${r.name}`}
                           className="rounded-md p-1.5 text-gray-400 hover:bg-blue-50 hover:text-[#0a66c2]"><FileSignature size={13} /></button>}
-                        <button onClick={() => setEditing(r)} aria-label={`${t("common.edit")} ${r.name}`}
-                          className="rounded-md p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-700"><Pencil size={13} /></button>
+                        {canEdit && <button onClick={() => setEditing(r)} aria-label={`${t("common.edit")} ${r.name}`}
+                          className="rounded-md p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-700"><Pencil size={13} /></button>}
                         {isAdmin && <button onClick={() => setConfirmId(r.id)} aria-label={`${t("common.delete")} ${r.name}`}
                           className="rounded-md p-1.5 text-gray-400 hover:bg-red-50 hover:text-red-600">
                           {deleting === r.id ? <Spinner size={13} /> : <Trash2 size={13} />}

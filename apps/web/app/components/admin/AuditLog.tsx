@@ -32,6 +32,8 @@ export function actionLabel(e: AuditEntry, t: (k: string) => string): string {
     s += `: ${t(`role.${d.from}`)} → ${t(`role.${d.to}`)}`;
   } else if ((e.action === "shop.edit" || e.action === "client.edit") && Array.isArray(d.fields)) {
     s += ` (${(d.fields as string[]).map((f) => t(`audit.field_${f}`).startsWith("audit.") ? f : t(`audit.field_${f}`)).join(", ")})`;
+  } else if (e.action === "user.edit" && d.can_edit_clients) {
+    s += ` (${t((d.can_edit_clients as { to?: boolean }).to ? "perm.edit_clients" : "perm.edit_clients_off")})`;
   } else if (e.action === "user.create" && typeof d.role === "string") {
     s += ` · ${t(`role.${d.role}`)}${typeof d.shop === "string" ? ` · ${d.shop}` : ""}`;
   }

@@ -196,8 +196,14 @@ export async function saveMyProfile(changes: Partial<Pick<HvProfile, "name" | "j
   return (await adminRequest("/api/v1/admin/profile", { method: "PUT", body: JSON.stringify(changes) })).data;
 }
 
+/** Whether this Higoverse person may change tax clients: the admin, or an
+ *  employee the admin allowed (EDIT_CLIENTS in auth-service core/permissions.py). */
+export function canEditClients(u: Pick<AdminUser, "role" | "permissions"> | undefined): boolean {
+  return u?.role === "admin" || (u?.role === "hv_staff" && !!u.permissions?.includes("clients.edit"));
+}
+
 /** Adds one of Higoverse's own employees (role hv_staff, no company). */
-export async function createHvStaff(payload: { name: string; email: string; password: string }): Promise<AdminUser> {
+export async function createHvStaff(payload: { name: string; email: string; password: string; can_edit_clients?: boolean }): Promise<AdminUser> {
   const res = await adminRequest("/api/v1/admin/staff", { method: "POST", body: JSON.stringify(payload) });
   return res?.data;
 }
@@ -228,7 +234,7 @@ export async function deleteUser(userId: string): Promise<void> {
 }
 
 /** A user's name or email (nothing else). */
-export async function updateUser(userId: string, payload: { name?: string | null; email?: string }): Promise<AdminUser> {
+export async function updateUser(userId: string, payload: { name?: string | null; email?: string; can_edit_clients?: boolean }): Promise<AdminUser> {
   const res = await adminRequest(`/api/v1/admin/users/${userId}`, {
     method: "PATCH",
     body: JSON.stringify(payload),

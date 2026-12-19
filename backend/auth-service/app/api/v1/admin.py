@@ -9,7 +9,7 @@ from sqlalchemy import case, func, text
 from sqlalchemy.orm import Session
 
 from app.core.auth_bearer import get_current_user
-from app.core.permissions import HV_STAFF, PLATFORM_ROLES, default_permissions
+from app.core.permissions import EDIT_CLIENTS, HV_STAFF, PLATFORM_ROLES, default_permissions
 from app.core.security import hash_password
 from app.services.auth_service import revoke_all_sessions
 from app.services import admin_insights
@@ -49,6 +49,13 @@ def require_platform(current_user=Depends(get_current_user)):
     if current_user.role not in PLATFORM_ROLES or not current_user.is_active:
         raise HTTPException(status_code=403, detail="Admin access required")
     return current_user
+
+
+def require_client_editor(me: User = Depends(require_platform)):
+    """The admin, or an employee the admin allowed to change tax clients."""
+    if me.role != "admin" and EDIT_CLIENTS not in (me.permissions or []):
+        raise HTTPException(status_code=403, detail="You are not allowed to edit tax clients. Ask the admin.")
+    return me
 
 
 def _audit(db: Session, admin: User, action: str, target_type: str, target_id, label: str | None, **detail):
@@ -515,7 +522,7 @@ def admin_create_staff(
         raise HTTPException(status_code=400, detail="An account with this email already exists")
     user = User(
         name=name, email=payload.email, password_hash=hash_password(payload.password),
-        shop_id=None, role=HV_STAFF, permissions=default_permissions(HV_STAFF), is_active=True,
+        shop_id=None, role=HV_STAFF, permissions=[EDIT_CLIENTS] if payload.can_edit_clients else [], is_active=True,
     )
     db.add(user)
     db.flush()
@@ -529,6 +536,8 @@ def admin_create_staff(
 class AdminUserPatch(BaseModel):
     email: Optional[EmailStr] = None
     name: Optional[str] = Field(None, max_length=255)
+    # Higoverse's employees only: may they change tax clients?
+    can_edit_clients: Optional[bool] = None
 
 
 # ── Update a user's name or email ─────────────────────────
@@ -544,6 +553,9 @@ def admin_patch_user(
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
     changes = payload.model_dump(exclude_unset=True)
+    can_edit = changes.pop("can_edit_clients", None)
+    if can_edit is not None and user.role != HV_STAFF:
+        raise HTTPException(status_code=422, detail="Only Higoverse's employees have this permission")
     if changes.get("email") and changes["email"].lower() != (user.email or "").lower():
         taken = db.query(User).filter(func.lower(User.email) == changes["email"].lower(), User.id != user.id).first()
         if taken:
@@ -554,6 +566,10 @@ def admin_patch_user(
     for field, value in changes.items():
         setattr(user, field, value)
     changed = {k: {"from": before[k], "to": v} for k, v in changes.items() if before[k] != v}
+    could = EDIT_CLIENTS in (user.permissions or [])
+    if can_edit is not None and can_edit != could:
+        user.permissions = [p for p in user.permissions or [] if p != EDIT_CLIENTS] + ([EDIT_CLIENTS] if can_edit else [])
+        changed["can_edit_clients"] = {"from": could, "to": can_edit}
     if changed:
         _audit(db, admin, "user.edit", "user", user.id, user.email, **changed)
     db.commit()
