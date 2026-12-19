@@ -23,3 +23,7 @@ backend/security_tests/.pytest_cache/
 .deployed-commit
 .autodeploy-tried
 apps/web/.next-prev/
+# The second build folder and which one is live (deploy/build-web.sh)
+apps/web/.next-b/
+apps/web/.dist-dir
+apps/web/.dist-dir.new

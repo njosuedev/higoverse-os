@@ -10,7 +10,7 @@ export default function GlobalError({ error }: { error: Error & { digest?: strin
   // Decided once, as the page appears: a reload is coming, so show nothing.
   const [reloading] = useState(() => chunkReloadDue(error));
   useEffect(() => {
-    if (reloading) reloadForChunkError();
+    if (reloading) void reloadForChunkError();
     else console.error(error);
   }, [error, reloading]);
   return (

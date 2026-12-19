@@ -11,8 +11,9 @@
 # Backend schema changes need nothing: each service adds its new columns on
 # start (the _MIGRATIONS lists in app/main.py).
 #
-# If the website build fails, the previous build is put back and kept
-# running: a failed deploy never takes higoverse.com down.
+# The website is built in a spare folder while the current one keeps running
+# (deploy/build-web.sh); if the build or the new version fails, the previous
+# one stays or comes back. A deploy never takes higoverse.com down.
 #
 # The whole script is one { } block, so bash reads it all before running:
 # the pull below may replace this very file.
@@ -70,20 +71,17 @@ if changed apps/web; then
     npm install --no-audit --no-fund
     git -C "$REPO" checkout -- apps/web/package-lock.json 2>/dev/null || true
   fi
-  echo "== web: building (a few minutes on this box)"
-  # next build clears .next first: keep a copy to put back if it fails.
-  rm -rf .next-prev
-  [ -d .next ] && cp -a .next .next-prev
-  if NODE_OPTIONS="--max-old-space-size=1536" npm run build; then
-    rm -rf .next-prev
+  # Built beside the running site, then switched to (deploy/build-web.sh):
+  # people keep working during the build.
+  WEB_BEFORE=$(cat .dist-dir 2>/dev/null || echo .next)
+  if bash "$REPO/deploy/build-web.sh"; then
+    echo "== web: restarting"
+    systemctl restart higoverse-web
+    WEB_SWITCHED=1
   else
-    echo "== web: BUILD FAILED, putting the previous version back"
-    rm -rf .next
-    [ -d .next-prev ] && mv .next-prev .next
+    echo "== web: BUILD FAILED, the site stays on the version it runs"
     WEB_BUILD_FAILED=1
   fi
-  echo "== web: restarting"
-  systemctl restart higoverse-web
   cd "$REPO"
 fi
 
@@ -103,13 +101,25 @@ for sp in auth-service:8000 product-service:8001 supplier-service:8002 sale-serv
   done
   if [ $ok = 1 ]; then echo "  $s: ok"; else echo "  $s: FAILED"; fail=1; fi
 done
-code=000
-for _ in 1 2 3 4 5 6; do
-  code=$(curl -s -o /dev/null -m 10 -w '%{http_code}' http://127.0.0.1:3000/ || true)
-  case "$code" in 2??|3??) break;; esac
-  sleep 5
-done
-if [ "${code#[23]}" != "$code" ]; then echo "  web: ok"; else echo "  web: FAILED ($code)"; fail=1; fi
+web_ok() {
+  code=000
+  for _ in 1 2 3 4 5 6; do
+    code=$(curl -s -o /dev/null -m 10 -w '%{http_code}' http://127.0.0.1:3000/login || true)
+    [ "$code" = 200 ] && return 0
+    sleep 5
+  done
+  return 1
+}
+if web_ok; then echo "  web: ok"; else
+  echo "  web: FAILED ($code)"; fail=1
+  if [ "${WEB_SWITCHED:-0}" = 1 ] && [ -s "apps/web/$WEB_BEFORE/BUILD_ID" ]; then
+    echo "== web: going back to the version before"
+    echo "$WEB_BEFORE" > apps/web/.dist-dir
+    systemctl restart higoverse-web
+    sleep 3
+    if web_ok; then echo "  web: ok (previous version)"; else echo "  web: FAILED ($code)"; fi
+  fi
+fi
 
 if [ $fail = 1 ]; then
   echo

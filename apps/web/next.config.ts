@@ -1,4 +1,5 @@
 import { execSync } from "node:child_process";
+import { readFileSync } from "node:fs";
 import path from "node:path";
 import type { NextConfig } from "next";
 
@@ -23,9 +24,22 @@ function buildId(): string {
 }
 const BUILD_ID = buildId();
 
+// The folder this version is built into or runs from. On the server there are
+// two, and .dist-dir names the live one, so a build never empties the folder
+// the site is running from (deploy/build-web.sh). Everywhere else: .next.
+function distDir(): string {
+  if (process.env.HGV_DIST_DIR) return process.env.HGV_DIST_DIR;
+  try {
+    return readFileSync(path.join(appRoot, ".dist-dir"), "utf8").trim() || ".next";
+  } catch {
+    return ".next";
+  }
+}
+
 const nextConfig: NextConfig = {
   turbopack: { root: appRoot },
   outputFileTracingRoot: appRoot,
+  distDir: distDir(),
 
   generateBuildId: async () => BUILD_ID,
   deploymentId: BUILD_ID,

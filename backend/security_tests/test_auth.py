@@ -1033,3 +1033,48 @@ def test_staff_set_their_own_profile(client):
     assert client.get(url, headers=auth(_tokens(client, owner)[0])).status_code == 403
     # An employee with a profile can still be deleted.
     assert client.delete(f"/api/v1/admin/users/{uid}", headers=h).status_code == 200
+
+
+def test_an_employee_who_signed_in_can_be_removed(client):
+    """It failed with a server error: their sessions still pointed at them."""
+    _, owner = _company()
+    h = auth(_tokens(client, owner)[0])
+    emp, emp_email = _staff(client, _tokens(client, owner)[0])
+    _staff_tokens(client, emp_email)
+    r = client.delete(f"/api/v1/team/{emp}", headers=h)
+    assert r.status_code == 200, r.text[:200]
+    assert client.delete(f"/api/v1/team/{emp}", headers=h).status_code == 404
+
+
+def test_reset_email_survives_a_dropped_connection(client, monkeypatch):
+    import smtplib
+    from app.utils import email
+    sent, calls = [], []
+
+    class Server:
+        def __enter__(self): return self
+        def __exit__(self, *a): return False
+        def sendmail(self, *a): sent.append(a)
+
+    def flaky():
+        calls.append(1)
+        if len(calls) < 3:
+            raise smtplib.SMTPServerDisconnected("Connection unexpectedly closed")
+        return Server()
+
+    monkeypatch.setattr(email.settings, "SMTP_USER", "x@sectest.example.com")
+    monkeypatch.setattr(email.settings, "SMTP_PASS", "x")
+    monkeypatch.setattr(email.time, "sleep", lambda s: None)
+    monkeypatch.setattr(email, "_connect", flaky)
+    email.send_otp_email("y@sectest.example.com", "123456")
+    assert len(sent) == 1 and len(calls) == 3
+
+    # A refused password is not tried again.
+    def refused():
+        calls.append(1)
+        raise smtplib.SMTPAuthenticationError(535, b"no")
+    calls.clear()
+    monkeypatch.setattr(email, "_connect", refused)
+    with pytest.raises(smtplib.SMTPAuthenticationError):
+        email.send_otp_email("y@sectest.example.com", "123456")
+    assert len(calls) == 1

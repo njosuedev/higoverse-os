@@ -1,10 +1,14 @@
+import logging
 import smtplib
+import time
 from datetime import datetime, timezone
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
 from html import escape
 
 from app.core.config import settings
+
+logger = logging.getLogger("auth-service")
 
 LOGO_URL = "https://higoverse.com/higoverse-logo.png"
 BRAND    = "#0a66c2"
@@ -122,16 +126,37 @@ def send_otp_email(to_email: str, otp: str) -> None:
     msg.attach(MIMEText(_reset_text(to_email, otp), "plain", "utf-8"))
     msg.attach(MIMEText(_reset_html(to_email, otp), "html", "utf-8"))
 
+    # Gmail now and then drops a connection before taking the email: try again.
+    # Not after a refusal (wrong password, unknown address), which stays refused,
+    # and not once the message was handed over, so nobody gets it twice.
+    for attempt in range(3):
+        try:
+            server = _connect()
+            break
+        except (smtplib.SMTPServerDisconnected, OSError) as e:
+            if isinstance(e, smtplib.SMTPResponseException) and e.smtp_code >= 500 or attempt == 2:
+                raise
+            logger.warning("mail server dropped the connection, trying again: %s", e)
+            time.sleep(attempt + 1)
+    with server:
+        server.sendmail(settings.SMTP_USER, [to_email], msg.as_string())
+
+
+def _connect() -> smtplib.SMTP:
+    """A signed-in connection to the mail server."""
     # Port 465 talks TLS from the start; 587 (Gmail's default) upgrades with STARTTLS.
     # The timeout keeps a slow mail server from holding the request open.
     if settings.SMTP_PORT == 465:
-        server = smtplib.SMTP_SSL(settings.SMTP_HOST, settings.SMTP_PORT, timeout=20)
+        server = smtplib.SMTP_SSL(settings.SMTP_HOST, settings.SMTP_PORT, timeout=10)
     else:
-        server = smtplib.SMTP(settings.SMTP_HOST, settings.SMTP_PORT, timeout=20)
-    with server:
+        server = smtplib.SMTP(settings.SMTP_HOST, settings.SMTP_PORT, timeout=10)
+    try:
         if settings.SMTP_PORT != 465:
             server.ehlo()
             server.starttls()
             server.ehlo()
         server.login(settings.SMTP_USER, settings.SMTP_PASS)
-        server.sendmail(settings.SMTP_USER, [to_email], msg.as_string())
+    except Exception:
+        server.close()
+        raise
+    return server

@@ -5,6 +5,7 @@ import { AlertTriangle, ArrowLeft, Home, RotateCw, WifiOff } from "lucide-react"
 import { useLanguage } from "@/lib/language-context";
 import { chunkReloadDue, reloadForChunkError } from "@/lib/chunk-error";
 import { checkNow, useConnection } from "@/lib/connection";
+import Spinner from "@/app/components/ui/Spinner";
 
 /** Back to the previous page; opened straight on this page (no history, or
  *  from another site), go to the dashboard instead of doing nothing. */
@@ -26,7 +27,7 @@ function goBack() {
 export default function PageError({ error }: { error: Error & { digest?: string }; reset: () => void }) {
   const { t } = useLanguage();
   const offline = useConnection() === "offline";
-  // Decided once, as the page appears: a reload is coming, so show nothing.
+  // Decided once, as the page appears: a reload is coming, so no message.
   const [reloading] = useState(() => chunkReloadDue(error));
   const wasOffline = useRef(false);
 
@@ -39,11 +40,11 @@ export default function PageError({ error }: { error: Error & { digest?: string 
   useEffect(() => {
     if (offline) { wasOffline.current = true; return; }
     // Reloading while offline would only show the browser's own error page.
-    if (reloading) reloadForChunkError();
+    if (reloading) void reloadForChunkError();
     else if (wasOffline.current) window.location.reload();
   }, [offline, reloading]);
 
-  if (reloading && !offline) return <div className="min-h-[60dvh]" aria-busy="true" />;
+  if (reloading && !offline) return <div className="flex min-h-[60dvh] items-center justify-center text-text-muted" aria-busy="true"><Spinner size={22} /></div>;
   const Icon = offline ? WifiOff : AlertTriangle;
   const btn = "inline-flex items-center justify-center gap-2 rounded-press px-4 py-2.5 text-sm font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink/40";
   return (

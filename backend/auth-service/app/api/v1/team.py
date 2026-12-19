@@ -19,6 +19,7 @@ from app.core.permissions import default_permissions
 from app.core.security import hash_password
 from app.services.auth_service import revoke_all_sessions
 from app.db.deps import get_db
+from app.models.refresh_token import RefreshToken
 from app.models.user import User
 
 logger = logging.getLogger("auth-service")
@@ -157,6 +158,10 @@ def set_employee_password(user_id: str, payload: NewPassword, db: Session = Depe
 def remove_employee(user_id: str, db: Session = Depends(get_db), me: User = Depends(get_current_user)):
     _require_manager(me)
     u = _employee_or_404(db, _my_shop(me), user_id)
+    # Their sessions go first (refresh_tokens.user_id → users.id): removing
+    # an employee who had ever signed in failed with a server error.
+    db.query(RefreshToken).filter(RefreshToken.user_id == u.id).delete(synchronize_session=False)
     db.delete(u)
     db.commit()
+    logger.warning("security: employee removed user=%s by=%s", u.id, me.id)
     return {"success": True, "message": "Employee removed"}

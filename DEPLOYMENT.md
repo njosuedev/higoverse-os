@@ -728,7 +728,9 @@ admin's second step, nothing else):
 **Automatic deploys (since 2026-12-15).** `higoverse-autodeploy.timer` checks
 GitHub every 2 minutes and runs `deploy/update.sh` for any new commit on
 `main` (`deploy/autodeploy.sh`). Pushing is deploying. Each commit is tried
-once; if the website build fails, the previous build stays online. Log:
+once; the website is built in a spare folder (`.next` / `.next-b`, the live one
+is named in `apps/web/.dist-dir`), so the site keeps working during a deploy,
+and if the build fails the previous one stays online. Log:
 `/var/log/higoverse-deploy.log`. Live version: `https://higoverse.com/api/version`.
 Set up once with
 `cd /root/projects/higoverse && git fetch -q origin main && git show origin/main:deploy/install-autodeploy.sh | bash`;
@@ -755,7 +757,7 @@ systemctl restart higoverse-<svc>
 # Frontend, if apps/web changed:
 cd apps/web
 npm install                          # only if package.json changed
-NODE_OPTIONS="--max-old-space-size=1536" npm run build
+../../deploy/build-web.sh            # never `npm run build` here: it empties the folder the live site runs from
 systemctl restart higoverse-web
 ```
 
