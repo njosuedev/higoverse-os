@@ -11,6 +11,10 @@ export const LANGUAGES: { code: Lang; label: string; flag: string }[] = [
 const dict: Record<Lang, Record<string, string>> = {
   // ─── ENGLISH ─────────────────────────────────────────────
   en: {
+    "pos.title": "Point of sale",
+    "pos.search": "Search an item to sell…",
+    "pos.empty": "Search an item above to start a sale.",
+    "pos.recorded": "Sale recorded",
     "search.short": "Search…",
     "chat.emoji": "Emoji",
     "chat.emoji_search": "Search emoji",
@@ -2986,6 +2990,10 @@ const dict: Record<Lang, Record<string, string>> = {
 
   // ─── KINYARWANDA ─────────────────────────────────────────
   rw: {
+    "pos.title": "Aho bagurishiriza",
+    "pos.search": "Shakisha icyo ugurisha…",
+    "pos.empty": "Shakisha igicuruzwa hejuru utangire kugurisha.",
+    "pos.recorded": "Igurisha ryanditswe",
     "search.short": "Shakisha…",
     "chat.emoji": "Emoji",
     "chat.emoji_search": "Shaka emoji",
@@ -5941,6 +5949,10 @@ const dict: Record<Lang, Record<string, string>> = {
 
   // ─── FRANÇAIS ────────────────────────────────────────────
   fr: {
+    "pos.title": "Point de vente",
+    "pos.search": "Chercher un article à vendre…",
+    "pos.empty": "Cherchez un article ci-dessus pour commencer une vente.",
+    "pos.recorded": "Vente enregistrée",
     "search.short": "Rechercher…",
     "chat.emoji": "Emoji",
     "chat.emoji_search": "Rechercher un emoji",
@@ -8899,6 +8911,10 @@ const dict: Record<Lang, Record<string, string>> = {
 
   // ─── KISWAHILI ───────────────────────────────────────────
   sw: {
+    "pos.title": "Sehemu ya mauzo",
+    "pos.search": "Tafuta bidhaa ya kuuza…",
+    "pos.empty": "Tafuta bidhaa hapo juu kuanza mauzo.",
+    "pos.recorded": "Mauzo yamerekodiwa",
     "search.short": "Tafuta…",
     "chat.emoji": "Emoji",
     "chat.emoji_search": "Tafuta emoji",
@@ -11512,6 +11528,10 @@ const dict: Record<Lang, Record<string, string>> = {
 
   // ─── 中文（简体） ────────────────────────────────────────
   zh: {
+    "pos.title": "收银台",
+    "pos.search": "搜索要销售的商品…",
+    "pos.empty": "在上方搜索商品即可开始销售。",
+    "pos.recorded": "销售已记录",
     "search.short": "搜索…",
     "chat.emoji": "表情",
     "chat.emoji_search": "搜索表情",

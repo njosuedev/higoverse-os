@@ -5,7 +5,7 @@ import { stampPdf } from "@/lib/printed-doc";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { isZero } from "@/lib/format";
 import { printHtml } from "@/lib/print-frame";
-import { receiptHtml, receiptQr, type ReceiptData } from "@/lib/receipt-print";
+import { receiptHtml, type ReceiptData } from "@/lib/receipt-print";
 import { ebmApi, ebmLinesOf, ebmReceiptOf, type EbmCodes, type EbmConfig, type EbmInvoice, type EbmSaleStatus } from "@/lib/ebm-api";
 import { shopTin } from "@/lib/company";
 import { receiptPaper } from "@/lib/print-settings";
@@ -17,6 +17,7 @@ import Link from "next/link";
 import { itemRequest } from "@/lib/product-api";
 import { loadCustomers, partnerRequest } from "@/lib/supplier-api";
 import { saleRequest } from "@/lib/sale-api";
+import { printSaleReceipt, receiptMoney as checkoutMoney, recordCheckout, type PaymentMethod, type SaleRow } from "@/lib/checkout";
 import { settingsRequest } from "@/lib/settings-api";
 import RentalPanel from "@/app/components/sales/RentalPanel";
 import { loadRentals } from "@/lib/rentals-now";
@@ -44,13 +45,7 @@ import { askConfirm, notify } from "@/lib/dialogs";
 import { pageZoom } from "@/lib/page-zoom";
 import Spinner from "@/app/components/ui/Spinner";
 
-interface Sale {
-  id: string; product_id: string; product_name?: string;
-  customer_id?: string; quantity: number; unit_price: number;
-  total_amount: number; profit?: number; notes?: string;
-  payment_method?: string; amount_paid?: number;
-  created_at?: string;
-}
+type Sale = SaleRow;
 interface Product { id: string; name: string; selling_price: number; cost_price: number; quantity: number; }
 interface Partner { id: string; name: string; phone?: string | null; address?: string | null; id_number?: string | null; }
 interface LineItem { id: string; product_id: string; quantity: number; unit_price: number; }
@@ -61,7 +56,6 @@ interface Debt {
 }
 
 type ModalMode = "create" | "edit";
-type PaymentMethod = "cash" | "mtn" | "airtel" | "bank" | "card" | "debt";
 
 const EMPTY_FORM = { product_id: "", customer_id: "", quantity: "", unit_price: "", notes: "" };
 const PAGE_SIZES = [25, 50, 100, 250];
@@ -469,83 +463,15 @@ function SaleManagementPage() {
 
     const grandTotal = validLines.reduce((s, l) => s + l.quantity * l.unit_price, 0);
     if (isCar && carPaid > grandTotal) { notify(t("sales.paid_over")); return; }
-    // Car sales: what was paid today goes to the cars in order; each car
-    // still owed on gets its own debt, so it shows under Balance due.
-    let toShare = carPaid;
-    const linePaid = validLines.map((l) => {
-      const share = Math.min(l.quantity * l.unit_price, toShare);
-      toShare -= share;
-      return share;
-    });
 
     try {
       setSubmitting(true);
-      const created: Sale[] = [];
-      const owing: { sale: Sale; total: number; paid: number }[] = [];
-      const errors: string[] = [];
-
-      const customerId = saleCustomer;
-
-      for (const [i, line] of validLines.entries()) {
-        try {
-          const res = await saleRequest("/sales", {
-            method: "POST",
-            headers: ebmCfg?.enabled ? { "X-Higoverse-EBM": "defer" } : undefined,
-            body: JSON.stringify({
-              product_id: line.product_id,
-              customer_id: customerId || undefined,
-              quantity: line.quantity,
-              unit_price: line.unit_price,
-              notes: saleNotes.trim() || undefined,
-              // Nothing paid today for a car is a sale on credit.
-              payment_method: isCar && carPaid === 0 ? "debt" : paymentMethod,
-              amount_paid: isCar ? linePaid[i] : (amountSent ? Number(amountSent) : (paymentMethod === "debt" ? 0 : undefined)),
-            }),
-          });
-          if (res?.data?.id) {
-            created.push(res.data);
-            const total = line.quantity * line.unit_price;
-            if (isCar && linePaid[i] < total) owing.push({ sale: res.data, total, paid: linePaid[i] });
-          }
-        } catch (e) {
-          errors.push(e instanceof Error ? e.message : t("common.unknown_error"));
-        }
-      }
-
-      if (isCar && owing.length > 0) {
-        // The sale stands even if a debt can't be written (as for credit).
-        let debtFailed = false;
-        for (const o of owing) {
-          await saleRequest("/debts", {
-            method: "POST",
-            body: JSON.stringify({
-              debtor_name: buyer.name.trim(),
-              phone: buyer.phone.trim() || undefined,
-              amount_owed: o.total,
-              amount_paid: o.paid,
-              notes: saleNotes.trim() || undefined,
-              sale_id: o.sale.id,
-            }),
-          }).catch(() => { debtFailed = true; });
-        }
-        if (debtFailed) errors.push(t("sales.debt_not_saved"));
-        await loadDebts();
-      } else if (!isCar && paymentMethod === "debt" && created.length > 0) {
-        try {
-          await saleRequest("/debts", {
-            method: "POST",
-            body: JSON.stringify({
-              debtor_name: debtor,
-              phone: (isCar ? buyer.phone : debtorPhone).trim() || undefined,
-              amount_owed: grandTotal,
-              amount_paid: 0,
-              notes: saleNotes.trim() || undefined,
-              sale_id: created[0]?.id,
-            }),
-          });
-          await loadDebts();
-        } catch { /* non-fatal */ }
-      }
+      const { created, errors } = await recordCheckout({
+        lines: validLines, isCar, customerId: saleCustomer,
+        debtor: { name: debtor, phone: isCar ? buyer.phone : debtorPhone },
+        payment: paymentMethod, carPaid, amountSent, notes: saleNotes, ebm: !!ebmCfg?.enabled,
+      }, t);
+      if (isCar || paymentMethod === "debt") await loadDebts();
 
       closeModal();
       if (created.length > 0) setReceipts(created);
@@ -795,62 +721,24 @@ function SaleManagementPage() {
   /** What a receipt says about money. Shops: the cash handed over (sent on
    *  every line) and the change. Car companies: what was paid today across
    *  the cars and what is left to pay (older sales without an amount: none). */
-  function receiptMoney(list: Sale[]) {
-    const total = list.reduce((s, x) => s + x.total_amount, 0);
-    if (!isCar) {
-      const paid = list[0]?.amount_paid ?? 0;
-      return { total, paid, change: paid > total ? paid - total : 0, left: 0 };
-    }
-    const known = list.some((x) => x.amount_paid != null);
-    const paid = list.reduce((s, x) => s + (x.amount_paid ?? 0), 0);
-    const credit = list[0]?.payment_method === "debt";
-    return { total, paid, change: 0, left: known && !credit ? Math.max(0, total - paid) : 0 };
-  }
+  const receiptMoney = (list: Sale[]) => checkoutMoney(list, isCar);
 
   /** Prints the sale(s): "receipt" on this device's roll (Settings → Printing), or "a4". */
   async function printReceiptPopup(salesToPrint: Sale[], format: "receipt" | "a4" = "receipt", fromList = false) {
-    const receiptNo = salesToPrint[0]?.id?.slice(0, 8)?.toUpperCase() || t("sales.receipt_fallback_no");
-    const dateStr = salesToPrint[0]?.created_at
-      ? new Date(salesToPrint[0].created_at).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })
-      : new Date().toLocaleString([], { dateStyle: "medium", timeStyle: "short" });
-    const customerName = salesToPrint[0]?.customer_id ? customerMap[salesToPrint[0].customer_id]?.name : "";
-    const pm = salesToPrint[0]?.payment_method;
-    const { paid, change, left } = receiptMoney(salesToPrint);
-
-    // Escaped, on this device's paper, with what Settings → Printing shows.
-    const data: ReceiptData = {
-      shop: { name: shop?.name || shopName, address: formatPublicAddress(shop?.address), phone: shop?.phone, logoUrl: shop?.logo_url,
-        email: shop?.email, tin: shop ? shopTin(shop) : null },
-      receiptNo, date: dateStr, customer: customerName || null, currency,
-      lines: salesToPrint.map((s) => ({ name: s.product_name || "", quantity: s.quantity, unitPrice: s.unit_price ?? 0, total: s.total_amount ?? 0 })),
-      payment: pm ? t(`sales.pm_${pm}`) : null, paid, change, left, onCredit: pm === "debt",
-    };
-    // RRA EBM: a receipt prints only once RRA signed it (CIS spec §10), with
-    // RRA's lines, taxes and SDC block. Any later print is a COPY (§7.18),
-    // counted on the X/Z reports.
-    if (ebmCfg?.enabled && salesToPrint[0]?.id) {
-      const first = salesToPrint[0].id;
-      const inv = receiptEbm?.sale_ids.includes(first) && receiptEbm.status === "signed" ? receiptEbm
-        : await ebmApi.bySale(first).then((r) => r.data).catch(() => null);
+    const first = salesToPrint[0];
+    // RRA EBM: a receipt prints only once RRA signed it (CIS spec §10).
+    let ebm: { invoice: EbmInvoice; copy: boolean } | null = null;
+    if (ebmCfg?.enabled && first?.id) {
+      const inv = receiptEbm?.sale_ids.includes(first.id) && receiptEbm.status === "signed" ? receiptEbm
+        : await ebmApi.bySale(first.id).then((r) => r.data).catch(() => null);
       if (!inv || inv.status !== "signed") { notify(t("ebm.print_needs_signature"), "warning"); return; }
-      const copy = fromList || printedEbm.current.has(inv.id);
-      data.lines = ebmLinesOf(inv);
-      data.receiptNo = String(inv.invoice_no);
-      data.payment = inv.payment_label;
-      data.ebm = ebmReceiptOf(inv, shop ? shopTin(shop) : null, copy);
-      if (inv.customer_name && !data.customer) data.customer = inv.customer_name;
-      if (copy) void ebmApi.logCopy(inv.id).catch(() => {});
+      ebm = { invoice: inv, copy: fromList || printedEbm.current.has(inv.id) };
       printedEbm.current.add(inv.id);
     }
-    // The QR: the first sale's signed code (only the Higoverse app can read it).
-    if (!data.ebm && printPrefs.showQr && salesToPrint[0]?.id) {
-      const res = await saleRequest(`/sales/${encodeURIComponent(salesToPrint[0].id)}/receipt-code`).catch(() => null);
-      data.qrSvg = await receiptQr(res?.data?.code);
-    }
-    const html = receiptHtml(data, t, lang, format === "a4" ? "a4" : receiptPaper(), printPrefs, { autoPrint: true });
-
-    // Only the browser's print preview shows; no extra window.
-    printHtml(html);
+    await printSaleReceipt({
+      sales: salesToPrint, customerName: first?.customer_id ? customerMap[first.customer_id]?.name : "",
+      isCar, shop, shopName, currency, print: printPrefs, t, lang, format, ebm,
+    });
   }
 
   const productMap = useMemo(() => {

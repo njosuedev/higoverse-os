@@ -14,6 +14,7 @@ import { incomeTotals } from "@/lib/income";
 import { expenseRequest } from "@/lib/expense-api";
 import { purchaseRequest } from "@/lib/purchase-api";
 import { listShops, type Shop as ShopInfo } from "@/lib/shop-api";
+import PosPanel from "@/app/components/dashboard/PosPanel";
 import StatCard from "@/app/components/dashboard/StatCard";
 import MobileHome from "@/app/components/mobile/MobileHome";
 import PhoneOr from "@/app/components/mobile/PhoneOr";
@@ -117,7 +118,20 @@ function writeDashCache(data: DashCache) {
 // ─── Component ────────────────────────────────────────────────────────────────
 // Phones get the Android app's Home; wider screens this one.
 export default function DashboardPage() {
-  return <PhoneOr phone={<MobileHome />}><DesktopHome /></PhoneOr>;
+  return <PhoneOr phone={<MobileHome />}><HomeWithPos /></PhoneOr>;
+}
+
+// The point of sale sits beside Home: always there on wide screens (Home
+// leaves it 300px), behind a button on smaller ones.
+const SOLD_EVENT = "hgv:pos-sold";
+function HomeWithPos() {
+  const { shop, loading } = useShop();
+  return (
+    <div className="2xl:pr-[300px]">
+      <DesktopHome />
+      {!loading && shop && <PosPanel onSold={() => window.dispatchEvent(new Event(SOLD_EVENT))} />}
+    </div>
+  );
 }
 
 function DesktopHome() {
@@ -296,6 +310,13 @@ function DesktopHome() {
       setRefreshing(false);
     }
   };
+
+  // A sale recorded in the panel shows in the figures at once.
+  useEffect(() => {
+    const onSold = () => { void loadAll(true); };
+    window.addEventListener(SOLD_EVENT, onSold);
+    return () => window.removeEventListener(SOLD_EVENT, onSold);
+  });
 
   const manualRefresh = () => {
     loadAll(true);
