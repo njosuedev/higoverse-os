@@ -23,7 +23,11 @@ from app.models.user import User
 
 router = APIRouter()
 
-_FIELDS = ("name", "delegate", "phone", "tin", "notes", "monthly_fee")
+_FIELDS = ("name", "delegate", "phone", "tin", "notes", "monthly_fee", "tax_types")
+
+# The taxes on our list; the web app names them in each language
+# (TAX_TYPES in apps/web/lib/admin-api.ts, keep in sync).
+TAX_TYPES = ("vat", "paye", "rssb", "cit", "pit", "qit", "wht", "excise", "rental", "property", "trading")
 
 
 def _blank_to_none(v):
@@ -41,6 +45,23 @@ class TaxClientIn(BaseModel):
     notes: Optional[str] = Field(None, max_length=2000)
     # Agreed monthly fee (Rwf); the client's contract is made with it.
     monthly_fee: Optional[Decimal] = Field(None, ge=0, le=Decimal("1000000000"))
+
+    tax_types: Optional[list[str]] = Field(None, max_length=30)
+
+    @field_validator("tax_types")
+    @classmethod
+    def _taxes(cls, v):
+        """Codes in our list's order, then other taxes by name; no repeats."""
+        codes, others = set(), {}
+        for x in v or []:
+            x = " ".join(x.split())
+            if len(x) > 60:
+                raise ValueError("A tax name can have at most 60 characters")
+            if x.lower() in TAX_TYPES:
+                codes.add(x.lower())
+            elif x:
+                others.setdefault(x.lower(), x)
+        return [c for c in TAX_TYPES if c in codes] + list(others.values())
 
     @field_validator("monthly_fee", mode="before")
     @classmethod
@@ -89,6 +110,7 @@ def _fmt(c: TaxClient, contracts: int = 0) -> dict:
         "id": str(c.id), "name": c.name, "delegate": c.delegate, "phone": c.phone,
         "tin": c.tin, "notes": c.notes,
         "monthly_fee": float(c.monthly_fee) if c.monthly_fee is not None else None,
+        "tax_types": c.tax_types or [],
         "has_stamp": bool(c.stamp),
         # Every client must have a contract: the list shows who still hasn't.
         "contracts": contracts,
@@ -184,6 +206,8 @@ def update_tax_client(client_id: str, body: TaxClientPatch, db: Session = Depend
         raise HTTPException(status_code=422, detail="Name is required")
     if "tin" in changes and _tin_taken(db, changes["tin"], except_id=c.id):
         raise HTTPException(status_code=409, detail="A client with this TIN is already on the list")
+    if changes.get("tax_types") == [] and not c.tax_types:
+        del changes["tax_types"]  # still not set: nothing changed
     changed = [f for f in _FIELDS if f in changes and getattr(c, f) != changes[f]]
     for f in changed:
         setattr(c, f, changes[f])

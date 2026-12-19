@@ -988,3 +988,48 @@ def test_staff_can_use_two_step_sign_in(client):
     _, email = _hv_staff(client, h)
     _enable(client, email)
     assert _login(client, email).json().get("mfa_required") is True
+
+
+# ── The taxes of each client, and Higoverse people's own profile ─────────────
+
+def test_tax_types_of_a_client(client):
+    h = _admin_h(client)
+    s = auth(_tokens(client, _hv_staff(client, h)[1])[0])
+    url = "/api/v1/admin/tax-clients"
+    r = client.post(url, headers=s, json={"name": "Taxes", "tax_types": ["PAYE", "vat", " Gaming  tax ", "vat", "gaming tax", ""]})
+    assert r.status_code == 201, r.text[:200]
+    c = r.json()["data"]
+    assert c["tax_types"] == ["vat", "paye", "Gaming tax"]
+    # Editing something else keeps them; an empty list clears them.
+    r = client.patch(f"{url}/{c['id']}", headers=s, json={"delegate": "Doe"})
+    assert r.json()["data"]["tax_types"] == ["vat", "paye", "Gaming tax"]
+    r = client.patch(f"{url}/{c['id']}", headers=h, json={"tax_types": []})
+    assert r.json()["data"]["tax_types"] == []
+    assert client.post(url, headers=h, json={"name": "Old"}).json()["data"]["tax_types"] == []
+    assert client.post(url, headers=h, json={"name": "X", "tax_types": ["y" * 61]}).status_code == 422
+
+
+def test_staff_set_their_own_profile(client):
+    h = _admin_h(client)
+    uid, email = _hv_staff(client, h)
+    s = auth(_tokens(client, email)[0])
+    url = "/api/v1/admin/profile"
+    assert client.get(url, headers=s).json()["data"]["phone"] is None
+    photo = "data:image/jpeg;base64,/9j/4AAQ"
+    r = client.put(url, headers=s, json={"name": " New  Name ", "job_title": "Tax officer", "phone": "0788 123 456",
+                                         "photo": photo, "email": "other@sectest.example.com", "role": "admin"})
+    assert r.status_code == 200, r.text[:200]
+    # Never their email or role.
+    assert r.json()["data"] == {"name": "New Name", "email": email, "role": "hv_staff", "job_title": "Tax officer",
+                                "phone": "+250788123456", "photo": photo}
+    # Only what is sent changes.
+    r = client.put(url, headers=s, json={"job_title": ""})
+    assert r.json()["data"]["job_title"] is None and r.json()["data"]["photo"] == photo
+    for bad in ({"name": " "}, {"phone": "12"}, {"photo": "data:image/svg+xml;base64,AAAA"}, {"photo": "https://example.com/x.jpg"}):
+        assert client.put(url, headers=s, json=bad).status_code == 422, bad
+    row = next(u for u in client.get("/api/v1/admin/users", headers=h).json()["data"] if u["id"] == uid)
+    assert row["phone"] == "+250788123456" and row["photo"] == photo and row["name"] == "New Name"
+    _, owner = _company()
+    assert client.get(url, headers=auth(_tokens(client, owner)[0])).status_code == 403
+    # An employee with a profile can still be deleted.
+    assert client.delete(f"/api/v1/admin/users/{uid}", headers=h).status_code == 200

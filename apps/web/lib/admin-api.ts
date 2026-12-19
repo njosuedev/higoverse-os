@@ -78,6 +78,10 @@ export interface AdminUser {
   created_at: string | null;
   /** When they last signed in or renewed their session. */
   last_active_at?: string | null;
+  /** Set by Higoverse's own people on their profile. */
+  phone?: string | null;
+  job_title?: string | null;
+  photo?: string | null;
 }
 
 // A company's people. Keep in sync with SHOP_ROLES in
@@ -174,6 +178,22 @@ export async function createShopUser(payload: CreateShopUserPayload): Promise<Ad
     body: JSON.stringify(payload),
   });
   return res?.data;
+}
+
+/** The signed-in Higoverse person's own profile (admin or staff). */
+export interface HvProfile {
+  name: string | null; email: string; role: string;
+  job_title: string | null; phone: string | null;
+  /** Small square JPEG (data URL). */
+  photo: string | null;
+}
+
+export async function getMyProfile(): Promise<HvProfile> {
+  return (await adminRequest("/api/v1/admin/profile")).data;
+}
+
+export async function saveMyProfile(changes: Partial<Pick<HvProfile, "name" | "job_title" | "phone" | "photo">>): Promise<HvProfile> {
+  return (await adminRequest("/api/v1/admin/profile", { method: "PUT", body: JSON.stringify(changes) })).data;
 }
 
 /** Adds one of Higoverse's own employees (role hv_staff, no company). */
@@ -355,6 +375,8 @@ export interface TaxClient {
   /** RRA TIN, 9 digits. */
   tin: string | null;
   notes: string | null;
+  /** Taxes they are registered for: TAX_TYPES codes, or another tax by name. */
+  tax_types?: string[];
   /** Agreed monthly fee (Rwf); the client's contract is made with it. */
   monthly_fee?: number | null;
   /** How many contracts the client has (every client must have one). */
@@ -365,7 +387,18 @@ export interface TaxClient {
   updated_at: string | null;
 }
 
-export type TaxClientInput = Pick<TaxClient, "name" | "delegate" | "phone" | "tin" | "notes" | "monthly_fee">;
+export type TaxClientInput = Pick<TaxClient, "name" | "delegate" | "phone" | "tin" | "notes" | "monthly_fee" | "tax_types">;
+
+/** The taxes on our list, named by "tax.<code>". Keep in sync with TAX_TYPES
+ *  in auth-service app/api/v1/tax_clients.py. */
+export const TAX_TYPES = ["vat", "paye", "rssb", "cit", "pit", "qit", "wht", "excise", "rental", "property", "trading"] as const;
+
+export const isListedTax = (code: string) => (TAX_TYPES as readonly string[]).includes(code);
+
+/** A tax's name in the user's language; one typed by hand, as typed. */
+export function taxName(code: string, t: (k: string) => string): string {
+  return isListedTax(code) ? t(`tax.${code}`) : code;
+}
 
 export async function getTaxClients(): Promise<TaxClient[]> {
   const res = await adminRequest("/api/v1/admin/tax-clients");

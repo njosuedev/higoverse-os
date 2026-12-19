@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime, timezone
 
-from sqlalchemy import Column, DateTime, Index, Numeric, String, Text
+from sqlalchemy import JSON, Column, DateTime, Index, Numeric, String, Text
 from sqlalchemy.dialects.postgresql import UUID
 
 from app.db.base import Base
@@ -29,6 +29,9 @@ class TaxClient(Base):
     # The client's stamp with signature (data URL), printed on their side of
     # the contract. Not sent with the list (only "has_stamp").
     stamp = Column(Text, nullable=True)
+    # The taxes they are registered for: codes ("vat", "paye"...) or, for a tax
+    # not on our list, its name as typed. Empty or null: not set yet.
+    tax_types = Column(JSON, nullable=True)
     created_at = Column(DateTime(timezone=True), nullable=False, default=_now)
     updated_at = Column(DateTime(timezone=True), nullable=False, default=_now, onupdate=_now)
 

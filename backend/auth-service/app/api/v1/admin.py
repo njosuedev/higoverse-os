@@ -15,6 +15,7 @@ from app.services.auth_service import revoke_all_sessions
 from app.services import admin_insights
 from app.db.deps import get_db, get_shop_db
 from app.models.admin_audit import AdminAudit
+from app.models.hv_profile import HvProfile
 from app.models.refresh_token import RefreshToken
 from app.models.staff_activity import StaffActivity
 from app.models.shop import Shop
@@ -452,9 +453,11 @@ def admin_list_users(
     users = db.query(User).order_by(User.created_at.desc()).all()
     shops = {str(s.id): s.name for s in shop_db.query(Shop).all()}
     seen = _last_active(db)
+    # Higoverse's own people also show what they set on their profile.
+    profiles = {p.user_id: {"phone": p.phone, "job_title": p.job_title, "photo": p.photo} for p in db.query(HvProfile).all()}
     return {
         "success": True,
-        "data": [_fmt_user(u, shops.get(str(u.shop_id)), seen.get(str(u.id))) for u in users],
+        "data": [{**_fmt_user(u, shops.get(str(u.shop_id)), seen.get(str(u.id))), **profiles.get(u.id, {})} for u in users],
     }
 
 

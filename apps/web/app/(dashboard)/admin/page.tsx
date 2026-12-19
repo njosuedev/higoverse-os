@@ -32,6 +32,7 @@ import {
 import AddStaffDialog from "@/app/components/admin/AddStaffDialog";
 import LayoutPicker from "@/app/components/admin/LayoutPicker";
 import TwoStepCard from "@/app/components/admin/TwoStepCard";
+import ProfileCard from "@/app/components/admin/ProfileCard";
 import PasswordCard from "@/app/components/admin/PasswordCard";
 import GrowthPanel from "@/app/components/admin/GrowthPanel";
 import CompanyDetail from "@/app/components/admin/CompanyDetail";
@@ -1050,10 +1051,15 @@ function AdminPanel() {
                     <div key={u.id}
                       className={`grid grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_6.5rem_7.5rem_15rem] gap-4 items-center px-4 py-2 hover:bg-slate-50/70 transition ${!u.is_active ? "opacity-50" : ""}`}>
                       <div className="min-w-0 flex items-center gap-2">
-                        <div className="w-7 h-7 rounded-full flex items-center justify-center text-[11px] font-bold text-white shrink-0 ring-2 ring-white shadow-sm"
-                          style={{ background: LI_BLUE }}>
-                          {u.email[0].toUpperCase()}
-                        </div>
+                        {u.photo
+                          // eslint-disable-next-line @next/next/no-img-element -- a data URL
+                          ? <img src={u.photo} alt="" className="h-7 w-7 shrink-0 rounded-full object-cover" />
+                          : (
+                            <div className="w-7 h-7 rounded-full flex items-center justify-center text-[11px] font-bold text-white shrink-0 ring-2 ring-white shadow-sm"
+                              style={{ background: LI_BLUE }}>
+                              {u.email[0].toUpperCase()}
+                            </div>
+                          )}
                         <div className="min-w-0">
                           <p className="text-xs font-medium text-gray-900 truncate">{u.name || u.email}</p>
                           <p className="text-[11px] text-gray-400 truncate">{u.name ? u.email : fmtDate(u.created_at)}</p>
@@ -1063,7 +1069,10 @@ function AdminPanel() {
                         {u.shop_name && !isAdmin
                           ? <p className="text-xs text-gray-600 truncate">{u.shop_name}</p>
                           : u.role === HV_STAFF
-                          ? <p className="text-xs text-gray-600">Higoverse</p>
+                          ? <>
+                              <p className="text-xs text-gray-600 truncate">Higoverse{u.job_title ? ` · ${u.job_title}` : ""}</p>
+                              {u.phone && <a href={`tel:${u.phone}`} className="text-[11px] text-gray-400 hover:text-[#0a66c2]">{prettyPhone(u.phone)}</a>}
+                            </>
                           : u.shop_name
                           ? <button onClick={() => u.shop_id && setDetailId(u.shop_id)} className="text-xs text-gray-600 truncate hover:text-[#0a66c2] hover:underline text-left max-w-full">{u.shop_name}</button>
                           : <p className="text-xs text-gray-300 italic">{t("admin.no_shop")}</p>}
@@ -1158,6 +1167,7 @@ function AdminPanel() {
         {/* ══ ACCOUNT: the admin's own sign-in ═══════════════════════════════ */}
         {tab === "account" && (
           <div className="grid gap-3 lg:grid-cols-2 lg:items-start">
+            <div className="lg:col-span-2"><ProfileCard /></div>
             <PasswordCard />
             <TwoStepCard />
           </div>

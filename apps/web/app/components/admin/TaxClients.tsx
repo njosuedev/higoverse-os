@@ -2,10 +2,10 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
-  AlertTriangle, CheckCircle2, ClipboardPaste, Download, FileSignature, Landmark, Wallet, Pencil, Phone, Plus, RefreshCw, Search, Store, Trash2, X,
+  AlertTriangle, Check, CheckCircle2, ClipboardPaste, Download, FileSignature, Landmark, Wallet, Pencil, Phone, Plus, RefreshCw, Search, Store, Trash2, X,
 } from "lucide-react";
 import {
-  createTaxClient, deleteTaxClient, fillMissingTaxContracts, getTaxClients, importTaxClients, updateTaxClient,
+  createTaxClient, deleteTaxClient, fillMissingTaxContracts, getTaxClients, importTaxClients, updateTaxClient, isListedTax, TAX_TYPES, taxName,
   type AdminShop, type TaxClient, type TaxClientInput,
 } from "@/lib/admin-api";
 import { cleanTin, normalizePhone, prettyPhone, shopTin, tinError } from "@/lib/company";
@@ -47,6 +47,41 @@ function parsePaste(text: string) {
     .map(([name = "", delegate = "", phone = "", tin = "", fee = ""]) => check({ name, delegate, phone, tin, notes: "", fee }));
 }
 
+/** The taxes a client is registered for: tap to choose, or type another. */
+function TaxPicker({ value, onChange, t }: { value: string[]; onChange: (v: string[]) => void; t: T }) {
+  const [other, setOther] = useState("");
+  const toggle = (c: string) => onChange(value.includes(c) ? value.filter((x) => x !== c) : [...value, c]);
+  const add = () => {
+    const name = other.replace(/\s+/g, " ").trim();
+    // A tax typed by its name on our list is that tax, not another one.
+    const code = TAX_TYPES.find((c) => c === name.toLowerCase() || taxName(c, t).toLowerCase() === name.toLowerCase()) ?? name;
+    if (code && !value.some((x) => x.toLowerCase() === code.toLowerCase())) onChange([...value, code]);
+    setOther("");
+  };
+  return (
+    <fieldset>
+      <legend className="mb-1.5 text-xs font-semibold text-slate-600">{t("clients.taxes")}</legend>
+      <div className="flex flex-wrap gap-1.5">
+        {[...TAX_TYPES, ...value.filter((x) => !isListedTax(x))].map((c) => {
+          const on = value.includes(c);
+          return (
+            <button key={c} type="button" aria-pressed={on} onClick={() => toggle(c)}
+              className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-medium ${on ? "border-ink bg-ink text-white" : "border-slate-200 text-slate-600 hover:bg-slate-50"}`}>
+              {on && <Check size={11} />} {taxName(c, t)}
+            </button>
+          );
+        })}
+      </div>
+      <div className="mt-2 flex gap-2">
+        <input value={other} onChange={(e) => setOther(e.target.value)} maxLength={60} placeholder={t("clients.other_tax")} aria-label={t("clients.other_tax")}
+          onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); add(); } }} onBlur={add} className={input} />
+        <button type="button" onClick={add} disabled={!other.trim()} aria-label={`${t("common.add")}: ${t("clients.other_tax")}`}
+          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 disabled:opacity-40"><Plus size={15} /></button>
+      </div>
+    </fieldset>
+  );
+}
+
 function ClientDialog({ client, t, showFee, onClose, onSaved }: {
   client: TaxClient | null; t: T; showFee: boolean; onClose: () => void; onSaved: (c: TaxClient) => void;
 }) {
@@ -55,6 +90,7 @@ function ClientDialog({ client, t, showFee, onClose, onSaved }: {
     tin: client?.tin ?? "", notes: client?.notes ?? "",
     fee: client?.monthly_fee != null ? String(client.monthly_fee) : "",
   });
+  const [taxes, setTaxes] = useState<string[]>(client?.tax_types ?? []);
   const [shown, setShown] = useState<Partial<Record<string, string>>>({});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -62,7 +98,8 @@ function ClientDialog({ client, t, showFee, onClose, onSaved }: {
 
   async function save(e: React.FormEvent) {
     e.preventDefault();
-    const { data, errors } = check(v);
+    const { data: values, errors } = check(v);
+    const data = { ...values, tax_types: taxes };
     setShown(errors);
     if (Object.keys(errors).length) return;
     setBusy(true); setError("");
@@ -85,14 +122,14 @@ function ClientDialog({ client, t, showFee, onClose, onSaved }: {
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-sm" onClick={onClose}>
       <form onSubmit={save} onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true"
-        aria-label={t(client ? "clients.edit" : "clients.add")} className="w-full max-w-md overflow-hidden rounded-2xl bg-white shadow-2xl">
+        aria-label={t(client ? "clients.edit" : "clients.add")} className="flex max-h-[92dvh] w-full max-w-md flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
         <div className="flex items-center justify-between border-b border-slate-100 bg-slate-50 px-4 py-3">
           <h2 className="flex items-center gap-2 text-sm font-semibold text-slate-800">
             {client ? <Pencil size={14} /> : <Plus size={14} />} {t(client ? "clients.edit" : "clients.add")}
           </h2>
           <button type="button" onClick={onClose} aria-label={t("common.close")} className="text-slate-400 hover:text-slate-600"><X size={16} /></button>
         </div>
-        <div className="space-y-3 px-4 py-4">
+        <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-4">
           {error && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
           {field("name", t("clients.name"), { maxLength: 255, autoFocus: true })}
           {field("delegate", t("clients.delegate"), { maxLength: 255 })}
@@ -100,6 +137,7 @@ function ClientDialog({ client, t, showFee, onClose, onSaved }: {
             {field("phone", t("common.phone"), { inputMode: "tel", placeholder: "0788 123 456" })}
             {field("tin", t("clients.tin"), { inputMode: "numeric", maxLength: 11, placeholder: "123456789" })}
           </div>
+          <TaxPicker value={taxes} onChange={setTaxes} t={t} />
           {showFee && field("fee", t("clients.fee"), { inputMode: "numeric", placeholder: "20000" })}
           <label className="block">
             <span className="mb-1 block text-xs font-semibold text-slate-600">{t("common.notes")}</span>
@@ -211,6 +249,8 @@ export default function TaxClients({ t, shops, onOpenCompany, onRows, initialQue
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [q, setQ] = useState(initialQuery);
+  // Only clients with this tax ("none": without any set).
+  const [tax, setTax] = useState("");
   const [busy, setBusy] = useState(false);
   const [editing, setEditing] = useState<TaxClient | "new" | null>(null);
   const [importing, setImporting] = useState(false);
@@ -264,10 +304,16 @@ export default function TaxClients({ t, shops, onOpenCompany, onRows, initialQue
   const shown = useMemo(() => {
     const s = q.trim().toLowerCase();
     const digits = s.replace(/\D/g, "");
-    return (rows ?? []).filter((r) => !s
+    return (rows ?? []).filter((r) => !tax || (tax === "none" ? !r.tax_types?.length : !!r.tax_types?.includes(tax))).filter((r) => !s
       || r.name.toLowerCase().includes(s) || (r.delegate ?? "").toLowerCase().includes(s)
       || (digits.length >= 3 && ((r.tin ?? "").includes(digits) || (r.phone ?? "").includes(digits))));
-  }, [rows, q]);
+  }, [rows, q, tax]);
+
+  // The taxes in use, for the filter.
+  const usedTaxes = useMemo(() => {
+    const used = new Set((rows ?? []).flatMap((r) => r.tax_types ?? []));
+    return [...TAX_TYPES.filter((c) => used.has(c)), ...[...used].filter((c) => !isListedTax(c)).sort()];
+  }, [rows]);
 
   async function remove(c: TaxClient) {
     setDeleting(c.id);
@@ -283,8 +329,8 @@ export default function TaxClients({ t, shops, onOpenCompany, onRows, initialQue
       const x = v == null ? "" : String(v);
       return `"${(/^[=+\-@]/.test(x) ? "'" + x : x).replace(/"/g, '""')}"`;
     };
-    const head = ["No", t("clients.name"), t("clients.delegate"), t("common.phone"), t("clients.tin"), t("common.notes"), t("clients.fee")];
-    const lines = shown.map((r, i) => [i + 1, r.name, r.delegate ?? "", prettyPhone(r.phone), r.tin ?? "", r.notes ?? "", r.monthly_fee ?? ""].map(cell).join(","));
+    const head = ["No", t("clients.name"), t("clients.delegate"), t("common.phone"), t("clients.tin"), t("clients.taxes"), t("common.notes"), t("clients.fee")];
+    const lines = shown.map((r, i) => [i + 1, r.name, r.delegate ?? "", prettyPhone(r.phone), r.tin ?? "", (r.tax_types ?? []).map((c) => taxName(c, t)).join(", "), r.notes ?? "", r.monthly_fee ?? ""].map(cell).join(","));
     const blob = new Blob(["﻿" + [head.map(cell).join(","), ...lines].join("\r\n")], { type: "text/csv;charset=utf-8" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
@@ -307,6 +353,14 @@ export default function TaxClients({ t, shops, onOpenCompany, onRows, initialQue
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("clients.search")}
             className="w-full rounded-lg border border-gray-200 py-1.5 pl-7 pr-3 text-xs focus:outline-none focus:ring-2 focus:ring-blue-100 sm:w-56" />
         </div>
+        {(usedTaxes.length > 0 || tax) && (
+          <select value={tax} onChange={(e) => setTax(e.target.value)} aria-label={t("clients.taxes")}
+            className="rounded-lg border border-gray-200 bg-white px-2 py-1.5 text-xs text-gray-600 focus:outline-none focus:ring-2 focus:ring-blue-100 sm:max-w-40">
+            <option value="">{t("clients.all_taxes")}</option>
+            {usedTaxes.map((c) => <option key={c} value={c}>{taxName(c, t)}</option>)}
+            <option value="none">{t("clients.taxes_unset")}</option>
+          </select>
+        )}
         <div className="flex gap-2">
           <button onClick={() => setEditing("new")} className="flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-[#0a66c2] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#0958a8] sm:flex-none">
             <Plus size={12} /> {t("clients.add")}
@@ -353,6 +407,7 @@ export default function TaxClients({ t, shops, onOpenCompany, onRows, initialQue
                 <th className="px-2 py-2 font-semibold">{t("clients.delegate")}</th>
                 <th className="px-2 py-2 font-semibold">{t("common.phone")}</th>
                 <th className="px-2 py-2 font-semibold">{t("clients.tin")}</th>
+                <th className="px-2 py-2 font-semibold">{t("clients.taxes")}</th>
                 {isAdmin && <>
                   <th className="px-2 py-2 font-semibold text-right">{t("clients.fee_short")}</th>
                   <th className="px-2 py-2 font-semibold">{t("contract.title_short")}</th>
@@ -389,6 +444,15 @@ export default function TaxClients({ t, shops, onOpenCompany, onRows, initialQue
                     ) : <span className="text-gray-400">-</span>}
                   </td>
                   <td className="px-2 py-2 font-mono text-[13px] text-gray-700">{r.tin ?? "-"}</td>
+                  <td className="px-2 py-2">
+                    {r.tax_types?.length ? (
+                      <span className="flex max-w-[15rem] flex-wrap gap-1">
+                        {r.tax_types.map((c) => <span key={c} className="rounded bg-blue-50 px-1.5 py-0.5 text-[11px] font-medium text-blue-700">{taxName(c, t)}</span>)}
+                      </span>
+                    ) : (
+                      <button onClick={() => setEditing(r)} className="whitespace-nowrap text-[11px] font-semibold text-[#0a66c2] hover:underline">+ {t("clients.add_taxes")}</button>
+                    )}
+                  </td>
                   {isAdmin && <>
                   <td className="px-2 py-2 text-right tabular-nums text-gray-700">{r.monthly_fee != null ? Math.round(r.monthly_fee).toLocaleString() : <span className="text-amber-600">—</span>}</td>
                   <td className="px-2 py-2">
