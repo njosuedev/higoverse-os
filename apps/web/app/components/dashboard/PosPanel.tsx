@@ -172,7 +172,7 @@ export default function PosPanel({ onSold }: { onSold?: () => void }) {
       )}
 
       <aside aria-label={t("pos.title")}
-        className={`hgv-no-print fixed bottom-0 right-0 top-[calc(52px+env(safe-area-inset-top))] z-30 w-[300px] flex-col border-l border-border bg-white 2xl:flex 2xl:shadow-none ${open ? "flex shadow-2xl" : "hidden"}`}>
+        className={`hgv-no-print fixed bottom-0 right-0 top-[calc(52px+env(safe-area-inset-top))] z-30 w-[300px] flex-col border-l border-border bg-paper 2xl:flex 2xl:shadow-none ${open ? "flex shadow-2xl" : "hidden"}`}>
         <div className="flex items-center gap-2 border-b border-border px-3 py-2">
           <ShoppingCart size={14} className="text-ink" />
           <h2 className="min-w-0 flex-1 truncate text-sm font-semibold text-text">{t("pos.title")}</h2>
@@ -195,7 +195,7 @@ export default function PosPanel({ onSold }: { onSold?: () => void }) {
               <p className="hgv-figure mt-0.5 text-lg font-bold text-text">{done.total.toLocaleString()} <span className="text-xs font-normal text-text-muted">{currency}</span></p>
               {done.customer && <p className="truncate text-xs text-text-muted">{done.customer}</p>}
               <button type="button" onClick={printDone}
-                className="mt-3 inline-flex items-center gap-1.5 rounded-lg border border-border px-3 py-1.5 text-xs font-semibold text-text hover:bg-paper-dim">
+                className="mt-3 inline-flex items-center gap-1.5 rounded-lg border border-border bg-white px-3 py-1.5 text-xs font-semibold text-text hover:bg-paper-dim">
                 <Printer size={13} /> {t("payroll.print_receipt")}
               </button>
             </div>
@@ -216,7 +216,7 @@ export default function PosPanel({ onSold }: { onSold?: () => void }) {
                 </div>
                 <div className="mt-1.5 flex items-center gap-2">
                   {!(isCar && l.product.quantity <= 1) && (
-                    <div className="flex shrink-0 items-center rounded-lg border border-border">
+                    <div className="flex shrink-0 items-center rounded-lg border border-border bg-white">
                       <button type="button" disabled={busy || l.quantity <= 1} onClick={() => setQty(l, l.quantity - 1)} aria-label="-" className="px-1.5 py-1.5 text-text-muted disabled:opacity-30"><Minus size={11} /></button>
                       <AmountInput value={l.quantity} disabled={busy} aria-label={t("sales.col_qty")} onFocus={(e) => e.target.select()}
                         onChange={(e) => setQty(l, Number(e.target.value))} className="w-8 bg-transparent text-center text-xs text-text focus:outline-none" />
@@ -250,7 +250,7 @@ export default function PosPanel({ onSold }: { onSold?: () => void }) {
                 <div className="grid grid-cols-3 gap-1">
                   {METHODS.map((m) => (
                     <button key={m} type="button" aria-pressed={payment === m} onClick={() => { setPayment(m); setPaid(null); }}
-                      className={`truncate rounded-lg border px-1 py-1.5 text-[11px] font-semibold transition ${payment === m ? "border-ink bg-ink text-white" : "border-border text-text-muted hover:border-border-strong"}`}>
+                      className={`truncate rounded-lg border px-1 py-1.5 text-[11px] font-semibold transition ${payment === m ? "border-ink bg-ink text-white" : "border-border bg-white text-text-muted hover:border-border-strong"}`}>
                       {t(`sales.pm_${m}`)}
                     </button>
                   ))}
