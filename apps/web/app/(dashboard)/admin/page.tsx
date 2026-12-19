@@ -6,7 +6,7 @@ import { useLanguage } from "@/lib/language-context";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { toAdminTab } from "@/lib/admin-nav";
-import { HV_STAFF, isPlatformRole } from "@/lib/auth";
+import { isPlatformRole } from "@/lib/auth";
 import {
   getAdminStats, getAdminShops, getAdminUsers, getAdminInsights, getTaxClients,
   toggleShop, deleteShop, updateShop, verifyShopEmail, toggleUser, updateUserRole, setUserPassword, deleteUser, createShop, createShopUser,
@@ -29,6 +29,7 @@ import {
   Plus, Lock, User as UserIcon, UserPlus,
   Users, Activity, TrendingUp, Car, Hash, Landmark,
 } from "lucide-react";
+import StaffProfileDialog from "@/app/components/admin/StaffProfileDialog";
 import AddStaffDialog from "@/app/components/admin/AddStaffDialog";
 import LayoutPicker from "@/app/components/admin/LayoutPicker";
 import TwoStepCard from "@/app/components/admin/TwoStepCard";
@@ -63,6 +64,13 @@ function parseUTC(ts: string | null | undefined): Date {
 function fmtDate(s: string | null) {
   if (!s) return "-";
   return parseUTC(s).toLocaleDateString([], { year: "numeric", month: "short", day: "numeric" });
+}
+/** Who a row of the users list is about; opens their profile if they have one. */
+function PersonCell({ onOpen, title, children }: { onOpen?: () => void; title: string; children: React.ReactNode }) {
+  const row = "min-w-0 flex items-center gap-2";
+  return onOpen
+    ? <button type="button" onClick={onOpen} title={title} className={`${row} rounded-lg text-left hover:underline`}>{children}</button>
+    : <div className={row}>{children}</div>;
 }
 function timeAgo(s: string | null, t: (key: string) => string) {
   if (!s) return t("admin.never");
@@ -158,6 +166,8 @@ function AdminPanel() {
   // Higoverse's employees see the tax clients and read the list of users.
   const isAdmin = user?.role === "admin";
   const [addingStaff, setAddingStaff]     = useState(false);
+  const [profileId, setProfileId]         = useState<string | null>(null);
+  const closeProfile = useCallback(() => setProfileId(null), []);
   const [stats, setStats]                 = useState<AdminStats | null>(null);
   const [shops, setShops]                 = useState<AdminShop[]>([]);
   const [users, setUsers]                 = useState<AdminUser[]>([]);
@@ -540,6 +550,7 @@ function AdminPanel() {
   };
 
   if (!ready || !user || !isPlatformRole(user.role)) return null;
+  const profilePerson = users.find((u) => u.id === profileId);
 
   // ── Filtered shops / users / applications ─────────────────────────────────
   // From every visible shop (not just active ones), so "Inactive" and "All" work.
@@ -593,6 +604,7 @@ function AdminPanel() {
             onDelete={() => setConfirm({ type: "delete-shop", id: detailShop.id, label: detailShop.name ?? t("admin.this_shop"), extra: detailShop.owner_email ?? undefined })}
             onAddUser={() => openCreateUser(detailShop.id)} />
         )}
+        {profilePerson && <StaffProfileDialog person={profilePerson} isMe={profilePerson.id === user.id} onClose={closeProfile} />}
         {addingStaff && (
           <AddStaffDialog t={t} onClose={() => setAddingStaff(false)} onAdded={(u) => setUsers((p) => [u, ...p])} />
         )}
@@ -1050,7 +1062,7 @@ function AdminPanel() {
                   return (
                     <div key={u.id}
                       className={`grid grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_6.5rem_7.5rem_15rem] gap-4 items-center px-4 py-2 hover:bg-slate-50/70 transition ${!u.is_active ? "opacity-50" : ""}`}>
-                      <div className="min-w-0 flex items-center gap-2">
+                      <PersonCell onOpen={isPlatformRole(u.role) ? () => setProfileId(u.id) : undefined} title={t("prof.view")}>
                         {u.photo
                           // eslint-disable-next-line @next/next/no-img-element -- a data URL
                           ? <img src={u.photo} alt="" className="h-7 w-7 shrink-0 rounded-full object-cover" />
@@ -1064,11 +1076,11 @@ function AdminPanel() {
                           <p className="text-xs font-medium text-gray-900 truncate">{u.name || u.email}</p>
                           <p className="text-[11px] text-gray-400 truncate">{u.name ? u.email : fmtDate(u.created_at)}</p>
                         </div>
-                      </div>
+                      </PersonCell>
                       <div className="min-w-0">
                         {u.shop_name && !isAdmin
                           ? <p className="text-xs text-gray-600 truncate">{u.shop_name}</p>
-                          : u.role === HV_STAFF
+                          : isPlatformRole(u.role)
                           ? <>
                               <p className="text-xs text-gray-600 truncate">Higoverse{u.job_title ? ` · ${u.job_title}` : ""}</p>
                               {u.phone && <a href={`tel:${u.phone}`} className="text-[11px] text-gray-400 hover:text-[#0a66c2]">{prettyPhone(u.phone)}</a>}
