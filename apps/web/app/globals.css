@@ -533,6 +533,11 @@ select:-webkit-autofill {
 @media (min-width: 1024px) {
   body:has(.hgv-aside) { --hgv-aside: 232px; }
 }
+/* The point of sale panel (PosPanel, .hgv-pos): always open on the right of
+   wide screens, where pages leave it its width; over the page below that. */
+@media (min-width: 1536px) {
+  body:has(.hgv-pos) { --hgv-pos: 300px; padding-right: var(--hgv-pos); }
+}
 
 /* ── TABLES AS CARDS (phones) ───────────────────────────────────
    Below 640px a table row becomes a card: its main cell as the title,

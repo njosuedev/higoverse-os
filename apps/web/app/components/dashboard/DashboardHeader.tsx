@@ -6,12 +6,13 @@ import { useState, useRef, useEffect } from "react";
 import { useLanguage } from "@/lib/language-context";
 import { useAuth } from "@/lib/auth-context";
 import { isPlatformRole } from "@/lib/auth";
+import { POS_TOGGLE_EVENT, useHasPos } from "@/lib/pos";
 import { useShop } from "@/lib/shop-context";
 import { useAppTheme, useThemePref } from "@/lib/theme";
 import { LANGUAGES } from "@/lib/i18n";
 import { settingsRequest } from "@/lib/settings-api";
 import { useCanSeeFinancials, useCanUseExpenses, useCanUseLedger, useExpensesOnly } from "@/lib/permissions";
-import { Sun, Moon, Monitor,
+import { ScanBarcode, Sun, Moon, Monitor,
   Home, Package, Truck, ShoppingCart, BarChart3,
   Users, ChevronDown, Receipt,
   Settings, LogOut, Globe,
@@ -77,6 +78,7 @@ export default function DashboardHeader({ loading = false }: { loading?: boolean
   // Car companies only: shops have no Messages.
   // A car company's accountant: Expenses, Ledger and Messages only.
   const expensesOnly = useExpensesOnly();
+  const hasPos = useHasPos();
   useEffect(() => { if (ready && user?.shop_id && layout === "car") void startChat(); }, [ready, user?.shop_id, layout]);
   const menuRef = useRef<HTMLDivElement>(null);
 
@@ -179,6 +181,13 @@ export default function DashboardHeader({ loading = false }: { loading?: boolean
         <div className="flex items-center justify-end gap-2">
           {/* Phones: "+" creates anything (new sale, product, expense…). */}
           {!expensesOnly && <QuickAddButton />}
+          {/* Point of sale: always open on wide screens, from here on smaller ones. */}
+          {hasPos && (
+            <button type="button" onClick={() => window.dispatchEvent(new Event(POS_TOGGLE_EVENT))} title={t("pos.title")} aria-label={t("pos.title")}
+              className="hidden h-9 items-center gap-2 rounded-full bg-ink px-3 text-sm font-semibold text-white transition-colors duration-200 hover:bg-ink-dark md:flex 2xl:hidden">
+              <ScanBarcode size={16} /> <span className="hidden lg:inline">{t("pos.short")}</span>
+            </button>
+          )}
           {/* Search: a quiet, rounded field (the full search opens over the page). */}
           {!expensesOnly && (<>
           <button type="button" onClick={() => window.dispatchEvent(new Event(OPEN_SEARCH_EVENT))}

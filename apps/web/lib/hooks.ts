@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { POS_SOLD_EVENT } from "@/lib/pos";
 
 export function useDebounce<T>(value: T, delay = 350): T {
   const [debounced, setDebounced] = useState(value);
@@ -19,7 +20,8 @@ export function useDebounceCallback(fn: () => void, delay = 350) {
 }
 
 /** Calls `refresh` every `intervalMs` while the tab is visible, and once when
- *  the user comes back to a tab whose data has gone stale. Nothing runs in a
+ *  the user comes back to a tab whose data has gone stale or records a sale
+ *  in the point of sale panel. Nothing runs in a
  *  background tab, and nothing re-renders between refreshes. */
 export function useAutoRefresh(refresh: () => void, intervalMs = 60_000) {
   const fn = useRef(refresh);
@@ -37,9 +39,11 @@ export function useAutoRefresh(refresh: () => void, intervalMs = 60_000) {
       if (document.visibilityState === "visible" && Date.now() - last >= intervalMs) tick();
     };
     document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener(POS_SOLD_EVENT, tick);
     return () => {
       clearInterval(id);
       document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener(POS_SOLD_EVENT, tick);
     };
   }, [intervalMs]);
 }

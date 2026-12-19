@@ -4,6 +4,7 @@ import HeartbeatManager from "@/app/components/dashboard/HeartbeatManager";
 import ClientProviders from "@/app/components/dashboard/ClientProviders";
 import DashboardHeader from "@/app/components/dashboard/DashboardHeader";
 import TableCards from "@/app/components/dashboard/TableCards";
+import PosDock from "@/app/components/dashboard/PosPanel";
 import ExpensesOnlyGuard from "@/app/components/dashboard/ExpensesOnlyGuard";
 import ActivityTracker from "@/app/components/dashboard/ActivityTracker";
 import NoAutofill from "@/app/components/NoAutofill";
@@ -30,6 +31,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
         <TableCards />
         <DashboardHeader />
         <ExpensesOnlyGuard>{children}</ExpensesOnlyGuard>
+        <PosDock />
       </ClientProviders>
     </AuthGuard>
   );

@@ -11,6 +11,7 @@ export const LANGUAGES: { code: Lang; label: string; flag: string }[] = [
 const dict: Record<Lang, Record<string, string>> = {
   // ─── ENGLISH ─────────────────────────────────────────────
   en: {
+    "pos.short": "POS",
     "pos.title": "Point of sale",
     "pos.search": "Search an item to sell…",
     "pos.empty": "Search an item above to start a sale.",
@@ -2990,6 +2991,7 @@ const dict: Record<Lang, Record<string, string>> = {
 
   // ─── KINYARWANDA ─────────────────────────────────────────
   rw: {
+    "pos.short": "POS",
     "pos.title": "Aho bagurishiriza",
     "pos.search": "Shakisha icyo ugurisha…",
     "pos.empty": "Shakisha igicuruzwa hejuru utangire kugurisha.",
@@ -5949,6 +5951,7 @@ const dict: Record<Lang, Record<string, string>> = {
 
   // ─── FRANÇAIS ────────────────────────────────────────────
   fr: {
+    "pos.short": "POS",
     "pos.title": "Point de vente",
     "pos.search": "Chercher un article à vendre…",
     "pos.empty": "Cherchez un article ci-dessus pour commencer une vente.",
@@ -8911,6 +8914,7 @@ const dict: Record<Lang, Record<string, string>> = {
 
   // ─── KISWAHILI ───────────────────────────────────────────
   sw: {
+    "pos.short": "POS",
     "pos.title": "Sehemu ya mauzo",
     "pos.search": "Tafuta bidhaa ya kuuza…",
     "pos.empty": "Tafuta bidhaa hapo juu kuanza mauzo.",
@@ -11528,6 +11532,7 @@ const dict: Record<Lang, Record<string, string>> = {
 
   // ─── 中文（简体） ────────────────────────────────────────
   zh: {
+    "pos.short": "POS",
     "pos.title": "收银台",
     "pos.search": "搜索要销售的商品…",
     "pos.empty": "在上方搜索商品即可开始销售。",
