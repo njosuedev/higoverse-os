@@ -154,7 +154,7 @@ export default function VehicleWatch() {
   const common = [...tally.entries()].sort((x, y) => y[1] - x[1]).slice(0, 4);
 
   return (
-    <section className="grid gap-3 lg:grid-cols-3">
+    <section className="grid gap-2 lg:grid-cols-3">
       <Panel kind="pending" icon={<Clock size={14} className="text-warning" />} title={t("vehicle.watch_pending")}
         total={lists.pending.total} loading={loading} empty={t("vehicle.no_pending")}>
         <CarList kind="pending" cars={lists.pending.items} total={lists.pending.total} view={pendingView} />
@@ -189,8 +189,8 @@ function Panel({ kind, icon, title, total, loading, empty, children }: {
   const { t } = useLanguage();
   return (
     <div className="flex flex-col overflow-hidden rounded-data border border-border bg-white">
-      <div className="flex items-center justify-between gap-2 px-3.5 pb-2 pt-3.5">
-        <h2 className="flex min-w-0 items-center gap-2 font-display text-base font-semibold text-text">
+      <div className="flex items-center justify-between gap-2 px-3.5 pb-1.5 pt-2.5">
+        <h2 className="flex min-w-0 items-center gap-2 font-display text-sm font-semibold text-text">
           {icon} <span className="truncate">{title}</span>
           {total > 0 && <span className="hgv-stamp text-[11px] text-accent-dark border-accent/50">{total}</span>}
         </h2>
@@ -199,11 +199,11 @@ function Panel({ kind, icon, title, total, loading, empty, children }: {
         </Link>
       </div>
       {loading ? (
-        <div className="space-y-2 px-3.5 pb-3.5">
-          {[0, 1, 2].map((i) => <Bone key={i} className="h-11 rounded-press" />)}
+        <div className="space-y-1.5 px-3.5 pb-2.5">
+          {[0, 1].map((i) => <Bone key={i} className="h-10 rounded-press" />)}
         </div>
       ) : total === 0 ? (
-        <div className="flex items-center gap-2.5 px-3.5 pb-4 pt-1">
+        <div className="flex items-center gap-2.5 px-3.5 pb-2.5 pt-0.5">
           <CheckCircle size={16} className="text-success" />
           <p className="text-xs font-semibold text-text">{empty}</p>
         </div>
@@ -240,9 +240,9 @@ function Row({ car, line, href, bare = false }: { car: WatchCar; line: React.Rea
   const a = parseAttributes(car.attributes);
   const contact = car.contact;
   return (
-    <div className={`${bare ? "" : "hgv-ledger-row "}flex items-center gap-2.5 px-3.5 py-2`}>
+    <div className={`${bare ? "" : "hgv-ledger-row "}flex items-center gap-2.5 px-3.5 py-1.5`}>
       {!bare && (
-        <Link href={href} aria-label={car.name} className="flex h-9 w-12 shrink-0 items-center justify-center overflow-hidden rounded-press bg-paper-dim hover:opacity-90">
+        <Link href={href} aria-label={car.name} className="flex h-8 w-11 shrink-0 items-center justify-center overflow-hidden rounded-press bg-paper-dim hover:opacity-90">
           {car.thumbnail
             // eslint-disable-next-line @next/next/no-img-element
             ? <img src={car.thumbnail} alt="" loading="lazy" className="h-full w-full object-cover" />
@@ -266,7 +266,7 @@ function Row({ car, line, href, bare = false }: { car: WatchCar; line: React.Rea
       </div>
       {contact?.phone && (
         <a href={`tel:${contact.phone.replace(/[^\d+]/g, "")}`} title={`${t("vehicle.call")} ${contact.name} ${contact.phone}`}
-          className="flex shrink-0 items-center gap-1 rounded-full bg-ink px-3 py-1.5 text-xs font-semibold text-white hover:bg-ink-dark">
+          className="flex shrink-0 items-center gap-1 rounded-full bg-ink px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-ink-dark">
           <Phone size={12} /> {t("vehicle.call")}
         </a>
       )}

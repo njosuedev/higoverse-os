@@ -150,12 +150,12 @@ export default function TodayStatus({ leading }: {
   };
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-2">
       {/* ── Top band: stories at their own width, counters fill the rest ── */}
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-stretch">
+      <div className="flex flex-col gap-2 lg:flex-row lg:items-stretch">
         {leading && <div className="min-w-0 max-w-full shrink-0 empty:hidden lg:max-w-[58%]">{leading}</div>}
-        <section aria-label={t("dash.last_3_days")} className="flex min-w-0 flex-1 flex-col rounded-xl border border-border bg-white p-3">
-          <div className="mb-2 flex items-center justify-between gap-2 px-1">
+        <section aria-label={t("dash.last_3_days")} className="flex min-w-0 flex-1 flex-col rounded-xl border border-border bg-white p-2">
+          <div className="mb-1.5 flex items-center justify-between gap-2 px-1">
             <h2 className="text-[11px] font-semibold uppercase tracking-[0.14em] text-text-muted">{t("dash.last_3_days")}</h2>
             {filter && (
               <button type="button" onClick={() => setFilter(null)} className="flex items-center gap-1 text-xs font-semibold text-ink hover:underline">
@@ -173,9 +173,9 @@ export default function TodayStatus({ leading }: {
               return (
                 <button key={k} type="button" disabled={!entries || n === 0} aria-pressed={active}
                   onClick={() => setFilter(active ? null : k)}
-                  className={`flex min-h-[96px] min-w-0 flex-col justify-start rounded-lg border p-2.5 text-left transition sm:p-3 disabled:cursor-default ${active ? "border-ink ring-2 ring-ink/20" : "border-border hover:border-border-strong"} disabled:hover:border-border`}>
+                  className={`flex min-h-[72px] min-w-0 flex-col justify-start rounded-lg border p-2 text-left transition disabled:cursor-default ${active ? "border-ink ring-2 ring-ink/20" : "border-border hover:border-border-strong"} disabled:hover:border-border`}>
                   <span className="flex items-start justify-between gap-2">
-                    <span className={`flex h-8 w-8 items-center justify-center rounded-full ${tone}`}><Icon size={15} /></span>
+                    <span className={`flex h-6 w-6 items-center justify-center rounded-full ${tone}`}><Icon size={12} /></span>
                     {/* Who it is: up to three photos of those cars */}
                     {faces.length > 0 && (
                       <span className="hidden -space-x-2 sm:flex">
@@ -183,18 +183,18 @@ export default function TodayStatus({ leading }: {
                           const src = covers[e.car.id] || e.car.thumbnail;
                           return src
                             // eslint-disable-next-line @next/next/no-img-element
-                            ? <img key={e.key} src={src} alt="" className="h-7 w-7 rounded-full border-2 border-white object-cover" />
-                            : <span key={e.key} className="flex h-7 w-7 items-center justify-center rounded-full border-2 border-white bg-paper-dim"><Car size={12} className="text-text-faint" /></span>;
+                            ? <img key={e.key} src={src} alt="" className="h-6 w-6 rounded-full border-2 border-white object-cover" />
+                            : <span key={e.key} className="flex h-6 w-6 items-center justify-center rounded-full border-2 border-white bg-paper-dim"><Car size={12} className="text-text-faint" /></span>;
                         })}
                       </span>
                     )}
                   </span>
-                  <span className="mt-2 block min-w-0">
-                    <span className="hgv-figure block text-2xl font-bold leading-none text-text">{entries ? n : "–"}</span>
-                    <span className="mt-1 block truncate text-xs text-text-muted">{kindLabel[k]}</span>
+                  <span className="mt-1.5 block min-w-0">
+                    <span className="hgv-figure block text-lg font-bold leading-none text-text">{entries ? n : "–"}</span>
+                    <span className="mt-0.5 block truncate text-[11px] text-text-muted">{kindLabel[k]}</span>
                     {/* Which cars, on wide screens: the tile's spare room put to use */}
                     {ofKind.length > 0 && (
-                      <span className="mt-2 hidden space-y-0.5 border-t border-border pt-2 lg:block">
+                      <span className="mt-1 hidden border-t border-border pt-1 lg:block">
                         {ofKind.slice(0, 2).map((e) => {
                           const plate = parseAttributes(e.car.attributes).plate_no;
                           return <span key={e.key} className="block truncate text-[11px] text-text-faint">{e.car.name}{plate ? ` · ${plate}` : ""}</span>;
@@ -210,15 +210,15 @@ export default function TodayStatus({ leading }: {
         </section>
       </div>
 
-    <section className={`rounded-xl border border-border bg-white px-3 py-3 ${entries && entries.length === 0 ? "hidden" : ""}`}>
+    <section className={`rounded-xl border border-border bg-white p-2 ${entries && entries.length === 0 ? "hidden" : ""}`}>
       {entries === null ? (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
-          {Array.from({ length: 4 }, (_, i) => <div key={i} className="hgv-shimmer h-[230px] rounded-xl" />)}
+        <div className="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-2">
+          {Array.from({ length: 6 }, (_, i) => <div key={i} className="hgv-shimmer h-[180px] rounded-xl" />)}
         </div>
       ) : entries.length === 0 ? (
         <p className="mt-3 text-center text-sm text-text-muted">{t("dash.recent_nothing")}</p>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-2">
           {shown.map((e) => {
             const a = parseAttributes(e.car.attributes);
             const fineText = `${e.detail} ${Number(e.detail) === 1 ? t("vehicle.fine") : t("vehicle.fines")}`;
@@ -236,25 +236,25 @@ export default function TodayStatus({ leading }: {
                     ? <img src={photo} alt={e.car.name} loading="lazy" className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.03]" />
                     : <span className="flex h-full w-full items-center justify-center"><Car size={28} className="text-text-faint" /></span>}
                   {/* What happened, as a badge on the photo */}
-                  <span className={`absolute left-2 top-2 rounded-full px-2 py-0.5 text-[11px] font-bold text-white shadow ${BADGE[e.kind]}`}>
+                  <span className={`absolute left-1.5 top-1.5 rounded-full px-1.5 text-[11px] font-bold text-white shadow ${BADGE[e.kind]}`}>
                     {e.kind === "fines" ? fineText : kindLabel[e.kind]}
                   </span>
                   <span className="absolute right-2 top-2 flex h-7 w-7 items-center justify-center rounded-full bg-black/55 text-white opacity-0 transition group-hover:opacity-100" aria-hidden>
                     <Images size={14} />
                   </span>
-                  <span className="absolute left-2 bottom-2 rounded-full bg-black/60 px-2 py-0.5 text-[11px] font-medium text-white">{when(e)}</span>
+                  <span className="absolute left-1.5 bottom-1.5 rounded-full bg-black/60 px-1.5 text-[11px] font-medium text-white">{when(e)}</span>
                 </span>
-                <span className="block p-3">
+                <span className="block p-2">
                   <span className="flex items-start justify-between gap-2">
-                    <span className="min-w-0 truncate text-sm font-semibold text-text group-hover:text-ink">{e.car.name}</span>
-                    {e.car.selling_price ? <span className="shrink-0 text-sm font-bold tabular-nums text-text">{Math.round(e.car.selling_price).toLocaleString()}</span> : null}
+                    <span className="min-w-0 truncate text-xs font-semibold text-text group-hover:text-ink">{e.car.name}</span>
+                    {e.car.selling_price ? <span className="shrink-0 text-xs font-bold tabular-nums text-text">{Math.round(e.car.selling_price).toLocaleString()}</span> : null}
                   </span>
-                  {specs && <span className="mt-0.5 block truncate text-xs text-text-muted">{specs}</span>}
-                  <span className="mt-2 flex flex-wrap gap-1.5">
-                    {a.plate_no && <span className="rounded border border-border bg-paper px-1.5 py-0.5 font-mono text-[11px] tracking-wide text-text">{a.plate_no}</span>}
-                    {a.chassis_no && <span className="max-w-full truncate rounded border border-border bg-paper px-1.5 py-0.5 font-mono text-[11px] tracking-wide text-text-muted">{a.chassis_no}</span>}
+                  {specs && <span className="block truncate text-[11px] text-text-muted">{specs}</span>}
+                  <span className="mt-1 flex flex-wrap gap-1">
+                    {a.plate_no && <span className="rounded border border-border bg-paper px-1 font-mono text-[11px] tracking-wide text-text">{a.plate_no}</span>}
+                    {a.chassis_no && <span className="max-w-full truncate rounded border border-border bg-paper px-1 font-mono text-[11px] tracking-wide text-text-muted">{a.chassis_no}</span>}
                   </span>
-                  <span className="mt-2 flex items-center gap-1.5 text-xs text-text-muted">
+                  <span className="mt-1 flex items-center gap-1.5 text-[11px] text-text-muted">
                     <span className="inline-block h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: COLOR[e.kind] }} />
                     <span className="truncate">{event}</span>
                   </span>
@@ -264,8 +264,8 @@ export default function TodayStatus({ leading }: {
           })}
           {extra > 0 && (
             <Link href="/items" title={`+${extra}`}
-              className="flex min-h-[200px] flex-col items-center justify-center rounded-xl border border-dashed border-border-strong bg-paper text-text transition hover:border-ink hover:text-ink">
-              <span className="font-display text-2xl font-semibold">+{extra}</span>
+              className="flex min-h-[150px] flex-col items-center justify-center rounded-xl border border-dashed border-border-strong bg-paper text-text transition hover:border-ink hover:text-ink">
+              <span className="font-display text-lg font-semibold">+{extra}</span>
               <span className="text-xs text-text-muted">{t("dash.view_all")}</span>
             </Link>
           )}

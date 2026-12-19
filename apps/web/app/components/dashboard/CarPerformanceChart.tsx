@@ -93,7 +93,7 @@ export default function CarPerformanceChart({ daily, fmtCurrency }: { daily: Dai
   return (
     <>
       <div className="flex items-center justify-between mb-1">
-        <h2 className="font-display font-semibold text-text text-base flex items-center gap-2">
+        <h2 className="font-display font-semibold text-text text-sm flex items-center gap-2">
           <Activity size={13} className="text-ink" />
           {t("dash.performance_7d")}
         </h2>
@@ -109,14 +109,14 @@ export default function CarPerformanceChart({ daily, fmtCurrency }: { daily: Dai
             <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-text-muted">
               <span className="inline-block h-2 w-2 shrink-0 rounded-sm" style={{ background: s.color }} /> {s.label}
             </p>
-            <p className="hgv-figure truncate text-sm font-semibold text-text">
+            <p className="hgv-figure truncate text-xs font-semibold text-text">
               {s.money ? fmtCurrency(sum(s.key)) : sum(s.key).toLocaleString()}
             </p>
           </div>
         ))}
       </div>
 
-      <ResponsiveContainer width="100%" height={130}>
+      <ResponsiveContainer width="100%" height={190}>
         <ComposedChart data={data} margin={{ top: 6, right: 4, bottom: 0, left: 4 }}>
           <defs>
             <linearGradient id="carSalesFill" x1="0" y1="0" x2="0" y2="1">

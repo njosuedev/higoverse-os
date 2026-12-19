@@ -365,7 +365,7 @@ function DesktopHome() {
         out of reach, then shown all at once. */}
     <div className={ready ? "min-h-screen hgv-fade-in" : "pointer-events-none invisible fixed inset-x-0 top-0 -z-10"}
       aria-hidden={!ready} inert={!ready}>
-      <main className="max-w-7xl mx-auto px-3 sm:px-5 py-2.5 sm:py-3 space-y-4">
+      <main className="max-w-7xl mx-auto px-3 sm:px-5 py-2 sm:py-2.5 space-y-2">
 
         {/* ── PRODUCT SERVICE ERROR BANNER ───────────────────────────────────── */}
         {productServiceError && (
@@ -389,7 +389,7 @@ function DesktopHome() {
         {isCar && <TodayStatus leading={<Stories />} />}
 
         {/* Shops have no stories: the key figures have the band to themselves. */}
-        <div className={isCar ? "" : "flex flex-col gap-3 lg:flex-row lg:items-stretch"}>
+        <div className={isCar ? "" : "flex flex-col gap-2 lg:flex-row lg:items-stretch"}>
 
         {/* ── KEY FIGURES — one compact row ─────────────────────────────────── */}
         <section className={`grid grid-cols-2 gap-2 sm:grid-cols-3 ${isCar ? (fin ? "lg:grid-cols-6" : "lg:grid-cols-5") : "min-w-0 flex-1 content-center lg:grid-cols-3"}`}>
@@ -424,9 +424,9 @@ function DesktopHome() {
 
         {/* ── TODAY'S SHOP STATUS — one ruled panel, not four colored tiles ──── */}
         {fin && (<>
-        <section className="bg-white border border-border rounded-data p-4">
-          <div className="flex items-center justify-between mb-3">
-            <h2 className="font-display font-semibold text-text text-base flex items-center gap-2">
+        <section className="bg-white border border-border rounded-data px-3 py-2.5">
+          <div className="flex items-center justify-between mb-2">
+            <h2 className="font-display font-semibold text-text text-sm flex items-center gap-2">
               <DollarSign size={14} className="text-ink" />
               {t("dash.shop_status_week")}
             </h2>
@@ -436,34 +436,34 @@ function DesktopHome() {
           </div>
 
           <div className={`grid grid-cols-2 ${isCar ? "sm:grid-cols-2" : "sm:grid-cols-4"} divide-y sm:divide-y-0 sm:divide-x divide-border border border-border rounded-data overflow-hidden`}>
-            <div className="p-3">
+            <div className="px-2.5 py-2">
               <p className="text-[11px] text-text-faint uppercase tracking-wide font-medium">{t("dash.revenue_week")}</p>
-              <p className="hgv-figure text-lg font-semibold text-success mt-0.5">{stats.revenue > 0 ? fmtCurrency(stats.revenue) : "-"}</p>
+              <p className="hgv-figure text-sm font-semibold text-success mt-0.5">{stats.revenue > 0 ? fmtCurrency(stats.revenue) : "-"}</p>
               <p className="text-[11px] text-text-faint mt-0.5">{stats.sales} {t("dash.sales_week")}</p>
             </div>
-            {!isCar && <div className="p-3">
+            {!isCar && <div className="px-2.5 py-2">
               <p className="text-[11px] text-text-faint uppercase tracking-wide font-medium">{t("nav.purchases")}</p>
-              <p className="hgv-figure text-lg font-semibold text-text mt-0.5">{purchaseCostToday > 0 ? fmtCurrency(purchaseCostToday) : "-"}</p>
+              <p className="hgv-figure text-sm font-semibold text-text mt-0.5">{purchaseCostToday > 0 ? fmtCurrency(purchaseCostToday) : "-"}</p>
               <p className="text-[11px] text-text-faint mt-0.5">{t("dash.stock_cost")}</p>
             </div>}
-            {rentToday > 0 && <div className="p-3">
+            {rentToday > 0 && <div className="px-2.5 py-2">
               <p className="text-[11px] text-text-faint uppercase tracking-wide font-medium">{t("rental.title")}</p>
-              <p className="hgv-figure text-lg font-semibold text-success mt-0.5">{fmtCurrency(rentToday)}</p>
+              <p className="hgv-figure text-sm font-semibold text-success mt-0.5">{fmtCurrency(rentToday)}</p>
               <p className="text-[11px] text-text-faint mt-0.5">{t("rental.rent")}</p>
             </div>}
-            {incomeToday > 0 && <div className="p-3">
+            {incomeToday > 0 && <div className="px-2.5 py-2">
               <p className="text-[11px] text-text-faint uppercase tracking-wide font-medium">{t("income.title")}</p>
-              <p className="hgv-figure text-lg font-semibold text-success mt-0.5">{fmtCurrency(incomeToday)}</p>
+              <p className="hgv-figure text-sm font-semibold text-success mt-0.5">{fmtCurrency(incomeToday)}</p>
               <p className="text-[11px] text-text-faint mt-0.5">{t("income.other_income")}</p>
             </div>}
-            <div className="p-3">
+            <div className="px-2.5 py-2">
               <p className="text-[11px] text-text-faint uppercase tracking-wide font-medium">{t("nav.expenses")}</p>
-              <p className="hgv-figure text-lg font-semibold text-warning mt-0.5">{expenseToday.total_expenses > 0 ? fmtCurrency(expenseToday.total_expenses) : "-"}</p>
+              <p className="hgv-figure text-sm font-semibold text-warning mt-0.5">{expenseToday.total_expenses > 0 ? fmtCurrency(expenseToday.total_expenses) : "-"}</p>
               <p className="text-[11px] text-text-faint mt-0.5">{expenseToday.count} {t("expenses.records")}</p>
             </div>
-            {prof && <div className="p-3">
+            {prof && <div className="px-2.5 py-2">
               <p className="text-[11px] text-text-faint uppercase tracking-wide font-medium">{t("dash.net_profit")}</p>
-              <p className={`hgv-figure text-lg font-semibold mt-0.5 ${netProfit >= 0 ? "text-ink" : "text-accent-dark"}`}>
+              <p className={`hgv-figure text-sm font-semibold mt-0.5 ${netProfit >= 0 ? "text-ink" : "text-accent-dark"}`}>
                 {totalCosts > 0 || stats.revenue > 0 ? fmtCurrency(netProfit) : "-"}
               </p>
               <p className="text-[11px] text-text-faint mt-0.5">
@@ -499,7 +499,7 @@ function DesktopHome() {
         </>)}
 
         {/* ── BUSINESS PROGRESS ───────────────────────────────────────────────── */}
-        <section className={`grid grid-cols-1 gap-3 ${prof ? "sm:grid-cols-3" : "sm:grid-cols-2"}`}>
+        <section className={`grid grid-cols-1 gap-2 ${prof ? "sm:grid-cols-3" : "sm:grid-cols-2"}`}>
           {/* Stock health */}
           {(() => {
             const total = stats.products;
@@ -508,8 +508,8 @@ function DesktopHome() {
             const lowPct    = total > 0 ? Math.round((stats.lowStock   / total) * 100) : 0;
             const outPct    = total > 0 ? Math.round((stats.outOfStock / total) * 100) : 0;
             return (
-              <div className="bg-white border border-border rounded-data p-3.5">
-                <div className="flex items-center justify-between mb-2.5">
+              <div className="bg-white border border-border rounded-data p-2.5">
+                <div className="flex items-center justify-between mb-1.5">
                   <p className="text-[11px] font-semibold uppercase tracking-wide text-text-muted flex items-center gap-1.5">
                     <Package size={11} className="text-ink" /> {t("dash.stock_health")}
                   </p>
@@ -517,7 +517,7 @@ function DesktopHome() {
                     healthPct >= 80 ? "text-success" : healthPct >= 50 ? "text-warning" : "text-accent-dark"
                   }`}>{healthPct}%</span>
                 </div>
-                <div className="flex h-1.5 rounded-full overflow-hidden gap-px mb-2.5">
+                <div className="flex h-1.5 rounded-full overflow-hidden gap-px mb-1.5">
                   {healthy    > 0 && <div className="bg-success" style={{ width: `${healthPct}%` }} />}
                   {stats.lowStock > 0 && <div className="bg-warning" style={{ width: `${lowPct}%` }} />}
                   {stats.outOfStock > 0 && <div className="bg-accent" style={{ width: `${outPct}%` }} />}
@@ -539,14 +539,14 @@ function DesktopHome() {
             const barColor = margin < 0 ? "var(--color-accent)" : margin < 15 ? "var(--color-warning)" : "var(--color-success)";
             const textColor = margin < 0 ? "text-accent-dark" : margin < 15 ? "text-warning" : "text-success";
             return (
-              <div className="bg-white border border-border rounded-data p-3.5">
-                <div className="flex items-center justify-between mb-2.5">
+              <div className="bg-white border border-border rounded-data p-2.5">
+                <div className="flex items-center justify-between mb-1.5">
                   <p className="text-[11px] font-semibold uppercase tracking-wide text-text-muted flex items-center gap-1.5">
                     <TrendingUp size={11} className="text-ink" /> {t("dash.profit_margin")}
                   </p>
                   <span className={`hgv-figure text-[11px] font-bold ${textColor}`}>{margin}%</span>
                 </div>
-                <div className="relative h-1.5 bg-paper-dim rounded-full overflow-hidden mb-2.5">
+                <div className="relative h-1.5 bg-paper-dim rounded-full overflow-hidden mb-1.5">
                   <div className="absolute inset-y-0 left-0 rounded-full transition-all duration-700" style={{ width: `${capped}%`, backgroundColor: barColor }} />
                 </div>
                 <div className="flex items-center justify-between text-[11px] text-text-faint">
@@ -561,8 +561,8 @@ function DesktopHome() {
           {(() => {
             const pct = shops.length > 0 ? Math.round((onlineCount / shops.length) * 100) : 0;
             return (
-              <div className="bg-white border border-border rounded-data p-3.5">
-                <div className="flex items-center justify-between mb-2.5">
+              <div className="bg-white border border-border rounded-data p-2.5">
+                <div className="flex items-center justify-between mb-1.5">
                   <p className="text-[11px] font-semibold uppercase tracking-wide text-text-muted flex items-center gap-1.5">
                     <Globe size={11} className="text-ink" /> {t("dash.shops_live")}
                   </p>
@@ -570,7 +570,7 @@ function DesktopHome() {
                     <span className="w-1.5 h-1.5 rounded-full bg-success" />{onlineCount}/{shops.length}
                   </span>
                 </div>
-                <div className="relative h-1.5 bg-paper-dim rounded-full overflow-hidden mb-2.5">
+                <div className="relative h-1.5 bg-paper-dim rounded-full overflow-hidden mb-1.5">
                   <div className="absolute inset-y-0 left-0 rounded-full bg-success transition-all duration-700" style={{ width: `${pct}%` }} />
                 </div>
                 <div className="flex items-center justify-between text-[11px] text-text-faint">
@@ -583,14 +583,14 @@ function DesktopHome() {
         </section>
 
         {/* ── 7-DAY CHART + RECENT SALES — asymmetric 3/2 split on desktop ──── */}
-        <div className="grid md:grid-cols-5 gap-3">
+        <div className="grid md:grid-cols-5 gap-2">
           {fin && (
-          <section className="md:col-span-3 bg-white border border-border rounded-data p-3.5">
+          <section className="md:col-span-3 bg-white border border-border rounded-data p-2.5">
             {/* Car companies: sales, expenses, fines and pending — no profit line. */}
             {isCar ? <CarPerformanceChart daily={dailyData} fmtCurrency={fmtCurrency} /> : (<>
             <div className="flex items-center justify-between mb-1">
               <div>
-                <h2 className="font-display font-semibold text-text text-base flex items-center gap-2">
+                <h2 className="font-display font-semibold text-text text-sm flex items-center gap-2">
                   <Activity size={13} className="text-ink" />
                   {t("dash.revenue_7d")}
                 </h2>
@@ -603,7 +603,7 @@ function DesktopHome() {
               </Link>
             </div>
 
-            <ResponsiveContainer width="100%" height={110}>
+            <ResponsiveContainer width="100%" height={180}>
               <AreaChart data={chartData} margin={{ top: 6, right: 4, bottom: 0, left: -20 }}>
                 <defs>
                   <linearGradient id="revFill" x1="0" y1="0" x2="0" y2="1">
@@ -641,8 +641,8 @@ function DesktopHome() {
           )}
 
           <section className={`${fin ? "md:col-span-2" : "md:col-span-5"} bg-white border border-border rounded-data overflow-hidden`}>
-            <div className="flex items-center justify-between px-3.5 pt-3.5 pb-2">
-              <h2 className="font-display font-semibold text-text text-base flex items-center gap-2">
+            <div className="flex items-center justify-between px-3 pt-2.5 pb-1.5">
+              <h2 className="font-display font-semibold text-text text-sm flex items-center gap-2">
                 <Receipt size={13} className="text-ink" />
                 {t("dash.recent_sales")}
               </h2>
@@ -652,13 +652,13 @@ function DesktopHome() {
             </div>
 
             {recentSales.length === 0 ? (
-              <div className="px-3.5 pb-3.5 text-text-faint text-xs flex items-center gap-2 py-4">
+              <div className="px-3 pb-2.5 text-text-faint text-xs flex items-center gap-2 py-4">
                 <ShoppingCart size={13} /> {t("dash.no_sales_today")}
               </div>
             ) : (
               <div>
                 {recentSales.map((sale) => (
-                  <div key={sale.id} className="hgv-ledger-row flex items-center gap-2.5 px-3.5 py-2">
+                  <div key={sale.id} className="hgv-ledger-row flex items-center gap-2 px-3 py-1.5">
                     <ShoppingCart size={13} className="text-text-faint shrink-0" />
                     <div className="flex-1 min-w-0">
                       <p className="text-xs font-semibold text-text truncate">{sale.product_name || t("nav.sales")}</p>
@@ -678,7 +678,7 @@ function DesktopHome() {
               </div>
             )}
 
-            <div className="px-3.5 py-2.5 border-t border-border">
+            <div className="px-3 py-2 border-t border-border">
               <Link href="/sales"
                 className="w-full flex items-center justify-center gap-1.5 text-xs font-semibold text-paper bg-ink hover:bg-ink-dark py-1.5 rounded-press transition-colors duration-200">
                 <Plus size={11} /> {t("dash.record_new_sale")}
@@ -688,11 +688,11 @@ function DesktopHome() {
         </div>
 
         {/* ── STOCK ALERTS + QUICK ACTIONS ────────────────────────────────────── */}
-        <div className="grid md:grid-cols-2 gap-3">
+        <div className="grid md:grid-cols-2 gap-2">
 
           <section className="bg-white border border-border rounded-data overflow-hidden">
-            <div className="flex items-center justify-between px-3.5 pt-3.5 pb-2">
-              <h2 className="font-display font-semibold text-text text-base flex items-center gap-2">
+            <div className="flex items-center justify-between px-3 pt-2.5 pb-1.5">
+              <h2 className="font-display font-semibold text-text text-sm flex items-center gap-2">
                 <AlertTriangle size={13} className="text-accent" />
                 {t("reports.stock_alerts")}
                 {stats.lowStock + stats.outOfStock > 0 && (
@@ -707,7 +707,7 @@ function DesktopHome() {
             </div>
 
             {stockAlerts.length === 0 ? (
-              <div className="px-3.5 pb-3.5 flex items-center gap-2.5 py-4">
+              <div className="px-3 pb-2.5 flex items-center gap-2.5 py-4">
                 <CheckCircle size={16} className="text-success" />
                 <div>
                   <p className="font-semibold text-text text-xs">{t("dash.all_stock_healthy")}</p>
@@ -720,7 +720,7 @@ function DesktopHome() {
             )}
 
             {stockAlerts.length > 0 && (
-              <div className="px-3.5 py-2.5 border-t border-border">
+              <div className="px-3 py-2 border-t border-border">
                 <Link href={restockHref}
                   className="w-full flex items-center justify-center gap-1.5 text-xs font-semibold text-ink bg-ink-soft hover:bg-[#d0e8ff] py-1.5 rounded-press transition-colors duration-200">
                   <Truck size={11} /> {t("items.go_purchases")}
@@ -730,14 +730,14 @@ function DesktopHome() {
           </section>
 
           {/* Quick actions — one primary CTA + a plain list, not four identical tiles */}
-          <section className="bg-white border border-border rounded-data p-3.5">
-            <h2 className="font-display font-semibold text-text text-base mb-2.5">{t("dash.quick_actions")}</h2>
+          <section className="bg-white border border-border rounded-data p-2.5">
+            <h2 className="font-display font-semibold text-text text-sm mb-1.5">{t("dash.quick_actions")}</h2>
 
             <Link href="/sales"
-              className="flex items-center gap-3 p-3 rounded-press bg-accent text-paper mb-2 transition-colors duration-200 hover:bg-accent-dark">
-              <Plus size={18} strokeWidth={2.25} className="shrink-0" />
+              className="flex items-center gap-2.5 px-2.5 py-2 rounded-press bg-accent text-paper mb-1.5 transition-colors duration-200 hover:bg-accent-dark">
+              <Plus size={15} strokeWidth={2.25} className="shrink-0" />
               <div className="min-w-0">
-                <p className="text-sm font-semibold leading-tight">{t("dash.new_sale")}</p>
+                <p className="text-xs font-semibold leading-tight">{t("dash.new_sale")}</p>
                 <p className="text-[11px] text-paper/75 mt-0.5 truncate">{t("dash.new_sale_desc")}</p>
               </div>
             </Link>
@@ -749,7 +749,7 @@ function DesktopHome() {
                 { href: "/reports",            icon: BarChart3, label: t("dash.view_reports"),  desc: t("dash.charts_analytics") },
               ].map((a) => (
                 <Link key={a.href} href={a.href}
-                  className="hgv-ledger-row flex items-center gap-3 px-3 py-2.5 last:border-b-0">
+                  className="hgv-ledger-row flex items-center gap-2.5 px-2.5 py-1.5 last:border-b-0">
                   <a.icon size={15} className="text-text-muted shrink-0" />
                   <div className="min-w-0 flex-1">
                     <p className="text-xs font-semibold text-text leading-tight">{a.label}</p>
@@ -761,7 +761,7 @@ function DesktopHome() {
             </div>
 
             {stats.sales > 0 && (
-              <div className="mt-2.5 p-2.5 bg-paper-dim rounded-data flex items-center gap-2.5">
+              <div className="mt-1.5 px-2.5 py-1.5 bg-paper-dim rounded-data flex items-center gap-2.5">
                 <TrendingUp size={14} className="text-success shrink-0" />
                 <div>
                   <p className="text-xs font-semibold text-text">
@@ -781,16 +781,16 @@ function DesktopHome() {
 
         {/* ── BUSINESS SERVICES — a plain index list, not eight identical tiles ── */}
         <section className="bg-white border border-border rounded-data overflow-hidden">
-          <h2 className="font-display font-semibold text-text text-base px-3.5 pt-3.5 pb-2">{t("dash.services")}</h2>
+          <h2 className="font-display font-semibold text-text text-sm px-3 pt-2.5 pb-1.5">{t("dash.services")}</h2>
           <div className="grid sm:grid-cols-2">
             {SERVICES.map((svc) => {
               const Icon = svc.icon;
               return (
                 <Link key={svc.href} href={svc.href}
-                  className="hgv-ledger-row flex items-center gap-3 px-3.5 py-2.5 group"
+                  className="hgv-ledger-row flex items-center gap-2.5 px-3 py-1.5 group"
                 >
-                  <Icon size={16} className="text-text-muted shrink-0" />
-                  <p className="text-[12.5px] font-medium text-text flex-1">{svc.title}</p>
+                  <Icon size={14} className="text-text-muted shrink-0" />
+                  <p className="text-xs font-medium text-text flex-1">{svc.title}</p>
                   <ChevronRight size={13} className="text-text-faint shrink-0 transition-transform duration-200 group-hover:translate-x-0.5" />
                 </Link>
               );
@@ -801,7 +801,7 @@ function DesktopHome() {
         <div className="hgv-notch-divider" aria-hidden="true" />
 
         {/* ── FOOTER ──────────────────────────────────────────────────────────── */}
-        <footer className="pb-6 pt-1">
+        <footer className="pb-4">
           <div className="flex flex-col sm:flex-row items-center justify-between gap-3">
 
             {/* Brand — back to the top of Home */}

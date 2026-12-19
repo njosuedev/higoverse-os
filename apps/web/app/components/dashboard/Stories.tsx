@@ -253,14 +253,14 @@ function Tray({ groups, photo, groupSeen, onOpen, t, car }: {
           const img = photo(first.item);
           return (
             <button key={`${g.kind}-${g.part}`} type="button" onClick={() => onOpen(i)}
-              className="group relative h-[220px] w-[124px] flex-none overflow-hidden rounded-xl text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-ink"
+              className="group relative h-[220px] w-[124px] sm:h-[152px] sm:w-[98px] flex-none overflow-hidden rounded-xl text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-ink"
               aria-label={`${t(titleKey(g.kind, car))}, ${sub}`}>
               <Backdrop kind={g.kind} car={car} src={img} className="transition-transform duration-300 group-hover:scale-[1.04]" />
               <span className="absolute inset-0 bg-gradient-to-b from-black/40 via-transparent to-black/80 transition-colors group-hover:bg-black/10" />
-              <span className="absolute left-2 top-2"><TopicAvatar kind={g.kind} seen={groupSeen(g)} /></span>
-              <span className="absolute inset-x-2.5 bottom-2.5">
-                <span className="block text-[13px] font-semibold leading-tight text-white">{t(titleKey(g.kind, car))}</span>
-                <span className="mt-0.5 block truncate text-[11.5px] text-white/85">{sub}</span>
+              <span className="absolute left-2 top-2 origin-top-left sm:scale-75"><TopicAvatar kind={g.kind} seen={groupSeen(g)} /></span>
+              <span className="absolute inset-x-2.5 bottom-2.5 sm:inset-x-2 sm:bottom-2">
+                <span className="block text-[13px] sm:text-xs font-semibold leading-tight text-white">{t(titleKey(g.kind, car))}</span>
+                <span className="mt-0.5 block truncate text-[11.5px] sm:text-[11px] text-white/85">{sub}</span>
               </span>
             </button>
           );
