@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
-  ClipboardPaste, History, KeyRound, Landmark, Pencil, Plus, RefreshCw, Search, ShieldCheck, Store, ToggleLeft, ToggleRight, Trash2, UserCog, Users,
+  CheckCircle2, ClipboardPaste, History, KeyRound, Landmark, Pencil, Plus, RefreshCw, RotateCcw, Search, ShieldCheck, Store, ToggleLeft, ToggleRight, Trash2, UserCog, Users,
 } from "lucide-react";
 import { getAdminAudit, type AuditEntry } from "@/lib/admin-api";
 import { fullDate } from "./insight-ui";
@@ -13,7 +13,7 @@ const ICONS: Record<string, typeof History> = {
   "shop.verify_email": ShieldCheck, "shop.delete": Trash2,
   "user.create": Plus, "user.edit": Pencil, "user.enable": ToggleRight, "user.disable": ToggleLeft,
   "user.role": UserCog, "user.password": KeyRound, "user.delete": Trash2,
-  "client.create": Plus, "client.edit": Pencil, "client.import": ClipboardPaste, "client.delete": Trash2,
+  "client.create": Plus, "client.edit": Pencil, "client.done": CheckCircle2, "client.reopen": RotateCcw, "client.import": ClipboardPaste, "client.delete": Trash2,
   "contract.create": Plus, "contract.edit": Pencil, "contract.delete": Trash2,
   "payment.create": Plus, "payment.edit": Pencil, "payment.delete": Trash2,
   "employee.create": Plus, "employee.edit": Pencil, "employee.delete": Trash2,

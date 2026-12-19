@@ -954,11 +954,12 @@ def test_staff_reach_nothing_else_in_the_panel(client):
     s = auth(_tokens(client, _hv_staff(client, h)[1])[0])
     assert client.get("/api/v1/admin/users", headers=s).status_code == 200
     allowed = {("GET", "/api/v1/admin/users"), ("GET", "/api/v1/admin/tax-clients"),
-               ("POST", "/api/v1/admin/tax-clients"), ("PATCH", "/api/v1/admin/tax-clients/{client_id}")}
-    from app.api.v1 import admin, hv_expenses, tax_clients, tax_contracts, tax_income, tax_stamps
+               ("POST", "/api/v1/admin/tax-clients"), ("PATCH", "/api/v1/admin/tax-clients/{client_id}"),
+               ("GET", "/api/v1/admin/tax-done"), ("PUT", "/api/v1/admin/tax-clients/{client_id}/done")}
+    from app.api.v1 import admin, hv_expenses, tax_clients, tax_contracts, tax_done, tax_income, tax_stamps
     from app.api.v1.admin import require_admin
     checked = 0
-    for mod in (admin, hv_expenses, tax_clients, tax_contracts, tax_income, tax_stamps):
+    for mod in (admin, hv_expenses, tax_clients, tax_contracts, tax_done, tax_income, tax_stamps):
         for r in mod.router.routes:
             for m in r.methods - {"HEAD", "OPTIONS"}:
                 if (m, "/api/v1/admin" + r.path) in allowed:
@@ -1078,3 +1079,42 @@ def test_reset_email_survives_a_dropped_connection(client, monkeypatch):
     with pytest.raises(smtplib.SMTPAuthenticationError):
         email.send_otp_email("y@sectest.example.com", "123456")
     assert len(calls) == 1
+
+
+def test_tax_work_done_by_month(client):
+    from datetime import datetime, timezone
+    h = _admin_h(client)
+    s = auth(_tokens(client, _hv_staff(client, h)[1])[0])
+    month = datetime.now(timezone.utc).strftime("%Y-%m")
+    base = "/api/v1/admin/tax-clients"
+    cid = client.post(base, headers=s, json={"name": "Work", "tax_types": ["vat", "paye"]}).json()["data"]["id"]
+
+    def put(head=s, **b):
+        return client.put(f"{base}/{cid}/done", headers=head, json={"month": month, **b})
+
+    def row(m=month):
+        return next((d for d in client.get(f"/api/v1/admin/tax-done?month={m}", headers=s).json()["data"] if d["client_id"] == cid), None)
+
+    assert row() is None
+    d = put(done=True, tax="vat").json()["data"]
+    assert d["taxes"] == ["vat"] and d["complete"] is False and d["by"] == "Test Staff"
+    assert put(done=True, tax="paye").json()["data"]["complete"] is True    # the last one finishes it
+    assert put(done=False, tax="vat").json()["data"] | {"at": 0} == d | {"taxes": ["paye"], "at": 0}
+    d = put(head=h, done=True).json()["data"]                              # the whole client at once
+    assert d["complete"] and d["taxes"] == ["vat", "paye"]
+    assert row("2020-01") is None                                          # other months untouched
+    # A new tax to file reopens this month; other edits don't.
+    client.patch(f"{base}/{cid}", headers=s, json={"notes": "x"})
+    assert row()["complete"] is True
+    client.patch(f"{base}/{cid}", headers=s, json={"tax_types": ["vat", "paye", "cit"]})
+    assert row()["complete"] is False and row()["taxes"] == ["vat", "paye"]
+    assert put(done=False).json()["data"]["taxes"] == []
+    assert put(done=True, tax="excise").status_code == 422
+    assert client.put(f"{base}/{cid}/done", headers=s, json={"month": "2026-13", "done": True}).status_code == 422
+    _, owner = _company()
+    o = auth(_tokens(client, owner)[0])
+    assert put(head=o, done=True).status_code == 403
+    assert client.get(f"/api/v1/admin/tax-done?month={month}", headers=o).status_code == 403
+    # Deleting the client takes its marks along.
+    assert client.delete(f"{base}/{cid}", headers=h).status_code == 200
+    assert row() is None

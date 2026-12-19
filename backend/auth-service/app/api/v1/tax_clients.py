@@ -18,6 +18,7 @@ from app.core.company import clean_phone, clean_tin
 from app.db.deps import get_db
 from app.models.tax_client import TaxClient
 from app.models.tax_contract import TaxContract
+from app.models.tax_done import TaxDone
 from sqlalchemy import func
 from app.models.user import User
 
@@ -209,6 +210,9 @@ def update_tax_client(client_id: str, body: TaxClientPatch, db: Session = Depend
     if changes.get("tax_types") == [] and not c.tax_types:
         del changes["tax_types"]  # still not set: nothing changed
     changed = [f for f in _FIELDS if f in changes and getattr(c, f) != changes[f]]
+    if "tax_types" in changed and c.tax_types and set(changes["tax_types"] or []) - set(c.tax_types):
+        # One more tax to file: the client isn't finished for this month any more.
+        db.query(TaxDone).filter(TaxDone.client_id == c.id, TaxDone.month == datetime.now(timezone.utc).strftime("%Y-%m")).update({"complete": False})
     for f in changed:
         setattr(c, f, changes[f])
     if changed:

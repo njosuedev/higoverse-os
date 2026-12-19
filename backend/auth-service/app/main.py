@@ -18,6 +18,7 @@ from app.api.v1 import activity
 from app.api.v1 import tax_clients
 from app.api.v1 import tax_contracts
 from app.api.v1 import tax_income
+from app.api.v1 import tax_done
 from app.api.v1 import tax_stamps
 from app.api.v1 import hv_expenses
 from app.api.v1 import hv_profile
@@ -31,6 +32,7 @@ from app.models.tax_payment import TaxPayment
 from app.models.hv_expense import HvEmployee, HvExpense
 from app.models.platform_asset import PlatformAsset
 from app.models.hv_profile import HvProfile
+from app.models.tax_done import TaxDone
 from app.db.session import engine as auth_engine
 from app.db.shop_session import shop_engine
 from app.models.shop import Shop
@@ -148,6 +150,12 @@ app.include_router(
 )
 
 app.include_router(
+    tax_done.router,
+    prefix="/api/v1/admin",
+    tags=["Admin"]
+)
+
+app.include_router(
     hv_profile.router,
     prefix="/api/v1/admin",
     tags=["Admin"]
@@ -201,6 +209,7 @@ def on_startup():
                 HvEmployee.__table__.create(bind=engine, checkfirst=True)  # new table, nothing existing changes
                 HvExpense.__table__.create(bind=engine, checkfirst=True)  # new table, nothing existing changes
                 HvProfile.__table__.create(bind=engine, checkfirst=True)  # new table, nothing existing changes
+                TaxDone.__table__.create(bind=engine, checkfirst=True)  # new table, nothing existing changes
                 with engine.connect() as conn:
                     conn.execute(text("ALTER TABLE tax_clients ADD COLUMN IF NOT EXISTS tax_types JSON"))
                     conn.execute(text("ALTER TABLE tax_clients ADD COLUMN IF NOT EXISTS monthly_fee NUMERIC(14,2)"))

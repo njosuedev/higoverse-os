@@ -415,6 +415,25 @@ export async function updateTaxClient(id: string, payload: Partial<TaxClientInpu
   return res.data;
 }
 
+/** The tax work done for a client in a month. */
+export interface TaxDone {
+  client_id: string; month: string;
+  /** The finished taxes, as in TaxClient.tax_types. */
+  taxes: string[];
+  /** The whole client is finished. */
+  complete: boolean;
+  by: string | null; at: string | null;
+}
+
+export async function getTaxDone(month: string): Promise<TaxDone[]> {
+  return (await adminRequest(`/api/v1/admin/tax-done?month=${month}`)).data ?? [];
+}
+
+/** Marks one tax, or without [tax] the whole client, done or not for a month. */
+export async function setTaxDone(id: string, month: string, done: boolean, tax?: string): Promise<TaxDone> {
+  return (await adminRequest(`/api/v1/admin/tax-clients/${id}/done`, { method: "PUT", body: JSON.stringify({ month, done, tax }) })).data;
+}
+
 export async function deleteTaxClient(id: string): Promise<void> {
   await adminRequest(`/api/v1/admin/tax-clients/${id}`, { method: "DELETE" });
 }

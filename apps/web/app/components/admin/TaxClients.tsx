@@ -2,11 +2,11 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
-  AlertTriangle, Check, CheckCircle2, ClipboardPaste, Download, FileSignature, Landmark, Wallet, Pencil, Phone, Plus, RefreshCw, Search, Store, Trash2, X,
+  AlertTriangle, Check, CheckCircle2, Circle, ClipboardPaste, Download, FileSignature, Landmark, Wallet, Pencil, Phone, Plus, RefreshCw, Search, Store, Trash2, X,
 } from "lucide-react";
 import {
   createTaxClient, deleteTaxClient, fillMissingTaxContracts, getTaxClients, importTaxClients, updateTaxClient, isListedTax, TAX_TYPES, taxName,
-  type AdminShop, type TaxClient, type TaxClientInput,
+  getTaxDone, setTaxDone, type AdminShop, type TaxClient, type TaxClientInput, type TaxDone,
 } from "@/lib/admin-api";
 import { cleanTin, normalizePhone, prettyPhone, shopTin, tinError } from "@/lib/company";
 import TaxContracts from "@/app/components/admin/TaxContracts";
@@ -267,6 +267,11 @@ export default function TaxClients({ t, shops, onOpenCompany, onRows, initialQue
   const clientsKey = useMemo(() => (rows ?? []).map((r) => `${r.id}:${r.monthly_fee ?? ""}:${r.contracts ?? 0}`).join("|"), [rows]);
   const income = useTaxIncome(period, incomeVersion, clientsKey, isAdmin);
   const incomeOf = useMemo(() => new Map((income?.clients ?? []).map((c) => [c.client_id, c])), [income]);
+  // The tax work of the same month: who is finished, who remains.
+  const [done, setDone] = useState<{ month: string; of: Map<string, TaxDone> } | null>(null);
+  const [doneFilter, setDoneFilter] = useState<"all" | "left" | "done">("all");
+  const [marking, setMarking] = useState<string | null>(null);
+  const doneOf = useMemo(() => (done?.month === period ? done.of : null), [done, period]);
   const [payingFor, setPayingFor] = useState<TaxClient | null>(null);
   // Every client must have a contract.
   const missing = useMemo(() => (rows ?? []).filter((r) => !r.contracts), [rows]);
@@ -280,6 +285,31 @@ export default function TaxClients({ t, shops, onOpenCompany, onRows, initialQue
 
   // eslint-disable-next-line react-hooks/set-state-in-effect -- loads once when the tab opens
   useEffect(() => { void load(); }, [load]);
+
+  const loadDone = useCallback(async () => {
+    try {
+      const list = await getTaxDone(period);
+      setDone({ month: period, of: new Map(list.map((d) => [d.client_id, d])) });
+    } catch (e) { setError(e instanceof Error ? e.message : t("admin.err_load")); }
+  }, [period, t]);
+  // Colleagues mark clients too: look again every minute.
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- loads the chosen month
+    void loadDone();
+    const id = setInterval(() => { if (document.visibilityState === "visible") void loadDone(); }, 60_000);
+    return () => clearInterval(id);
+  }, [loadDone]);
+
+  async function mark(c: TaxClient, value: boolean, taxCode?: string) {
+    setMarking(c.id); setError(null);
+    try {
+      const d = await setTaxDone(c.id, period, value, taxCode);
+      setDone((p) => (p?.month === d.month ? { month: d.month, of: new Map(p.of).set(d.client_id, d) } : p));
+    } catch (e) { setError(e instanceof Error ? e.message : t("admin.err_generic")); }
+    finally { setMarking(null); }
+  }
+  const total = rows?.length ?? 0;
+  const finished = useMemo(() => (rows ?? []).filter((r) => doneOf?.get(r.id)?.complete).length, [rows, doneOf]);
 
   async function fillMissing() {
     setFilling(true); setError(null);
@@ -304,10 +334,12 @@ export default function TaxClients({ t, shops, onOpenCompany, onRows, initialQue
   const shown = useMemo(() => {
     const s = q.trim().toLowerCase();
     const digits = s.replace(/\D/g, "");
-    return (rows ?? []).filter((r) => !tax || (tax === "none" ? !r.tax_types?.length : !!r.tax_types?.includes(tax))).filter((r) => !s
+    return (rows ?? []).filter((r) => !tax || (tax === "none" ? !r.tax_types?.length : !!r.tax_types?.includes(tax)))
+      .filter((r) => doneFilter === "all" || !doneOf || (doneFilter === "done") === !!doneOf.get(r.id)?.complete)
+      .filter((r) => !s
       || r.name.toLowerCase().includes(s) || (r.delegate ?? "").toLowerCase().includes(s)
       || (digits.length >= 3 && ((r.tin ?? "").includes(digits) || (r.phone ?? "").includes(digits))));
-  }, [rows, q, tax]);
+  }, [rows, q, tax, doneFilter, doneOf]);
 
   // The taxes in use, for the filter.
   const usedTaxes = useMemo(() => {
@@ -329,8 +361,8 @@ export default function TaxClients({ t, shops, onOpenCompany, onRows, initialQue
       const x = v == null ? "" : String(v);
       return `"${(/^[=+\-@]/.test(x) ? "'" + x : x).replace(/"/g, '""')}"`;
     };
-    const head = ["No", t("clients.name"), t("clients.delegate"), t("common.phone"), t("clients.tin"), t("clients.taxes"), t("common.notes"), t("clients.fee")];
-    const lines = shown.map((r, i) => [i + 1, r.name, r.delegate ?? "", prettyPhone(r.phone), r.tin ?? "", (r.tax_types ?? []).map((c) => taxName(c, t)).join(", "), r.notes ?? "", r.monthly_fee ?? ""].map(cell).join(","));
+    const head = ["No", t("clients.name"), t("clients.delegate"), t("common.phone"), t("clients.tin"), t("clients.taxes"), `${t("done.title")} ${period}`, t("common.notes"), t("clients.fee")];
+    const lines = shown.map((r, i) => [i + 1, r.name, r.delegate ?? "", prettyPhone(r.phone), r.tin ?? "", (r.tax_types ?? []).map((c) => taxName(c, t)).join(", "), t(doneOf?.get(r.id)?.complete ? "done.done" : "done.left"), r.notes ?? "", r.monthly_fee ?? ""].map(cell).join(","));
     const blob = new Blob(["﻿" + [head.map(cell).join(","), ...lines].join("\r\n")], { type: "text/csv;charset=utf-8" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
@@ -373,13 +405,38 @@ export default function TaxClients({ t, shops, onOpenCompany, onRows, initialQue
             </button>
           )}
           {isAdmin && <button onClick={exportCsv} disabled={!shown.length} className={btn}><Download size={12} /> {t("admin.export_csv")}</button>}
-          <button onClick={load} disabled={busy} aria-label={t("common.refresh")} className={btn}>
+          <button onClick={() => { void load(); void loadDone(); }} disabled={busy} aria-label={t("common.refresh")} className={btn}>
             <RefreshCw size={12} className={busy ? "animate-spin" : ""} />
           </button>
         </div>
       </div>
 
       {isAdmin && <TaxIncomeSummary t={t} period={period} setPeriod={setPeriod} data={income} />}
+
+      {total > 0 && (
+        <div className="flex flex-col gap-2 border-b border-gray-100 px-4 py-3 sm:flex-row sm:items-center sm:gap-4">
+          <div className="flex items-center gap-2">
+            <span className="text-sm font-semibold text-gray-800">{t("done.title")}</span>
+            <input type="month" value={period} max={new Date().toISOString().slice(0, 7)} onChange={(e) => e.target.value && setPeriod(e.target.value)}
+              aria-label={t("done.month")} className="rounded-lg border border-gray-200 px-2 py-1 text-xs text-gray-700" />
+          </div>
+          <div className="flex min-w-0 flex-1 items-center gap-3">
+            <div role="progressbar" aria-valuemin={0} aria-valuemax={total} aria-valuenow={finished} aria-label={t("done.title")}
+              className="h-2 flex-1 overflow-hidden rounded-full bg-slate-100">
+              <div className="h-full rounded-full bg-emerald-500 transition-[width]" style={{ width: `${(finished / total) * 100}%` }} />
+            </div>
+            <span className="shrink-0 text-xs tabular-nums text-gray-600">{doneOf ? `${finished} / ${total}` : "…"}</span>
+          </div>
+          <div role="group" aria-label={t("done.title")} className="flex gap-1">
+            {([["all", t("common.all"), total], ["left", t("done.left"), total - finished], ["done", t("done.done"), finished]] as const).map(([k, name, n]) => (
+              <button key={k} onClick={() => setDoneFilter(k)} aria-pressed={doneFilter === k}
+                className={`flex-1 whitespace-nowrap rounded-lg border px-2.5 py-1.5 text-xs font-semibold sm:flex-none ${doneFilter === k ? "border-ink bg-ink text-white" : "border-gray-200 text-gray-600 hover:bg-gray-50"}`}>
+                {name}{doneOf || k === "all" ? ` (${n})` : ""}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
 
       {error && <p className="px-4 py-3 text-sm text-red-600">{error}</p>}
       {notice && (
@@ -394,7 +451,7 @@ export default function TaxClients({ t, shops, onOpenCompany, onRows, initialQue
       ) : shown.length === 0 ? (
         <div className="py-16 text-center">
           <Landmark size={32} className="mx-auto mb-3 text-gray-200" />
-          <p className="text-sm font-semibold text-gray-400">{t(rows?.length ? "clients.none_found" : "clients.empty")}</p>
+          <p className="text-sm font-semibold text-gray-400">{t(rows?.length ? (doneFilter === "left" && finished === total ? "done.all_done" : "clients.none_found") : "clients.empty")}</p>
           {!rows?.length && <p className="mt-1 text-xs text-gray-400">{t("clients.empty_hint")}</p>}
         </div>
       ) : (
@@ -408,6 +465,7 @@ export default function TaxClients({ t, shops, onOpenCompany, onRows, initialQue
                 <th className="px-2 py-2 font-semibold">{t("common.phone")}</th>
                 <th className="px-2 py-2 font-semibold">{t("clients.tin")}</th>
                 <th className="px-2 py-2 font-semibold">{t("clients.taxes")}</th>
+                <th className="px-2 py-2 font-semibold">{t("done.title")}</th>
                 {isAdmin && <>
                   <th className="px-2 py-2 font-semibold text-right">{t("clients.fee_short")}</th>
                   <th className="px-2 py-2 font-semibold">{t("contract.title_short")}</th>
@@ -447,11 +505,37 @@ export default function TaxClients({ t, shops, onOpenCompany, onRows, initialQue
                   <td className="px-2 py-2">
                     {r.tax_types?.length ? (
                       <span className="flex max-w-[15rem] flex-wrap gap-1">
-                        {r.tax_types.map((c) => <span key={c} className="rounded bg-blue-50 px-1.5 py-0.5 text-[11px] font-medium text-blue-700">{taxName(c, t)}</span>)}
+                        {r.tax_types.map((c) => {
+                          const on = !!doneOf?.get(r.id)?.taxes.includes(c);
+                          return (
+                            <button key={c} onClick={() => void mark(r, !on, c)} disabled={!doneOf || marking === r.id} aria-pressed={on}
+                              title={t(on ? "done.undo" : "done.mark")}
+                              className={`inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] font-medium hover:underline ${on ? "bg-emerald-50 text-emerald-700" : "bg-blue-50 text-blue-700"}`}>
+                              {on && <Check size={10} />}{taxName(c, t)}
+                            </button>
+                          );
+                        })}
                       </span>
                     ) : (
                       <button onClick={() => setEditing(r)} className="whitespace-nowrap text-[11px] font-semibold text-[#0a66c2] hover:underline">+ {t("clients.add_taxes")}</button>
                     )}
+                  </td>
+                  <td className="px-2 py-2">
+                    {(() => {
+                      const d = doneOf?.get(r.id);
+                      const on = !!d?.complete;
+                      return (
+                        <>
+                          <button onClick={() => void mark(r, !on)} disabled={!doneOf || marking === r.id} aria-pressed={on}
+                            aria-label={`${t(on ? "done.undo" : "done.mark")}: ${r.name}`} title={t(on ? "done.undo" : "done.mark")}
+                            className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-1 text-[11px] font-semibold hover:underline ${on ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-600"}`}>
+                            {marking === r.id ? <Spinner size={12} /> : on ? <CheckCircle2 size={12} /> : <Circle size={12} />}
+                            {t(on ? "done.done" : "done.mark")}
+                          </button>
+                          {on && d?.by && <span className="mt-0.5 block max-w-[9rem] truncate text-[11px] text-gray-400">{d.by}{d.at ? ` · ${new Date(d.at).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}` : ""}</span>}
+                        </>
+                      );
+                    })()}
                   </td>
                   {isAdmin && <>
                   <td className="px-2 py-2 text-right tabular-nums text-gray-700">{r.monthly_fee != null ? Math.round(r.monthly_fee).toLocaleString() : <span className="text-amber-600">—</span>}</td>
@@ -516,6 +600,7 @@ export default function TaxClients({ t, shops, onOpenCompany, onRows, initialQue
             const isNew = !(rows ?? []).some((r) => r.id === c.id);
             setRows((p) => (p ?? []).some((r) => r.id === c.id) ? (p ?? []).map((r) => (r.id === c.id ? c : r)) : [...(p ?? []), c]);
             setEditing(null);
+            void loadDone();  // a tax added reopens the client
             // Every client must have a contract: a new one goes straight to it.
             if (isAdmin && (isNew || !c.contracts)) setContractsOf(c);
           }} />
