@@ -1,64 +1,44 @@
 "use client";
 
-// The company's growth on its accountant's Home: how sales and expenses went,
-// month after month, over the last twelve months. Lines only, no amounts (the
-// owner's choice). The month still running is dashed. Only monthly totals are
-// read (GET /sales/monthly and /expenses/monthly); the server leaves salaries
-// out for a car company's accountant.
+// The company's growth on its accountant's Home, as candlesticks: one candle a
+// week, for the last six months. What moves is the sales of the last 30 days.
+// The body goes from where they stood when the week began to where it ended,
+// the thin line to their highest and lowest. The server sends shares of the
+// highest point, never an amount (GET /sales/growth).
 
 import { useCallback, useEffect, useState } from "react";
 import { AlertTriangle } from "lucide-react";
-import { Area, AreaChart, CartesianGrid, ResponsiveContainer, XAxis, YAxis } from "recharts";
 import { Bone, SkeletonRegion } from "@/app/components/ui/Skeleton";
-import { expenseRequest } from "@/lib/expense-api";
 import { useAutoRefresh } from "@/lib/hooks";
 import { useLanguage } from "@/lib/language-context";
 import { saleRequest } from "@/lib/sale-api";
 
-const MONTHS = 12;
-/** A young company's chart still shows this many months. */
-const AT_LEAST = 6;
-const SALES = "var(--hgv-series-1)", EXPENSES = "var(--hgv-series-2)", GRID = "var(--hgv-chart-grid)";
-const TICK = { fontSize: 11, fill: "var(--hgv-chart-axis)" };
+const WEEKS = 26;
+/** A young company's chart still shows this many weeks. */
+const AT_LEAST = 12;
+const UP = "var(--hgv-series-1)", DOWN = "var(--hgv-series-2)";
 const BOX = "mt-3 rounded-lg bg-white px-3 py-3 md:mt-4 md:px-6";
 
-interface Row { month: string; sales: number; expenses: number }
-type Totals = { month: string; total: number }[];
-
-function lastMonths(): string[] {
-  const now = new Date();
-  return Array.from({ length: MONTHS }, (_, i) => {
-    const d = new Date(now.getFullYear(), now.getMonth() - (MONTHS - 1 - i), 1);
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
-  });
-}
-
-async function read(): Promise<Row[]> {
-  const [s, e] = await Promise.all([saleRequest(`/sales/monthly?months=${MONTHS}`), expenseRequest(`/expenses/monthly?months=${MONTHS}`)]);
-  // Never draw a missing answer as zero.
-  if (!Array.isArray(s?.data) || !Array.isArray(e?.data)) throw new Error("no totals");
-  const of = (rows: Totals, m: string) => Number(rows.find((x) => x.month === m)?.total ?? 0);
-  const all = lastMonths().map((month) => ({ month, sales: of(s.data, month), expenses: of(e.data, month) }));
-  const first = all.findIndex((x) => x.sales || x.expenses);
-  return first < 0 ? [] : all.slice(Math.min(first, MONTHS - AT_LEAST));
-}
+interface Candle { week: string; open: number; close: number; high: number; low: number }
 
 export default function CompanyGrowth() {
   const { t, lang } = useLanguage();
-  const [rows, setRows] = useState<Row[] | null>(null);
+  const [candles, setCandles] = useState<Candle[] | null>(null);
   const [failed, setFailed] = useState(false);
 
   const load = useCallback(async () => {
-    try { setRows(await read()); setFailed(false); } catch { setFailed(true); }
+    try {
+      const all = (await saleRequest(`/sales/growth?weeks=${WEEKS}`))?.data as Candle[] | undefined;
+      if (!Array.isArray(all)) throw new Error("no growth");
+      const first = all.findIndex((c) => c.high || c.low);
+      setCandles(first < 0 ? [] : all.slice(Math.min(first, Math.max(0, all.length - AT_LEAST))));
+      setFailed(false);
+    } catch { setFailed(true); }
   }, []);
   useEffect(() => { const first = setTimeout(() => void load(), 0); return () => clearTimeout(first); }, [load]);
   useAutoRefresh(() => void load());
 
-  const short = (m: string) => {
-    try { return new Intl.DateTimeFormat(lang === "zh" ? "zh-CN" : lang, { month: "short" }).format(new Date(`${m}-01T12:00:00`)); } catch { return m; }
-  };
-
-  if (!rows) {
+  if (!candles) {
     if (!failed) return <GrowthSkeleton />;
     return (
       <section className={BOX}>
@@ -70,42 +50,46 @@ export default function CompanyGrowth() {
     );
   }
 
-  const SERIES = [{ key: "sales", color: SALES, label: t("dash.chart_sales") }, { key: "expenses", color: EXPENSES, label: t("growth.expenses") }] as const;
-  // Whole months in a full line; from the last of them to today, dashed.
-  const end = rows.length - 1;
-  const data = rows.map((r, i) => ({
-    month: r.month,
-    sales: i < end ? r.sales : null, expenses: i < end ? r.expenses : null,
-    salesNow: i >= end - 1 ? r.sales : null, expensesNow: i >= end - 1 ? r.expenses : null,
-  }));
+  const day = (iso: string, o: Intl.DateTimeFormatOptions) => {
+    try { return new Intl.DateTimeFormat(lang === "zh" ? "zh-CN" : lang, o).format(new Date(`${iso}T12:00:00`)); } catch { return iso; }
+  };
+  const top = Math.max(1, ...candles.map((c) => c.high)), floor = Math.min(0, ...candles.map((c) => c.low));
+  const at = (v: number) => ((v - floor) / (top - floor)) * 100;   // height in % from the bottom
+  const move = (c: Candle) => t(c.close > c.open ? "growth.up" : c.close < c.open ? "growth.down" : "growth.same");
   return (
     <section aria-labelledby="growth-title" className={`hgv-fade-in ${BOX}`}>
       <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
         <h2 id="growth-title" className="mr-auto text-[13px] font-semibold text-text">{t("growth.title")}</h2>
-        {rows.length > 0 && (<>
-          {SERIES.map((s) => (
-            <span key={s.key} className="flex items-center gap-1.5 text-[11px] text-text-muted"><span aria-hidden="true" className="h-0.5 w-4 rounded" style={{ background: s.color }} />{s.label}</span>
-          ))}
-          <span className="flex items-center gap-1.5 text-[11px] text-text-muted"><span aria-hidden="true" className="w-4 border-t-2 border-dashed border-text-faint" />{t("growth.now")}</span>
-        </>)}
+        {candles.length > 0 && [[UP, "growth.up"], [DOWN, "growth.down"]].map(([color, key]) => (
+          <span key={key} className="flex items-center gap-1.5 text-[11px] text-text-muted"><span aria-hidden="true" className="h-3 w-1.5 rounded-[1px]" style={{ background: color }} />{t(key)}</span>
+        ))}
       </div>
-      {rows.length === 0 ? <p className="py-8 text-center text-xs text-text-muted">{t("growth.empty")}</p> : (
-        <div className="mt-3 h-[200px]">
-          <ResponsiveContainer width="100%" height="100%">
-            <AreaChart data={data} margin={{ left: 16, right: 16, top: 8, bottom: 0 }} accessibilityLayer={false}>
-              <CartesianGrid vertical={false} stroke={GRID} />
-              <XAxis dataKey="month" tickFormatter={short} tick={TICK} axisLine={false} tickLine={false} />
-              <YAxis hide domain={[(min: number) => Math.min(0, min), "auto"]} />
-              {SERIES.map((s) => (
-                <Area key={s.key} type="monotone" dataKey={s.key} stroke={s.color} strokeWidth={2} strokeLinecap="round" fill={s.color} fillOpacity={0.1} dot={false} activeDot={false} isAnimationActive={false} />
-              ))}
-              {SERIES.map((s) => (
-                <Area key={`${s.key}Now`} type="monotone" dataKey={`${s.key}Now`} stroke={s.color} strokeWidth={2} strokeDasharray="5 4" fill="none" dot={false} activeDot={false} isAnimationActive={false} />
-              ))}
-            </AreaChart>
-          </ResponsiveContainer>
+      {candles.length === 0 ? <p className="py-8 text-center text-xs text-text-muted">{t("growth.empty")}</p> : (<>
+        <ol className="relative mt-3 flex h-[190px]">
+          {[0, 25, 50, 75, 100].map((y) => <li key={y} aria-hidden="true" className="pointer-events-none absolute inset-x-0 h-px" style={{ bottom: `${y}%`, background: "var(--hgv-chart-grid)" }} />)}
+          {candles.map((c) => {
+            const color = c.close > c.open ? UP : c.close < c.open ? DOWN : "var(--hgv-chart-axis)";
+            const name = `${day(c.week, { day: "numeric", month: "long" })}: ${move(c)}`;
+            return (
+              <li key={c.week} title={name} className="relative h-full min-w-0 flex-1 hover:bg-paper-dim/60">
+                <span className="sr-only">{name}</span>
+                <span aria-hidden="true" className="absolute left-1/2 w-px -translate-x-1/2" style={{ bottom: `${at(c.low)}%`, height: `${at(c.high) - at(c.low)}%`, background: color }} />
+                <span aria-hidden="true" className="absolute left-1/2 min-h-[2px] w-3/5 max-w-[16px] -translate-x-1/2 rounded-[1px]"
+                  style={{ bottom: `${at(Math.min(c.open, c.close))}%`, height: `${Math.abs(at(c.close) - at(c.open))}%`, background: color }} />
+              </li>
+            );
+          })}
+        </ol>
+        {/* The month's name under its first full week */}
+        <div aria-hidden="true" className="mt-1.5 flex h-4 text-[11px] text-text-faint">
+          {candles.map((c) => (
+            <span key={c.week} className="relative min-w-0 flex-1">
+              {Number(c.week.slice(8)) <= 7 && <span className="absolute left-1/2 -translate-x-1/2 whitespace-nowrap">{day(c.week, { month: "short" })}</span>}
+            </span>
+          ))}
         </div>
-      )}
+        <p className="mt-1.5 text-[11px] text-text-faint">{t("growth.note")}</p>
+      </>)}
     </section>
   );
 }
@@ -114,8 +98,9 @@ export function GrowthSkeleton() {
   return (
     <SkeletonRegion>
       <div className={BOX}>
-        <div className="flex items-center gap-5"><Bone className="mr-auto h-3 w-32" /><Bone className="h-2.5 w-14" /><Bone className="h-2.5 w-24" /></div>
-        <Bone className="mt-3 h-[200px] w-full" />
+        <div className="flex items-center gap-5"><Bone className="mr-auto h-3 w-32" /><Bone className="h-2.5 w-16" /><Bone className="h-2.5 w-16" /></div>
+        <Bone className="mt-3 h-[190px] w-full" />
+        <Bone className="mt-3 h-2.5 w-64 max-w-full" />
       </div>
     </SkeletonRegion>
   );

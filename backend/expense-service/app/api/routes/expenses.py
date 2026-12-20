@@ -2,7 +2,7 @@ import base64
 import json
 from datetime import datetime, timedelta, timezone
 from typing import List
-from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
+from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from typing import Literal
 
 from pydantic import BaseModel, Field
@@ -19,8 +19,6 @@ from app.core import money
 from app.core.search import text_filter
 
 router = APIRouter(prefix="/expenses", tags=["Expenses"])
-
-_KIGALI = timezone(timedelta(hours=2))  # no summer time in Rwanda
 
 
 # ─────────────────────────────────────────
@@ -286,34 +284,6 @@ def get_daily(
             for r in rows
         ],
     }
-
-
-# ─────────────────────────────────────────
-# MONTHLY TOTALS (the growth chart)
-# ─────────────────────────────────────────
-
-
-def _month_start(months: int) -> datetime:
-    """The first day (Kigali time) of the oldest of the last `months` months."""
-    now = datetime.now(_KIGALI)
-    n = now.year * 12 + now.month - months
-    return datetime(n // 12, n % 12 + 1, 1, tzinfo=_KIGALI)
-
-
-@router.get("/monthly")
-def get_monthly(
-    db: Session = Depends(get_db),
-    user: dict = Depends(require_expense_totals),
-    months: int = Query(12, ge=1, le=24),
-):
-    """What was spent each month (without salaries for a car company's accountant)."""
-    if not user["shop_id"]:
-        return {"success": True, "data": []}
-    month = func.to_char(func.timezone("Africa/Kigali", Expense.expense_date), "YYYY-MM").label("month")
-    rows = (_visible(db.query(month, func.coalesce(func.sum(Expense.amount), 0).label("total")), user)
-            .filter(Expense.shop_id == user["shop_id"], Expense.expense_date >= _month_start(months), _SPENT)
-            .group_by("month").order_by("month").all())
-    return {"success": True, "data": [{"month": r.month, "total": float(r.total)} for r in rows]}
 
 
 # ─────────────────────────────────────────

@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from fastapi import APIRouter, Depends, HTTPException, Header, Query
 from sqlalchemy import func
 from pydantic import BaseModel, Field
@@ -232,35 +232,47 @@ def get_daily(
 
 
 # ─────────────────────────────────────────
-# MONTHLY TOTALS (the growth chart)
+# GROWTH (candlesticks on the car accountant's Home)
 # ─────────────────────────────────────────
 
+def growth_candles(by_day: dict, today: date, weeks: int) -> list[dict]:
+    """One candle a week. What moves is the sales of the last 30 days, worked
+    out for every day: where it stood when the week began and ended, and its
+    highest and lowest. Sent as a share of the highest point, so the chart
+    gives the shape of the growth and never an amount."""
+    def level(day: date) -> float:
+        return sum(by_day.get(day - timedelta(days=i), 0.0) for i in range(30))
+    monday = today - timedelta(days=today.weekday())
+    out = []
+    for w in range(weeks - 1, -1, -1):
+        start = monday - timedelta(weeks=w)
+        run = [level(start + timedelta(days=i)) for i in range(-1, 7) if start + timedelta(days=i) <= today]
+        out.append({"week": start.isoformat(), "open": run[0], "close": run[-1], "high": max(run), "low": min(run)})
+    top = max((abs(c[k]) for c in out for k in ("high", "low")), default=0)
+    if not top:
+        return []
+    return [{k: v if k == "week" else round(v / top * 100, 1) for k, v in c.items()} for c in out]
 
-def _month_start(months: int) -> datetime:
-    """The first day (Kigali time) of the oldest of the last `months` months."""
-    now = datetime.now(_KIGALI)
-    n = now.year * 12 + now.month - months
-    return datetime(n // 12, n % 12 + 1, 1, tzinfo=_KIGALI)
 
-
-@router.get("/monthly")
-def get_monthly(
+@router.get("/growth")
+def get_growth(
     db: Session = Depends(get_db),
     user: dict = Depends(get_current_user),
-    months: int = Query(12, ge=1, le=24),
+    weeks: int = Query(26, ge=4, le=52),
 ):
-    """What was sold each month, refunds taken off. Besides those who see the
-    business's money figures, a car company's accountant reads it: the month
-    and its total, nothing else about the sales."""
+    """Besides those who see the business's money figures, a car company's
+    accountant reads this: no amounts, nothing about single sales."""
     if hides_financials(user) and not expenses_only(user):
         raise HTTPException(status_code=403, detail="Only the business owner can view this.")
     if not user["shop_id"]:
         return {"success": True, "data": []}
-    month = func.to_char(func.timezone("Africa/Kigali", Sale.created_at), "YYYY-MM").label("month")
-    rows = (db.query(month, func.coalesce(func.sum(Sale.total_amount), 0).label("total"))
-            .filter(Sale.shop_id == user["shop_id"], Sale.created_at >= _month_start(months))
-            .group_by("month").order_by("month").all())
-    return {"success": True, "data": [{"month": r.month, "total": float(r.total)} for r in rows]}
+    today = datetime.now(_KIGALI).date()
+    since = datetime.combine(today - timedelta(weeks=weeks, days=38), datetime.min.time(), tzinfo=_KIGALI)
+    day = func.date(func.timezone("Africa/Kigali", Sale.created_at)).label("day")
+    rows = (db.query(day, func.coalesce(func.sum(Sale.total_amount), 0).label("total"))
+            .filter(Sale.shop_id == user["shop_id"], Sale.created_at >= since)
+            .group_by("day").all())
+    return {"success": True, "data": growth_candles({r.day: float(r.total) for r in rows}, today, weeks)}
 
 
 # ─────────────────────────────────────────

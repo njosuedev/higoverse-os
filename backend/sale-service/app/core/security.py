@@ -8,8 +8,8 @@ security = HTTPBearer()
 
 
 # A car company's accountant may only view the expense book (expense-service)
-# and use Messages (routes/chat.py); of the sales they get each month's total,
-# for the growth chart on their Home. Everything else is closed to them.
+# and use Messages (routes/chat.py); of the sales they get only the shape of
+# their growth, without amounts, for the chart on their Home. Everything else is closed to them.
 def expenses_only(payload: dict) -> bool:
     return payload.get("layout") == "car" and payload.get("role") == "accountant"
 
@@ -23,8 +23,8 @@ def _accountant_may(request: Request) -> bool:
         return True  # Messages with their team
     if request.method == "POST" and route == "/sales/printed":
         return True  # the QR code on the expense PDFs they export
-    if request.method == "GET" and route == "/sales/monthly":
-        return True  # monthly totals only (the growth chart)
+    if request.method == "GET" and route == "/sales/growth":
+        return True  # the growth chart: no amounts
     return False
 
 
