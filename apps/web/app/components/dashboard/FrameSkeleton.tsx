@@ -5,7 +5,7 @@
 // same place as the real one, so the page between them never moves.
 
 import { ShoppingCart } from "lucide-react";
-import { Bone } from "@/app/components/ui/Skeleton";
+import { Bone, SkeletonRows } from "@/app/components/ui/Skeleton";
 import { useLanguage } from "@/lib/language-context";
 import { PAYROLL_ROLES } from "@/lib/payroll-api";
 import { RouteSkeleton } from "./PageSkeletons";
@@ -29,8 +29,8 @@ const WIDTHS = [84, 60, 72, 56, 96, 68];
 /** One menu entry: beside its icon on computers, under it on tablets. */
 function SideRow({ w }: { w: number }) {
   return (
-    <div className="flex h-10 items-center gap-3 px-3 max-lg:h-14 max-lg:flex-col max-lg:justify-center max-lg:gap-1.5 max-lg:px-1">
-      <Bone className="h-5 w-5 shrink-0" />
+    <div className="flex h-10 items-center gap-3 px-3 compact:h-8 compact:gap-2.5 max-lg:h-14 max-lg:flex-col max-lg:justify-center max-lg:gap-1.5 max-lg:px-1">
+      <Bone className="h-5 w-5 shrink-0 compact:h-4 compact:w-4" />
       <Bone className="h-2.5 max-lg:h-2 max-lg:max-w-11" style={{ width: w }} />
     </div>
   );
@@ -87,6 +87,47 @@ export function PosSkeleton() {
       <div className="border-b border-border px-3 py-2"><Bone className="h-[34px] !rounded-lg" /></div>
       <div className="flex flex-col items-center px-6 py-11"><Bone className="h-2.5 w-44" /></div>
     </aside>
+  );
+}
+
+/** The admin panel before sign-in has been read: its dark bar and menu, and a
+ *  slim list, as most of its sections are (the section itself isn't known). */
+export function AdminFrameSkeleton() {
+  return (
+    <div className="hgv-frame">
+      <div className="h-[calc(52px+env(safe-area-inset-top))]" />
+      <header className="fixed left-0 right-0 top-0 z-50 flex h-[calc(52px+env(safe-area-inset-top))] items-center gap-2.5 bg-[#1d2226] pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] pt-[env(safe-area-inset-top)] text-white sm:pl-[max(1rem,env(safe-area-inset-left))]">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/higoverse-logo.png" alt="" className="h-8 w-8 rounded-press object-cover" />
+        <span className="font-display text-[17px] font-semibold tracking-tight">Higoverse</span>
+        <span aria-hidden="true" className="ml-auto mr-1 h-8 w-8 rounded-full bg-white/15" />
+      </header>
+      <aside className="hgv-aside" aria-hidden="true">
+        <div className="flex flex-1 flex-col gap-0.5 overflow-hidden px-2 py-3 lg:px-3">
+          <div className="px-3 pb-1.5 max-lg:hidden"><Bone className="my-[3.5px] h-[9.5px] w-20" /></div>
+          {[0, 1, 2, 3, 4, 5, 6, 7].map((i) => (
+            <div key={i} className="flex h-8 items-center gap-2.5 px-3 max-lg:h-14 max-lg:flex-col max-lg:justify-center max-lg:gap-1.5 max-lg:px-0.5">
+              <Bone className="h-4 w-4 shrink-0 max-lg:h-5 max-lg:w-5" />
+              <Bone className="h-2.5 max-lg:h-2 max-lg:max-w-11" style={{ width: WIDTHS[i % 6] }} />
+            </div>
+          ))}
+        </div>
+      </aside>
+      <div className="hgv-tabbar md:hidden" aria-hidden="true">
+        {[0, 1, 2, 3, 4, 5, 6, 7].map((i) => <div key={i} className="hgv-tab"><Bone className="h-6 w-6" /></div>)}
+      </div>
+      <div className="mx-auto max-w-[1480px] space-y-2 px-3 py-2 sm:px-4">
+        <div aria-hidden="true" className="hgv-surface flex h-[38px] items-center gap-2.5 rounded-xl px-3">
+          <Bone className="h-6 w-6" /><Bone className="mr-auto h-2.5 w-28" /><Bone className="h-5 w-20 !rounded-full" />
+        </div>
+        <div className="overflow-hidden rounded-xl border border-gray-200 bg-white">
+          <div aria-hidden="true" className="flex h-10 items-center gap-2 border-b border-gray-100 bg-slate-50/60 px-3">
+            <Bone className="mr-auto h-6 w-40 !rounded-lg" /><Bone className="h-6 w-24 !rounded-lg" />
+          </div>
+          <SkeletonRows rows={16} slim />
+        </div>
+      </div>
+    </div>
   );
 }
 

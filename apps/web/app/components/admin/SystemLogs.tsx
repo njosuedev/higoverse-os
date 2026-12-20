@@ -187,7 +187,7 @@ export default function SystemLogs({ t, lang, shops }: { t: (k: string) => strin
       )}
 
       {view === "timeline" ? (
-        items === null && !error ? <SkeletonRows rows={6} avatar /> : days.length === 0 ? <Empty t={t} /> : (
+        items === null && !error ? <SkeletonRows rows={14} avatar slim /> : days.length === 0 ? <Empty t={t} /> : (
           <div>
             {days.map((g) => (
               <section key={g.day}>
@@ -228,7 +228,7 @@ export default function SystemLogs({ t, lang, shops }: { t: (k: string) => strin
             )}
           </div>
         )
-      ) : people === null && !error ? <SkeletonRows rows={6} avatar /> : !people?.length ? <Empty t={t} /> : (
+      ) : people === null && !error ? <SkeletonRows rows={14} avatar slim /> : !people?.length ? <Empty t={t} /> : (
         <div className="overflow-x-auto">
           <table className="w-full min-w-[760px] text-xs">
             <thead className="bg-slate-50 text-left text-[11px] uppercase tracking-wider text-gray-500">

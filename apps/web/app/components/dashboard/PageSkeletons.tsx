@@ -6,14 +6,15 @@
 
 import { Bone, SkeletonRegion, SkeletonRows } from "@/app/components/ui/Skeleton";
 import { ListSkeleton } from "@/app/components/mobile/kit";
+import { useExpensesOnly } from "@/lib/permissions";
 import HomeSkeleton from "./HomeSkeleton";
 
 const CARD = "overflow-hidden rounded-xl border border-slate-200 bg-white";
 
-function Page({ children, width = "max-w-7xl" }: { children: React.ReactNode; width?: string }) {
+function Page({ children, width = "max-w-7xl", className = "" }: { children: React.ReactNode; width?: string; className?: string }) {
   return (
     <div className="min-h-screen">
-      <SkeletonRegion className={`${width} mx-auto px-3 sm:px-5 py-3 sm:py-4`}>{children}</SkeletonRegion>
+      <SkeletonRegion className={`${width} mx-auto px-3 sm:px-5 py-3 sm:py-4 ${className}`}>{children}</SkeletonRegion>
     </div>
   );
 }
@@ -49,8 +50,8 @@ function Banner({ chips = 0, tabs = false, search = true, filter = true, dates =
       <div className="space-y-2 px-4 pb-3">
         {search && (
           <div className="flex gap-2">
-            <Bone className="h-10 flex-1 !rounded-full" />
-            {filter && <Bone className="h-10 w-28 !rounded-full sm:w-44" />}
+            <Bone className="h-10 flex-1 !rounded-full compact:h-[26px]" />
+            {filter && <Bone className="h-10 w-28 !rounded-full sm:w-44 compact:h-[26px] compact:w-32" />}
           </div>
         )}
         {dates && <Dates />}
@@ -66,7 +67,7 @@ function Figures({ n, cols, note = false }: { n: number; cols: string; note?: bo
       {Array.from({ length: n }, (_, i) => (
         <div key={i} className="rounded-lg border border-slate-200 bg-white px-2.5 py-2">
           <Bone className="h-2.5" style={{ width: [72, 56, 84, 64][i % 4] }} />
-          <Bone className="mt-1.5 h-[23px]" style={{ width: [40, 88, 32, 64][i % 4] }} />
+          <Bone className="mt-1.5 h-[23px] compact:h-[15px]" style={{ width: [40, 88, 32, 64][i % 4] }} />
           {note && <Bone className="mt-2 h-3 w-16" />}
         </div>
       ))}
@@ -91,18 +92,19 @@ function TableSkeleton({ cols, main = 0, rows = 8, tools = 4, thumb = false, cla
           {Array.from({ length: tools }, (_, i) => <Bone key={i} className="h-[25px] w-14" />)}
         </div>
       </div>
-      <div className="hidden gap-6 border-b border-slate-200 bg-slate-50 px-3 py-2.5 sm:grid" style={grid}>
+      <div className="hidden gap-6 border-b border-slate-200 bg-slate-50 px-3 py-2.5 sm:grid compact:py-1.5" style={grid}>
         {cols.map((_, i) => <Bone key={i} className="h-2.5" style={{ width: `${Math.min(80, FILL[(i * 3) % 8])}%` }} />)}
       </div>
-      {Array.from({ length: rows }, (_, r) => (
-        <div key={r} className="border-b border-slate-100 px-3 py-2 last:border-b-0">
-          <div className="hidden min-h-7 items-center gap-6 sm:grid" style={grid}>
+      {/* Slim rows: twice as many fit. */}
+      {Array.from({ length: rows * 2 }, (_, r) => (
+        <div key={r} className={`border-b border-slate-100 px-3 py-2 last:border-b-0 compact:py-0 ${r >= rows ? "hidden compact:block" : ""}`}>
+          <div className="hidden min-h-7 items-center gap-6 sm:grid compact:h-[25px] compact:min-h-0" style={grid}>
             {cols.map((_, i) => i === main ? (
               <div key={i} className="flex items-center gap-2">
-                {thumb && <Bone className="h-8 w-8 shrink-0 !rounded-lg" />}
-                <div className="min-w-0 flex-1 space-y-1.5">
-                  <Bone className="h-3" style={{ width: `${FILL[(r * 3 + 1) % 8]}%` }} />
-                  <Bone className="h-2" style={{ width: `${FILL[(r + 3) % 8] / 2}%` }} />
+                {thumb && <Bone className="h-8 w-8 shrink-0 !rounded-lg compact:h-5 compact:w-5" />}
+                <div className="min-w-0 flex-1 space-y-1.5 compact:space-y-0">
+                  <Bone className="h-3 compact:h-2.5" style={{ width: `${FILL[(r * 3 + 1) % 8]}%` }} />
+                  <Bone className="h-2 compact:hidden" style={{ width: `${FILL[(r + 3) % 8] / 2}%` }} />
                 </div>
               </div>
             ) : <Bone key={i} className="h-2.5" style={{ width: `${FILL[(r * 5 + i * 3) % 8]}%` }} />)}
@@ -196,20 +198,21 @@ export function PurchasesSkeleton() {
 }
 
 export function ExpensesSkeleton() {
+  const viewOnly = useExpensesOnly();
   return (
-    <Page>
+    <Page className="compact:max-w-[1480px] compact:py-2">
       <div className="hgv-surface mb-2 space-y-2 overflow-hidden rounded-xl px-3 py-3">
         <div className="flex items-center gap-2">
           <Bone className="h-3.5 w-3.5 shrink-0" />
           <Bone className="mr-auto h-3.5 w-36" />
           <Bone className="hidden h-2.5 w-14 sm:block" />
           <Bone className="h-6 w-6 !rounded-lg" />
-          <Bone className="h-8 w-28 !rounded-lg" />
+          <Bone className={`${viewOnly ? "h-7 w-24" : "h-8 w-28 compact:h-7"} !rounded-lg`} />
         </div>
         <div className="flex flex-wrap gap-2">
-          <Bone className="h-10 min-w-40 flex-1 !rounded-full" />
-          <Bone className="h-10 w-36 !rounded-full" />
-          <Bone className="hidden h-10 w-40 !rounded-full lg:block" />
+          <Bone className="h-10 min-w-40 flex-1 !rounded-full compact:h-[26px]" />
+          <Bone className="h-10 w-36 !rounded-full compact:h-[26px] compact:w-32" />
+          <Bone className="hidden h-10 w-40 !rounded-full lg:block compact:h-[26px]" />
         </div>
         <Dates />
       </div>
@@ -224,7 +227,7 @@ export function IncomeRows() {
   return (
     <SkeletonRegion>
       {Array.from({ length: 7 }, (_, i) => (
-        <div key={i} className="flex items-center gap-3 border-b border-slate-100 px-4 py-2.5 last:border-b-0">
+        <div key={i} className="flex items-center gap-3 border-b border-slate-100 px-4 py-2.5 last:border-b-0 compact:py-1.5">
           <Bone className="h-3 w-16 shrink-0" />
           <div className="min-w-0 flex-1 space-y-2">
             <Bone className="h-3.5 max-w-full" style={{ width: [190, 240, 150, 210, 170, 260, 140][i] }} />
@@ -246,7 +249,7 @@ export function IncomeFigures() {
         {[0, 1, 2, 3].map((i) => (
           <div key={i} className={`rounded-xl border px-3.5 py-3 ${i ? "border-slate-200 bg-white" : "border-[#0a66c2]/25 bg-[#EBF2FD]"}`}>
             <Bone className="my-[3px] h-2.5 w-24 max-w-full" />
-            <Bone className="mt-2.5 h-5 w-28 max-w-full" />
+            <Bone className="mt-2.5 h-5 w-28 max-w-full compact:h-3.5" />
             <Bone className="mb-0.5 mt-2.5 h-3 w-20" />
           </div>
         ))}
@@ -320,7 +323,7 @@ export function ReportsSkeleton({ isCar }: { isCar: boolean }) {
         <div className="grid grid-cols-2 gap-2 lg:grid-cols-5">
           {[0, 1, 2, 3, 4].map((i) => (
             <div key={i} className="rounded-xl border border-slate-200 bg-white p-3">
-              <Bone className="h-2.5 w-20" /><Bone className="mt-2 h-5 w-28 max-w-full" /><Bone className="mt-2 h-2.5 w-24 max-w-full" />
+              <Bone className="h-2.5 w-20" /><Bone className="mt-2 h-5 w-28 max-w-full compact:h-3.5" /><Bone className="mt-2 h-2.5 w-24 max-w-full" />
             </div>
           ))}
         </div>
@@ -394,7 +397,7 @@ function StaffSkeleton({ payroll = false }: { payroll?: boolean }) {
       <SkeletonRegion className={`mx-auto ${payroll ? "max-w-6xl" : "max-w-5xl"} px-3 py-3 sm:px-5`}>
         <div className="space-y-3">
           <div className="flex items-center gap-3">
-            <div className="mr-auto space-y-2 py-1"><Bone className="h-5 w-32" /><Bone className="h-3 w-56" /></div>
+            <div className="mr-auto space-y-2 py-1"><Bone className="h-5 w-32 compact:h-3.5" /><Bone className="h-3 w-56 compact:h-2.5" /></div>
             <Bone className="h-9 w-32 !rounded-press" />
           </div>
           <div className="overflow-hidden rounded-data border border-border bg-white">
@@ -402,7 +405,7 @@ function StaffSkeleton({ payroll = false }: { payroll?: boolean }) {
             {payroll && (
               <div className="grid grid-cols-2 gap-px border-t border-border bg-border lg:grid-cols-4">
                 {[0, 1, 2, 3].map((i) => (
-                  <div key={i} className="bg-white px-3.5 py-3"><Bone className="h-2.5 w-24" /><Bone className="mt-2.5 h-5 w-28" /><Bone className="mt-2.5 h-2.5 w-10" /></div>
+                  <div key={i} className="bg-white px-3.5 py-3"><Bone className="h-2.5 w-24" /><Bone className="mt-2.5 h-5 w-28 compact:h-3.5" /><Bone className="mt-2.5 h-2.5 w-10" /></div>
                 ))}
               </div>
             )}
@@ -430,7 +433,7 @@ export function MessagesSkeleton() {
   return (
     <SkeletonRegion className="mx-auto h-[calc(var(--hgv-dvh,100dvh)-52px-env(safe-area-inset-top)-var(--hgv-tabbar,0px))] max-w-7xl overflow-hidden border-x border-border bg-white [&>div]:flex [&>div]:h-full">
       <div className="w-full border-r border-border md:w-[360px] md:flex-none">
-        <div className="px-4 pb-2 pt-4"><Bone className="my-1 h-5 w-28" /><Bone className="mt-3 h-2.5 w-56" /></div>
+        <div className="px-4 pb-2 pt-4"><Bone className="my-1 h-5 w-28 compact:my-0 compact:h-3.5" /><Bone className="mt-3 h-2.5 w-56" /></div>
         <div className="px-3 pb-2"><Bone className="h-9 !rounded-lg" /></div>
         {[128, 96, 144, 112, 136, 104].map((w, i) => (
           <div key={i} className="flex items-center gap-3 px-4 py-3">
@@ -449,22 +452,29 @@ export function MessagesSkeleton() {
 
 /** Settings: the banner, then its sections of fields. */
 export function SettingsSkeleton() {
+  // Someone who only views expenses has one section here: their password.
+  const viewOnly = useExpensesOnly();
   return (
     <Page width="max-w-3xl">
       <div className="space-y-4">
-        <div className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white p-5">
+        <div className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white p-5 compact:p-3">
           <Bone className="h-10 w-10 !rounded-xl" />
           <div className="mr-auto space-y-2"><Bone className="h-4 w-24" /><Bone className="h-2.5 w-48" /></div>
           <Bone className="h-8 w-8 !rounded-lg" />
         </div>
-        {[5, 3, 4].map((fields, s) => (
+        {viewOnly ? (
+          <div className="flex items-center gap-2.5 rounded-xl border border-slate-200 bg-white px-5 py-4">
+            <Bone className="h-7 w-7 !rounded-lg" />
+            <div className="space-y-2"><Bone className="h-3 w-40 compact:h-2.5" /><Bone className="h-2.5 w-44 compact:h-2" /></div>
+          </div>
+        ) : [5, 3, 4].map((fields, s) => (
           <div key={s} className="rounded-xl border border-slate-200 bg-white">
             <div className="flex items-center gap-2.5 border-b border-slate-100 px-5 py-4">
               <Bone className="h-7 w-7 !rounded-lg" /><Bone className="h-3.5 w-32" />
             </div>
             <div className="grid gap-4 p-5 sm:grid-cols-2">
               {Array.from({ length: fields }, (_, i) => (
-                <div key={i} className={fields % 2 && i === 0 ? "sm:col-span-2" : ""}><Bone className="mb-2 h-2.5 w-20" /><Bone className="h-10 !rounded-lg" /></div>
+                <div key={i} className={fields % 2 && i === 0 ? "sm:col-span-2" : ""}><Bone className="mb-2 h-2.5 w-20" /><Bone className="h-10 !rounded-lg compact:h-7" /></div>
               ))}
             </div>
           </div>

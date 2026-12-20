@@ -525,9 +525,9 @@ function RowsSkeleton() {
   return (
     <SkeletonRegion className="overflow-hidden rounded-data border border-border bg-white">
       {[150, 120, 170, 110].map((w, i) => (
-        <div key={i} className="flex items-center gap-4 border-b border-border px-4 py-3.5 last:border-b-0">
+        <div key={i} className="flex items-center gap-4 border-b border-border px-4 py-3.5 last:border-b-0 compact:py-1.5">
           <div className="flex-1 space-y-1.5">
-            <Bone className="h-3.5" style={{ width: w }} />
+            <Bone className="h-3.5 compact:h-2.5" style={{ width: w }} />
             <Bone className="h-2.5 w-40" />
           </div>
           <Bone className="h-6 w-14 rounded-full" />

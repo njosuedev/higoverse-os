@@ -5,7 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useAuth } from "@/lib/auth-context";
 import { isAdminRoute } from "@/lib/admin-nav";
 import { isPlatformRole } from "@/lib/auth";
-import FrameSkeleton from "@/app/components/dashboard/FrameSkeleton";
+import FrameSkeleton, { AdminFrameSkeleton } from "@/app/components/dashboard/FrameSkeleton";
 
 const PUBLIC_ROUTES = ["/login"];
 
@@ -27,7 +27,7 @@ export default function AuthGuard({ children }: { children: React.ReactNode }) {
   if (PUBLIC_ROUTES.includes(pathname)) return <>{children}</>;
 
   // Until sign-in has been read: the app's shape (the admin panel has its own)
-  if (!ready) return isAdminRoute(pathname) ? null : <FrameSkeleton pathname={pathname} />;
+  if (!ready) return isAdminRoute(pathname) ? <AdminFrameSkeleton /> : <FrameSkeleton pathname={pathname} />;
 
   // Protected route: only render children once authenticated
   if (!user) return null;

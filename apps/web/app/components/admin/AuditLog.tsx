@@ -102,7 +102,7 @@ export default function AuditLog({ t, lang }: { t: (k: string) => string; lang: 
 
       {error && <p className="px-4 py-3 text-sm text-red-600">{error}</p>}
       {rows === null && !error ? (
-        <SkeletonRows rows={6} avatar />
+        <SkeletonRows rows={14} avatar slim />
       ) : days.length === 0 ? (
         <div className="py-16 text-center">
           <History size={32} className="mx-auto mb-3 text-gray-200" />

@@ -41,7 +41,7 @@ export function TaxIncomeSummary({ t, period, setPeriod, data }: {
         <input type="month" value={period} max={thisMonth()} onChange={(e) => e.target.value && setPeriod(e.target.value)}
           className="ml-auto rounded-lg border border-gray-200 px-2 py-1 text-xs" />
       </div>
-      {!data ? <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">{[0, 1, 2, 3].map((i) => <StatSkeleton key={i} />)}</div> : (
+      {!data ? <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">{[0, 1, 2, 3].map((i) => <StatSkeleton key={i} slim />)}</div> : (
         <>
           <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
             {card(t("tinc.expected"), `Rwf ${money(data.expected)}`, `${data.clients_expected} ${t("tinc.clients")}`, "text-slate-900")}
@@ -190,7 +190,7 @@ export function TaxPaymentsDialog({ client, period, expected, received, t, onClo
             </div>
           </div>
           {rows === null ? (
-            <SkeletonRows rows={3} />
+            <SkeletonRows rows={3} slim />
           ) : rows.length === 0 ? (
             <p className="px-4 py-8 text-center text-sm text-slate-500">{t("tinc.none")}</p>
           ) : (

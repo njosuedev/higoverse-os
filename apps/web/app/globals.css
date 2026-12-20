@@ -1,5 +1,13 @@
 @import "tailwindcss";
 
+/* compact:… applies where an accountant's pages are drawn small
+   (see COMPACT FOR ACCOUNTANTS below). */
+@custom-variant compact {
+  @media (pointer: fine) and (min-width: 1024px) {
+    html[data-compact] & { @slot; }
+  }
+}
+
 /* ══════════════════════════════════════════════════════════════════════
    Design tokens — LinkedIn-style palette and type
    Warm-grey page, white cards, LinkedIn blue (#0a66c2) as the primary,

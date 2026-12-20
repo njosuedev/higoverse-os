@@ -500,7 +500,7 @@ export default function HigoverseExpenses({ t }: { t: T }) {
         )}
 
         <div className="border-b border-gray-100 px-3 py-2">
-          {!summary ? <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">{[0, 1, 2, 3].map((i) => <StatSkeleton key={i} />)}</div> : (
+          {!summary ? <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">{[0, 1, 2, 3].map((i) => <StatSkeleton key={i} slim />)}</div> : (
             <>
               <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
                 {card(t("hvx.total"), `Rwf ${money(summary.total)}`, monthLabel(summary.period), "text-slate-900")}
@@ -551,7 +551,7 @@ export default function HigoverseExpenses({ t }: { t: T }) {
         </div>
 
         {rows === null ? (
-          <SkeletonRows rows={4} />
+          <SkeletonRows rows={8} slim />
         ) : rows.length === 0 ? (
           <div className="py-12 text-center">
             <Receipt size={30} className="mx-auto mb-2 text-gray-200" />
@@ -597,7 +597,9 @@ export default function HigoverseExpenses({ t }: { t: T }) {
           )}
           <button onClick={() => setEmployee("new")} className={btn}><UserPlus size={12} /> {t("hvx.add_employee")}</button>
         </div>
-        {employees.length === 0 ? (
+        {rows === null && employees.length === 0 ? (
+          <SkeletonRows rows={4} slim />
+        ) : employees.length === 0 ? (
           <p className="px-4 py-8 text-center text-sm text-slate-500">{t("hvx.no_employees")}</p>
         ) : (
           <ul className="divide-y divide-slate-100">

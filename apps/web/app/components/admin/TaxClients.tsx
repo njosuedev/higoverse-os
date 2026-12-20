@@ -12,7 +12,7 @@ import { cleanTin, normalizePhone, prettyPhone, shopTin, tinError } from "@/lib/
 import TaxContracts from "@/app/components/admin/TaxContracts";
 import { TaxIncomeSummary, TaxPaymentsDialog, useTaxIncome } from "@/app/components/admin/TaxIncome";
 import Spinner from "@/app/components/ui/Spinner";
-import { SkeletonRows } from "@/app/components/ui/Skeleton";
+import { SlimTableSkeleton } from "@/app/components/ui/Skeleton";
 
 type T = (k: string) => string;
 
@@ -449,7 +449,7 @@ export default function TaxClients({ t, shops, onOpenCompany, onRows, initialQue
       )}
 
       {rows === null && !error ? (
-        <SkeletonRows rows={6} />
+        <SlimTableSkeleton cols={isAdmin ? [1, 6, 3, 4, 4, 7, 4, 3, 3, 3, 3] : [1, 6, 3, 4, 4, 7, 4, 3]} main={1} />
       ) : shown.length === 0 ? (
         <div className="py-16 text-center">
           <Landmark size={32} className="mx-auto mb-3 text-gray-200" />

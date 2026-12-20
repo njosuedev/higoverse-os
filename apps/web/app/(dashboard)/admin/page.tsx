@@ -46,7 +46,7 @@ import { HealthBadge, ago } from "@/app/components/admin/insight-ui";
 import SetPasswordDialog from "@/app/components/ui/SetPasswordDialog";
 import { normalizeLayout, type BusinessLayout } from "@/lib/business-layout";
 import Spinner from "@/app/components/ui/Spinner";
-import { SkeletonRows, StatSkeleton } from "@/app/components/ui/Skeleton";
+import { Bone, ChartSkeleton, SlimTableSkeleton, StatSkeleton } from "@/app/components/ui/Skeleton";
 
 type ShopSort = "newest" | "mostActive" | "lastActive" | "name" | "users";
 
@@ -658,11 +658,19 @@ function AdminPanel() {
               onFilterHealth={(h) => { setShopFilter(h); router.replace("/admin?tab=shops", { scroll: false }); }} />
             <h2 className="pt-1 text-[11px] font-semibold uppercase tracking-wider text-gray-400">{t("admin.platform_section")}</h2>
             {loading ? (
-              <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
-                {Array.from({ length: 8 }).map((_, i) => (
-                  <StatSkeleton key={i} />
-                ))}
-              </div>
+              <>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                  {[0, 1, 2, 3].map((i) => <StatSkeleton key={i} slim />)}
+                </div>
+                <div className="grid md:grid-cols-2 gap-2">
+                  {[0, 1].map((i) => (
+                    <div key={i} className="rounded-xl border border-gray-200 bg-white px-3 py-2">
+                      <Bone className="mb-3 mt-1 h-2.5 w-32" />
+                      <ChartSkeleton className="h-28" />
+                    </div>
+                  ))}
+                </div>
+              </>
             ) : stats ? (
               <>
                 {/* KPI row */}
@@ -872,7 +880,7 @@ function AdminPanel() {
             </div>
 
             {loading ? (
-              <SkeletonRows rows={6} avatar />
+              <SlimTableSkeleton cols={[7, 6, 4, 3, 2, 2, 2, 3, 3, 3]} rows={16} avatar />
             ) : filteredShops.length === 0 ? (
               <div className="py-16 text-center">
                 <Store size={32} className="mx-auto mb-3 text-gray-200" />
@@ -1018,7 +1026,7 @@ function AdminPanel() {
             </div>
 
             {loading ? (
-              <SkeletonRows rows={6} avatar />
+              <SlimTableSkeleton cols={[6, 6, 5, 3, 3, 3, 3]} rows={16} avatar />
             ) : filteredUsers.length === 0 ? (
               <div className="py-16 text-center">
                 <Users size={32} className="mx-auto mb-3 text-gray-200" />
