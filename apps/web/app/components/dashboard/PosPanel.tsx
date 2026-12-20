@@ -21,7 +21,8 @@ import { ebmApi, type EbmConfig, type EbmInvoice } from "@/lib/ebm-api";
 import { useLanguage } from "@/lib/language-context";
 import { loadRentals } from "@/lib/rentals-now";
 import { useAuth } from "@/lib/auth-context";
-import { POS_SOLD_EVENT, POS_TOGGLE_EVENT, useHasPos } from "@/lib/pos";
+import { POS_SOLD_EVENT, POS_TOGGLE_EVENT, usePos } from "@/lib/pos";
+import { PosSkeleton } from "@/app/components/dashboard/FrameSkeleton";
 import { useIsPhone } from "@/lib/use-phone";
 import { useShop } from "@/lib/shop-context";
 import { useShopSettings } from "@/lib/shop-settings-context";
@@ -37,10 +38,11 @@ const label = "mb-1 block text-[11px] font-semibold text-text-muted";
 
 export default function PosDock() {
   const { user } = useAuth();
-  const has = useHasPos();
+  const has = usePos();
   const phone = useIsPhone();
   // Another person signing in starts with an empty basket.
-  return has && !phone ? <PosPanel key={user?.id} /> : null;
+  if (!has || phone) return null;
+  return has === "loading" ? <PosSkeleton /> : <PosPanel key={user?.id} />;
 }
 
 function PosPanel() {

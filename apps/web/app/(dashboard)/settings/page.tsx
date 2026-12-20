@@ -20,7 +20,7 @@ import { compressImage } from "@/lib/image";
 import { printSettingsBody, printSettingsFrom, setReceiptPaper, useReceiptPaper, type PrintSettings, type ReceiptPaper } from "@/lib/print-settings";
 import { receiptHtml, receiptQr, type ReceiptData } from "@/lib/receipt-print";
 import { printHtml } from "@/lib/print-frame";
-import PageSkeleton from "@/app/components/dashboard/PageSkeleton";
+import { SettingsSkeleton } from "@/app/components/dashboard/PageSkeletons";
 import EbmSettingsCard from "@/app/components/ebm/EbmSettingsCard";
 import {
   Save, Store, Phone, MapPin, DollarSign, AlertCircle, FileText, Lock, Eye, EyeOff, CheckCircle2, ChevronDown, Globe, BarChart, ShieldCheck, Pencil, ImagePlus, X, Target, Car, Plus, Settings, RefreshCw, Landmark, BellRing, BellOff, Volume2,
@@ -524,7 +524,7 @@ export default function SettingsPage() {
 
   const inputCls = "border border-slate-200 bg-white text-gray-800 placeholder:text-gray-400 rounded-lg px-3 py-2.5 w-full text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-400 transition";
 
-  if (loading) return <PageSkeleton cards={0} showTable={false} showForm />;
+  if (loading) return <SettingsSkeleton />;
 
   return (
     <div className="min-h-screen pb-32">

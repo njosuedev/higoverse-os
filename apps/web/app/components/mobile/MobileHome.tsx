@@ -7,6 +7,7 @@
 // arrivals, money owed, top sellers and the latest sales. Refreshed every
 // minute, and when the tab comes back to the screen.
 
+import { useKnownLayout } from "@/lib/layout-hint";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
@@ -42,6 +43,7 @@ export default function MobileHome() {
   const { user } = useAuth();
   const { t, lang, layout } = useLanguage();
   const isCar = layout === "car";
+  const knownLayout = useKnownLayout(); // the skeleton's shape
   const fin = useCanSeeFinancials();
   const { currency, lowStock, loaded: settingsLoaded } = useShopSettings();
   const [d, setD] = useState<HomeData | null>(null);
@@ -112,7 +114,7 @@ export default function MobileHome() {
           <button type="button" onClick={() => void load()} className="rounded-full bg-ink px-4 py-2 text-sm font-semibold text-white">{t("common.retry")}</button>
         </div>
       ) : !d ? (
-        <HomeSkeleton isCar={isCar} />
+        <HomeSkeleton isCar={knownLayout === "car"} />
       ) : (
         <>
           {error && <p className="mb-2 rounded-lg border border-warning/35 bg-warning/10 px-3 py-2 text-[12.5px] font-semibold text-warning">{t("dash.offline")}</p>}

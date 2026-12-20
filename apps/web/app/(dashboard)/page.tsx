@@ -19,6 +19,7 @@ import StatCard from "@/app/components/dashboard/StatCard";
 import MobileHome from "@/app/components/mobile/MobileHome";
 import PhoneOr from "@/app/components/mobile/PhoneOr";
 import HomeSkeleton from "@/app/components/dashboard/HomeSkeleton";
+import { useKnownLayout } from "@/lib/layout-hint";
 import { HomeReadyProvider } from "@/lib/home-ready";
 import { PAYROLL_ROLES } from "@/lib/payroll-api";
 import VehicleWatch from "@/app/components/dashboard/VehicleWatch";
@@ -132,6 +133,7 @@ function DesktopHome() {
   // Settings → currency and low stock threshold.
   const { currency, lowStock, loaded: settingsLoaded } = useShopSettings();
   const { loading: shopLoading } = useShop();
+  const knownLayout = useKnownLayout(); // the skeleton's shape
   // Product/customer counts arrive in the second loading phase — show "-"
   // until then rather than a misleading 0.
   const [countsReady, setCountsReady] = useState(false);
@@ -352,7 +354,7 @@ function DesktopHome() {
   }, [dailyData]);
 
   // Wait for the business too: what the home shows depends on its type.
-  if (!user || shopLoading) return <HomeSkeleton isCar={isCar} fin={fin} prof={prof} />;
+  if (!user || shopLoading) return <HomeSkeleton isCar={knownLayout === "car"} fin={fin || (knownLayout !== null && knownLayout !== "car")} prof={knownLayout !== "car"} />;
   const widgetsReady = waitedEnough || (isCar ? ["stories", "today", "watch"] : ["stories"]).every((p) => readyParts.has(p));
   const ready = !dataLoading && widgetsReady;
 

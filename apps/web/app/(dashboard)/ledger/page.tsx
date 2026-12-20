@@ -9,6 +9,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { BookOpen, FileSpreadsheet, FileText, RefreshCw, Scale, AlertTriangle } from "lucide-react";
+import { LedgerRows, LedgerSkeleton } from "@/app/components/dashboard/PageSkeletons";
 import { useLanguage } from "@/lib/language-context";
 import { useShopSettings } from "@/lib/shop-settings-context";
 import { useCanUseLedger } from "@/lib/permissions";
@@ -67,7 +68,7 @@ export default function LedgerPage() {
     try { await f(); } catch (e) { notify(e instanceof Error ? e.message : String(e)); } finally { setBusy(false); }
   }
 
-  if (shopLoading) return null;
+  if (shopLoading) return <LedgerSkeleton />;
   if (!allowed) return <p className="mx-auto max-w-3xl px-4 py-10 text-sm text-slate-500">{t("ledger.no_access")}</p>;
 
   const th = "px-2.5 py-2 text-left text-[11px] font-bold uppercase tracking-wide text-slate-500 whitespace-nowrap";
@@ -138,21 +139,7 @@ export default function LedgerPage() {
         {error && <p className="mb-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">{error}</p>}
 
         {loading ? (
-          <div aria-busy="true" aria-label={t("common.loading")} className="overflow-hidden rounded-xl border border-slate-200 bg-white">
-            <div className="flex gap-3 border-b border-slate-200 bg-slate-50 px-3 py-2.5">
-              {[10, 14, 8, 14, 24, 16, 9, 9, 10].map((w, i) => <div key={i} className="hgv-shimmer h-2.5 rounded" style={{ width: `${w}%` }} />)}
-            </div>
-            {[0, 1, 2].map((g) => (
-              <div key={g} className="border-b border-slate-200">
-                <div className="bg-[#EBF2FD] px-3 py-2"><div className="hgv-shimmer h-3 w-56 rounded" /></div>
-                {[0, 1, 2, 3].map((r) => (
-                  <div key={r} className="flex gap-3 border-t border-slate-100 px-3 py-2">
-                    {[10, 14, 8, 14, 24, 16, 9, 9, 10].map((w, i) => <div key={i} className="hgv-shimmer h-2.5 rounded" style={{ width: `${w}%`, opacity: 0.6 + ((r + i) % 3) * 0.13 }} />)}
-                  </div>
-                ))}
-              </div>
-            ))}
-          </div>
+          <LedgerRows />
         ) : view === "gl" ? (
           <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
             <table className="w-full min-w-[980px] text-xs text-slate-700">

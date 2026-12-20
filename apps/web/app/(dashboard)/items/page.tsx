@@ -31,6 +31,8 @@ import {
   TrendingUp, TrendingDown, RefreshCw, ChevronDown,
   FileSpreadsheet, FileText, Upload, Download, CheckCircle, XCircle, Car, LayoutGrid, List, Hash, Layers, Share2, Printer,
 } from "lucide-react";
+import { ItemsSkeleton } from "@/app/components/dashboard/PageSkeletons";
+import { useKnownLayout } from "@/lib/layout-hint";
 import { askConfirm, notify } from "@/lib/dialogs";
 import Spinner from "@/app/components/ui/Spinner";
 
@@ -128,6 +130,7 @@ function ItemManagementPage() {
   const [exporting, setExporting] = useState(false);
   const requestId = useRef(0);
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
+  const knownLayout = useKnownLayout(); // the skeleton's shape
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [loadError, setLoadError] = useState(false);
@@ -763,7 +766,7 @@ function ItemManagementPage() {
     );
   }
 
-  if (loading) return <ItemsSkeleton />;
+  if (loading) return <ItemsSkeleton isCar={knownLayout === "car"} />;
 
   return (
     <div className="min-h-screen">
@@ -1561,51 +1564,3 @@ function ItemManagementPage() {
   );
 }
 
-function ItemsSkeleton() {
-  return (
-    // Screen readers hear "Loading" once, never the placeholders.
-    <div className="min-h-screen" role="status" aria-busy="true" aria-label="Loading">
-      <div className="max-w-7xl mx-auto px-3 sm:px-5 py-3 sm:py-4">
-        <div className="hgv-surface relative rounded-2xl mb-2 overflow-hidden">
-          <div className="relative flex items-center gap-3 px-4 pt-3 pb-2">
-            <div className="w-8 h-8 rounded-xl hgv-shimmer shrink-0" />
-            <div><div className="hgv-shimmer h-2 w-14 mb-1 rounded" /><div className="hgv-shimmer h-4 w-28 rounded" /></div>
-            <div className="hidden md:flex items-center gap-2 ml-auto">
-              {[68,68,68].map((_,i)=><div key={i} className="hgv-shimmer rounded-xl" style={{width:68,height:44}} />)}
-            </div>
-            <div className="ml-auto md:ml-0 flex gap-1.5"><div className="hgv-shimmer w-7 h-7 rounded-lg" /><div className="hgv-shimmer h-7 w-20 rounded-lg" /></div>
-          </div>
-          <div className="px-4 pb-2 flex gap-1.5"><div className="hgv-shimmer h-2 w-4 rounded-full" /><div className="hgv-shimmer h-2 w-40 rounded" /></div>
-          <div className="px-4 pb-3 flex gap-2"><div className="hgv-shimmer flex-1 h-9 rounded-xl" /><div className="hgv-shimmer h-9 w-28 rounded-xl" /></div>
-        </div>
-        <div className="hgv-shimmer h-7 rounded-lg mb-2" />
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-1.5 mb-2">
-          {Array.from({length:6}).map((_,i)=>(
-            <div key={i} className="bg-white rounded-lg border border-slate-200 px-2.5 py-2">
-              <div className="hgv-shimmer h-2 w-14 mb-2 rounded" /><div className="hgv-shimmer h-6 w-10 rounded" />
-            </div>
-          ))}
-        </div>
-        <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
-          <div className="px-3 py-1.5 border-b border-slate-100 bg-slate-50 flex justify-between items-center">
-            <div className="hgv-shimmer h-2.5 w-28 rounded" />
-            <div className="flex gap-1.5">{[56,52,50,46].map((w,i)=><div key={i} className="hgv-shimmer h-5 rounded" style={{width:w}} />)}</div>
-          </div>
-          <div className="flex gap-2 px-3 py-2 bg-slate-50 border-b border-slate-200">
-            {[16,100,70,55,65,50,44,64,72,72,64,44].map((w,i)=><div key={i} className="hgv-shimmer h-2 rounded" style={{width:w}} />)}
-          </div>
-          {Array.from({length:8}).map((_,i)=>(
-            <div key={i} className="flex items-center gap-2 px-3 border-b border-slate-50" style={{padding:"6px 12px"}}>
-              <div className="hgv-shimmer h-2 w-4 rounded" />
-              <div className="flex items-center gap-2 w-28 shrink-0">
-                <div className="hgv-shimmer w-8 h-8 rounded-lg shrink-0" />
-                <div><div className="hgv-shimmer h-2.5 w-16 rounded mb-1" /><div className="hgv-shimmer h-2 w-10 rounded" /></div>
-              </div>
-              {[52,40,44,48,40,52,60,52,52,50,48].map((w,j)=><div key={j} className="hgv-shimmer h-2.5 rounded shrink-0" style={{width:w}} />)}
-            </div>
-          ))}
-        </div>
-      </div>
-    </div>
-  );
-}

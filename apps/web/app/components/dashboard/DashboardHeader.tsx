@@ -6,7 +6,10 @@ import { useState, useRef, useEffect } from "react";
 import { useLanguage } from "@/lib/language-context";
 import { useAuth } from "@/lib/auth-context";
 import { isPlatformRole } from "@/lib/auth";
-import { POS_TOGGLE_EVENT, useHasPos } from "@/lib/pos";
+import { POS_TOGGLE_EVENT, usePos } from "@/lib/pos";
+import { useKnownLayout } from "@/lib/layout-hint";
+import { Bone } from "@/app/components/ui/Skeleton";
+import { AccountSkeleton, SideMenuSkeleton, TopNavSkeleton } from "@/app/components/dashboard/FrameSkeleton";
 import { useShop } from "@/lib/shop-context";
 import { useAppTheme, useThemePref } from "@/lib/theme";
 import { LANGUAGES } from "@/lib/i18n";
@@ -78,7 +81,8 @@ export default function DashboardHeader({ loading = false }: { loading?: boolean
   // Car companies only: shops have no Messages.
   // A car company's accountant: Expenses, Ledger and Messages only.
   const expensesOnly = useExpensesOnly();
-  const hasPos = useHasPos();
+  const hasPos = usePos();
+  const known = useKnownLayout();
   useEffect(() => { if (ready && user?.shop_id && layout === "car") void startChat(); }, [ready, user?.shop_id, layout]);
   const menuRef = useRef<HTMLDivElement>(null);
 
@@ -168,12 +172,7 @@ export default function DashboardHeader({ loading = false }: { loading?: boolean
             rest are in the sidebar; phones use the tab bar) ── */}
         <nav aria-label={t("nav.home")} className="mx-2 hidden min-w-0 flex-1 items-stretch justify-center gap-1 self-stretch md:flex">
           {(loading || isResolving)
-            ? Array.from({ length: TOP_HREFS.length }).map((_, i) => (
-                <div key={i} aria-hidden="true" className="flex min-w-[72px] flex-col items-center justify-center gap-1.5 px-3">
-                  <div className="hgv-shimmer h-[18px] w-[18px] rounded-md" />
-                  <div className="hgv-shimmer h-2 w-12 rounded" />
-                </div>
-              ))
+            ? <TopNavSkeleton />
             : topMenus.map((menu) => <TopLink key={menu.href} menu={menu} pathname={pathname} t={t} />)}
         </nav>
 
@@ -182,7 +181,8 @@ export default function DashboardHeader({ loading = false }: { loading?: boolean
           {/* Phones: "+" creates anything (new sale, product, expense…). */}
           {!expensesOnly && <QuickAddButton />}
           {/* Point of sale: always open on wide screens, from here on smaller ones. */}
-          {hasPos && (
+          {hasPos === "loading" && <Bone className="hidden h-9 w-10 !rounded-full md:block lg:w-[84px] 2xl:hidden" />}
+          {hasPos === true && (
             <button type="button" onClick={() => window.dispatchEvent(new Event(POS_TOGGLE_EVENT))} title={t("pos.title")} aria-label={t("pos.title")}
               className="hidden h-9 items-center gap-2 rounded-full bg-ink px-3 text-sm font-semibold text-white transition-colors duration-200 hover:bg-ink-dark md:flex 2xl:hidden">
               <ScanBarcode size={16} /> <span className="hidden lg:inline">{t("pos.short")}</span>
@@ -343,12 +343,7 @@ export default function DashboardHeader({ loading = false }: { loading?: boolean
       <aside aria-label={t("nav.open_menu")} className="hgv-aside">
         <nav className="flex flex-1 flex-col overflow-y-auto px-2 py-3 lg:px-3">
           {(loading || isResolving)
-            ? Array.from({ length: sideMenus.length || 4 }).map((_, i) => (
-                <div key={i} aria-hidden="true" className="flex h-10 items-center gap-3 px-3 max-lg:h-14 max-lg:flex-col max-lg:justify-center max-lg:gap-1.5 max-lg:px-1">
-                  <div className="hgv-shimmer h-5 w-5 shrink-0 rounded-md" />
-                  <div className="hgv-shimmer h-2.5 w-24 rounded max-lg:w-10" />
-                </div>
-              ))
+            ? <SideMenuSkeleton role={user?.role} isCar={known === null ? null : known === "car"} />
             : (<>
                 {sideMenus.some((m) => BUSINESS_SIDE.includes(m.href)) && (
                   <SideGroup label={t("nav.group_business")} first>
@@ -375,6 +370,7 @@ export default function DashboardHeader({ loading = false }: { loading?: boolean
         </nav>
         {/* The account: the business, then its team and settings */}
         <div className="border-t border-border px-2 py-3 lg:px-3">
+          {!shop && shopLoading && <AccountSkeleton />}
           {shop && (
             <div className="mb-2 flex items-center gap-3 rounded-press px-2 py-1.5 max-lg:justify-center max-lg:px-0">
               {shop.logo_url

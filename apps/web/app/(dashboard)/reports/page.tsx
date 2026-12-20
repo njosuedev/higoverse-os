@@ -15,6 +15,8 @@ import { useLanguage } from "@/lib/language-context";
 import { useShopSettings } from "@/lib/shop-settings-context";
 import DateRangeFilter from "@/app/components/ui/DateRangeFilter";
 import { BarChart3, AlertCircle, Download, CheckCircle, RefreshCw } from "lucide-react";
+import { ReportsSkeleton } from "@/app/components/dashboard/PageSkeletons";
+import { useKnownLayout } from "@/lib/layout-hint";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 interface Summary {
@@ -66,6 +68,7 @@ export default function ReportsPage() {
   const [otherIncome, setOtherIncome] = useState<IncomeTotals | null>(null);
   const [expenseCount, setExpenseCount] = useState(0);
   const [stockRetail, setStockRetail] = useState(0); // selling_price × qty (retail value)
+  const knownLayout = useKnownLayout(); // the skeleton's shape
   const [loading, setLoading]   = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
@@ -196,7 +199,7 @@ export default function ReportsPage() {
   const topMax = Math.max(1, ...topItems.map((i) => i.revenue || 0));
 
   // ── Loading skeleton ────────────────────────────────────────────────────────
-  if (loading) return <ReportsSkeleton />;
+  if (loading) return <ReportsSkeleton isCar={knownLayout === "car"} />;
 
   return (
     <div className="min-h-screen">
@@ -423,70 +426,3 @@ function Panel({ title, sub, action, children }: { title: string; sub?: string; 
   );
 }
 
-function ReportsSkeleton() {
-  return (
-    <div className="min-h-screen">
-      <div className="max-w-7xl mx-auto px-3 sm:px-5 py-3 sm:py-4 space-y-3">
-        {/* Header */}
-        <div className="hgv-surface relative rounded-2xl overflow-hidden">
-          <div className="relative flex items-center gap-3 px-4 pt-3 pb-2">
-            <div className="w-8 h-8 rounded-xl hgv-shimmer shrink-0" />
-            <div><div className="hgv-shimmer h-2 w-16 mb-1 rounded" /><div className="hgv-shimmer h-4 w-28 rounded" /></div>
-            <div className="ml-auto flex items-center gap-1.5"><div className="hgv-shimmer h-3 w-20 rounded" /><div className="hgv-shimmer w-7 h-7 rounded-lg" /><div className="hgv-shimmer h-7 w-24 rounded-lg" /></div>
-          </div>
-          <div className="px-4 pb-2 flex gap-1.5"><div className="hgv-shimmer h-2 w-4 rounded-full" /><div className="hgv-shimmer h-2 w-32 rounded" /></div>
-          <div className="px-4 pb-3"><div className="hgv-shimmer h-9 w-full rounded-xl" /></div>
-        </div>
-        {/* KPI row 1 — 3 large cards */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5">
-          {Array.from({length:3}).map((_,i)=>(
-            <div key={i} className="bg-white rounded-xl border border-slate-200 p-3">
-              <div className="hgv-shimmer w-7 h-7 rounded-lg mb-2" />
-              <div className="hgv-shimmer h-2 w-20 mb-1.5 rounded" />
-              <div className="hgv-shimmer h-5 w-24 mb-1.5 rounded" />
-              <div className="hgv-shimmer h-2 w-full rounded" />
-            </div>
-          ))}
-        </div>
-        {/* KPI row 2 — 6 cards */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-1.5">
-          {Array.from({length:6}).map((_,i)=>(
-            <div key={i} className="bg-white rounded-xl border border-slate-200 p-3">
-              <div className="hgv-shimmer w-7 h-7 rounded-lg mb-2" />
-              <div className="hgv-shimmer h-2 w-16 mb-1.5 rounded" />
-              <div className="hgv-shimmer h-5 w-20 mb-1.5 rounded" />
-              <div className="hgv-shimmer h-2 w-full rounded" />
-            </div>
-          ))}
-        </div>
-        {/* Chart area */}
-        <div className="bg-white rounded-xl border border-slate-200 p-2.5">
-          <div className="hgv-shimmer h-3 w-48 mb-1 rounded" />
-          <div className="hgv-shimmer h-2 w-64 mb-3 rounded" />
-          <div className="hgv-shimmer h-44 w-full rounded-lg" />
-        </div>
-        {/* Two-col: pie + bars */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
-          {[0,1].map(i=>(
-            <div key={i} className="bg-white rounded-xl border border-slate-200 p-3">
-              <div className="hgv-shimmer h-3 w-36 mb-1 rounded" />
-              <div className="hgv-shimmer h-2 w-48 mb-3 rounded" />
-              <div className="hgv-shimmer h-36 w-full rounded-lg" />
-            </div>
-          ))}
-        </div>
-        {/* Stock alerts table */}
-        <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
-          <div className="px-4 py-2 border-b border-slate-100 flex justify-between items-center">
-            <div className="hgv-shimmer h-3 w-40 rounded" /><div className="hgv-shimmer h-6 w-24 rounded-lg" />
-          </div>
-          {Array.from({length:5}).map((_,i)=>(
-            <div key={i} className="flex items-center gap-3 px-3 border-b border-slate-50" style={{padding:"6px 12px"}}>
-              {[120,40,60,70,48,52].map((w,j)=><div key={j} className="hgv-shimmer h-2.5 rounded shrink-0" style={{width:w}} />)}
-            </div>
-          ))}
-        </div>
-      </div>
-    </div>
-  );
-}

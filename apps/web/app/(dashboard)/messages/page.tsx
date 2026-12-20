@@ -10,6 +10,7 @@ import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft, Check, CheckCheck, Clock, Download, FileText, ImagePlus, Lock, MessageCircle, Paperclip, Search, Send, ShieldCheck, Smile, UserPlus, X } from "lucide-react";
+import { MessagesSkeleton } from "@/app/components/dashboard/PageSkeletons";
 import EmojiPicker from "@/app/components/EmojiPicker";
 import { isDoc, type FileRef } from "@/lib/chat-crypto";
 import { useLanguage } from "@/lib/language-context";
@@ -450,6 +451,7 @@ export default function MessagesPage() {
   const router = useRouter();
   const allowed = !loading && layout === "car";
   useEffect(() => { if (!loading && layout !== "car") router.replace("/"); }, [loading, layout, router]);
+  if (loading) return <MessagesSkeleton />;
   if (!allowed) return null;
-  return <Suspense fallback={null}><MessagesInner /></Suspense>;
+  return <Suspense fallback={<MessagesSkeleton />}><MessagesInner /></Suspense>;
 }

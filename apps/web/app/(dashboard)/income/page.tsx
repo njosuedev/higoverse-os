@@ -10,6 +10,7 @@ import { currencyForm, currencyPayload, isForeign, originalAmount, rememberRate,
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { ArrowRightLeft, Download, FileSpreadsheet, FileText, Paperclip, Pencil, Plus, RefreshCw, Search, Trash2, TrendingUp, Upload, X, History } from "lucide-react";
+import { IncomeFigures, IncomeRows } from "@/app/components/dashboard/PageSkeletons";
 import { exportIncomeExpensePdf } from "@/lib/statement-pdf";
 import { downloadIncomeTemplate, exportIncomeExcel, exportIncomePdf, importIncomeFile } from "@/lib/income-files";
 import { useLanguage } from "@/lib/language-context";
@@ -259,7 +260,8 @@ export default function IncomePage() {
           </div>
         </div>
 
-        {/* Figures */}
+        {/* Figures: no zeros before they are known */}
+        {loading && rows.length === 0 ? <IncomeFigures /> : (
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 mb-2">
           <Figure label={isCar && scopeFilter ? `${t("income.total")} · ${t(scopeFilter === "abroad" ? "scope.abroad_short" : "scope.rwanda_short")}` : t("income.total")}
             value={`${currency} ${money(isCar && scopeFilter ? (totals?.[scopeFilter] ?? 0) : (totals?.total ?? 0))}`}
@@ -270,6 +272,7 @@ export default function IncomePage() {
           <Figure label={t("income.top_source")} value={bySource[0] ? t(`income.src_${bySource[0][0]}`) : "-"} detail={bySource[0] ? money(bySource[0][1]) : t("common.no_data")} />
           <Figure label={t("income.from_expenses")} value={money(totals?.fromExpenses ?? 0)} detail={t("income.from_expenses_hint")} />
         </div>
+        )}
 
         {/* By source */}
         {bySource.length > 1 && (
@@ -292,9 +295,7 @@ export default function IncomePage() {
         {/* List */}
         <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
           {loading && rows.length === 0 ? (
-            <div className="divide-y divide-slate-100">
-              {[0, 1, 2].map((i) => <div key={i} className="px-4 py-3.5"><div className="hgv-shimmer h-3 w-1/3 rounded" /></div>)}
-            </div>
+            <IncomeRows />
           ) : rows.length === 0 ? (
             <div className="flex flex-col items-center py-14 text-center px-4">
               <TrendingUp size={30} className="text-slate-200 mb-2" />

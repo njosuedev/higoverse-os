@@ -224,6 +224,17 @@ input, textarea, select, button {
   animation: hgv-shimmer 1.7s cubic-bezier(0.4, 0.1, 0.6, 0.9) infinite;
 }
 
+/* The frame sent before sign-in is read (FrameSkeleton): nothing for someone
+   signed out, and the page of this kind of business (lib/theme-boot.ts). */
+[data-signed-out] .hgv-frame,
+html[data-business="car"] .hgv-frame-shop,
+html:not([data-business="car"]) .hgv-frame-car,
+[data-pos="off"] .hgv-frame .hgv-pos { display: none; }
+[data-signed-out] body:has(.hgv-frame) { padding: 0; }
+@media (min-width: 1536px) {
+  [data-pos="off"] body:has(.hgv-frame .hgv-pos) { --hgv-pos: 0px; padding-right: 0; }
+}
+
 /* Real content replacing a skeleton fades in rather than popping. */
 @keyframes hgv-fade-in {
   from { opacity: 0; }

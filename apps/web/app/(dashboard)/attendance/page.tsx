@@ -9,6 +9,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { CalendarCheck, ChevronLeft, ChevronRight, CheckCheck, Lock } from "lucide-react";
+import { DayRows, MonthRows } from "@/app/components/dashboard/PageSkeletons";
 import { useAuth } from "@/lib/auth-context";
 import { useLanguage } from "@/lib/language-context";
 import { notify } from "@/lib/dialogs";
@@ -143,9 +144,7 @@ function DayView() {
           <button onClick={() => void load(day)} className="font-semibold underline">{t("common.retry")}</button>
         </div>
       ) : data === null ? (
-        <div className="space-y-px overflow-hidden rounded-data border border-border bg-white">
-          {Array.from({ length: 5 }, (_, i) => <div key={i} className="flex items-center gap-4 px-4 py-4"><span className="hgv-shimmer h-4 w-40 rounded" /><span className="hgv-shimmer ml-auto h-8 w-72 rounded" /></div>)}
-        </div>
+        <DayRows />
       ) : data.rows.length === 0 ? (
         <div className="flex flex-col items-center rounded-data border border-border bg-white py-14 text-center">
           <CalendarCheck size={36} className="text-text-faint" />
@@ -231,7 +230,7 @@ function MonthView() {
           <button onClick={() => void load(period)} className="font-semibold underline">{t("common.retry")}</button>
         </div>
       ) : data === null ? (
-        <div className="h-48 rounded-data border border-border bg-white"><div className="hgv-shimmer m-4 h-4 w-1/2 rounded" /></div>
+        <MonthRows />
       ) : data.rows.length === 0 ? (
         <div className="flex flex-col items-center rounded-data border border-border bg-white py-14 text-center">
           <CalendarCheck size={36} className="text-text-faint" />

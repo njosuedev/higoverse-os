@@ -5,6 +5,7 @@ import { getMyShop, clearMyShopCache, type Shop } from "@/lib/shop-api";
 import { useAuth } from "@/lib/auth-context";
 import { useLanguage } from "@/lib/language-context";
 import { normalizeLayout } from "@/lib/business-layout";
+import { rememberLayout } from "@/lib/layout-hint";
 
 interface ShopCtx {
   shop:    Shop | null;
@@ -17,7 +18,7 @@ const Ctx = createContext<ShopCtx>({ shop: null, loading: true, reload: () => {}
 export function useShop() { return useContext(Ctx); }
 
 export function ShopProvider({ children }: { children: ReactNode }) {
-  const { token, ready } = useAuth();
+  const { token, ready, user } = useAuth();
   const [shop,    setShop]    = useState<Shop | null>(null);
   const [loading, setLoading] = useState(true);
   const [rev,     setRev]     = useState(0);
@@ -38,6 +39,13 @@ export function ShopProvider({ children }: { children: ReactNode }) {
       .catch(() => {})
       .finally(() => setLoading(false));
   }, [rev, ready, token]);
+
+  // Next time, pages take the right shape while they load.
+  useEffect(() => {
+    if (!shop || !user?.shop_id) return;
+    const kind = normalizeLayout(shop.layout);
+    rememberLayout(user.shop_id, kind, !(kind === "car" && user.role === "accountant"));
+  }, [shop, user?.shop_id, user?.role]);
 
   function reload() { clearMyShopCache(); setRev((r) => r + 1); }
 

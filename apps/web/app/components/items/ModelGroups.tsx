@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { Car, ChevronDown, ChevronRight, Pencil, ShoppingCart } from "lucide-react";
 import { Bone, SkeletonRegion, useSkeleton } from "@/app/components/ui/Skeleton";
+import { ModelsSkeleton } from "@/app/components/dashboard/PageSkeletons";
 import { itemRequest } from "@/lib/product-api";
 import { useLanguage } from "@/lib/language-context";
 import {
@@ -267,28 +268,6 @@ function ModelCars({ name, status, extra, rentals, refreshKey, onEdit, onChanged
   );
 }
 
-/** Car names loading: chevron, name and its counts, the cars pill, the add button. */
-function ModelsSkeleton() {
-  const widths = [180, 130, 210, 150, 170, 120];
-  return (
-    <SkeletonRegion className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm divide-y divide-slate-100">
-      {widths.map((w, i) => (
-        <div key={i} className="flex items-center gap-2.5 px-3 py-3">
-          <Bone className="h-3.5 w-3.5" />
-          <div className="min-w-0 flex-1 space-y-1.5">
-            <Bone className="h-3.5" style={{ width: w }} />
-            <div className="flex gap-2">
-              <Bone className="h-2.5 w-20" />
-              {i % 2 === 0 && <Bone className="h-2.5 w-28" />}
-            </div>
-          </div>
-          <Bone className="h-6 w-16 rounded-full" />
-          <Bone className="h-6 w-6" />
-        </div>
-      ))}
-    </SkeletonRegion>
-  );
-}
 
 /** One car name's cars loading: number, chassis, plate, colour, status, price. */
 function CarsSkeleton() {

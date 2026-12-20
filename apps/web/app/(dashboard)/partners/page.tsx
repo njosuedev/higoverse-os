@@ -15,6 +15,8 @@ import { matchCountry } from "@/lib/countries";
 import {
   Plus, Trash2, Pencil, X, UserCheck, Activity, Package, ShoppingCart, Building2, Phone, Mail, MapPin, Download, Upload, FileSpreadsheet, FileText, Users, RefreshCw, Search, Filter, ChevronDown,
 } from "lucide-react";
+import { PartnersSkeleton } from "@/app/components/dashboard/PageSkeletons";
+import { useKnownLayout } from "@/lib/layout-hint";
 import { askConfirm, notify } from "@/lib/dialogs";
 
 interface RawPartner {
@@ -88,6 +90,7 @@ export default function PartnerManagementPage() {
     [allPartners, isCar],
   );
   const [products, setProducts] = useState<Product[]>([]);
+  const knownLayout = useKnownLayout(); // the skeleton's shape
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [search, setSearch] = useState("");
@@ -326,7 +329,7 @@ export default function PartnerManagementPage() {
 
   const previewType = form.tin.trim() ? "supplier" : form.phone.trim() ? "customer" : null;
 
-  if (loading) return <PartnersSkeleton />;
+  if (loading) return <PartnersSkeleton isCar={knownLayout === "car"} />;
 
   return (
     <div className="min-h-screen">
@@ -647,43 +650,3 @@ export default function PartnerManagementPage() {
   );
 }
 
-function PartnersSkeleton() {
-  return (
-    <div className="min-h-screen">
-      <div className="max-w-7xl mx-auto px-3 sm:px-5 py-3 sm:py-4">
-        <div className="hgv-surface relative rounded-2xl mb-2 overflow-hidden">
-          <div className="relative flex items-center gap-3 px-4 pt-3 pb-2">
-            <div className="w-8 h-8 rounded-xl hgv-shimmer shrink-0" />
-            <div><div className="hgv-shimmer h-2 w-14 mb-1 rounded" /><div className="hgv-shimmer h-4 w-32 rounded" /></div>
-            <div className="ml-auto flex gap-1.5"><div className="hgv-shimmer w-7 h-7 rounded-lg" /><div className="hgv-shimmer h-7 w-24 rounded-lg" /></div>
-          </div>
-          <div className="px-4 pb-2 flex gap-1.5"><div className="hgv-shimmer h-2 w-4 rounded-full" /><div className="hgv-shimmer h-2 w-40 rounded" /></div>
-          <div className="px-4 pb-3 flex gap-2"><div className="hgv-shimmer flex-1 h-9 rounded-xl" /><div className="hgv-shimmer h-9 w-28 rounded-xl" /></div>
-        </div>
-        <div className="grid grid-cols-2 sm:grid-cols-5 gap-1.5 mb-2">
-          {Array.from({length:5}).map((_,i)=>(
-            <div key={i} className="bg-white rounded-lg border border-slate-200 px-2.5 py-2">
-              <div className="hgv-shimmer h-2 w-16 mb-2 rounded" /><div className="hgv-shimmer h-6 w-8 rounded" />
-            </div>
-          ))}
-        </div>
-        <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
-          <div className="px-3 py-1.5 border-b border-slate-100 bg-slate-50 flex justify-between items-center">
-            <div className="hgv-shimmer h-2.5 w-28 rounded" />
-            <div className="flex gap-1.5">{[56,52,50,46,46].map((w,i)=><div key={i} className="hgv-shimmer h-5 rounded" style={{width:w}} />)}</div>
-          </div>
-          <div className="flex gap-3 px-3 py-2 bg-slate-50 border-b border-slate-200">
-            {[120,70,70,60,80,80,40].map((w,i)=><div key={i} className="hgv-shimmer h-2 rounded" style={{width:w}} />)}
-          </div>
-          {Array.from({length:7}).map((_,i)=>(
-            <div key={i} className="flex items-center gap-3 px-3 border-b border-slate-50" style={{padding:"6px 12px"}}>
-              <div className="flex-1 min-w-0"><div className="hgv-shimmer h-2.5 w-28 rounded mb-1" /><div className="hgv-shimmer h-2 w-16 rounded" /></div>
-              <div className="hgv-shimmer h-5 w-16 rounded-full" />
-              {[60,56,64,72,64,28].map((w,j)=><div key={j} className="hgv-shimmer h-2.5 rounded shrink-0" style={{width:w}} />)}
-            </div>
-          ))}
-        </div>
-      </div>
-    </div>
-  );
-}
