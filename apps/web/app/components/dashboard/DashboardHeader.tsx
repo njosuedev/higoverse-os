@@ -348,16 +348,23 @@ export default function DashboardHeader({ loading = false }: { loading?: boolean
           {(loading || isResolving)
             ? <SideMenuSkeleton role={user?.role} isCar={known === null ? null : known === "car"} />
             : (<>
-                {/* A car accountant has no pages across the top: Home is here */}
-                {expensesOnly && <div className="mb-3"><SideLink menu={{ key: "nav.home", href: "/", icon: Home }} pathname={pathname} t={t} /></div>}
-                {sideMenus.some((m) => BUSINESS_SIDE.includes(m.href)) && (
+                {/* A car accountant: a short list, Home first, without section names */}
+                {expensesOnly && (
+                  <div className="flex flex-col gap-0.5">
+                    <SideLink menu={{ key: "nav.home", href: "/", icon: Home }} pathname={pathname} t={t} />
+                    {sideMenus.map((menu) => (
+                      <SideLink key={menu.href} menu={menu} pathname={pathname} t={t} badge={menu.href === "/messages" ? unread : 0} />
+                    ))}
+                  </div>
+                )}
+                {!expensesOnly && sideMenus.some((m) => BUSINESS_SIDE.includes(m.href)) && (
                   <SideGroup label={t("nav.group_business")} first>
                     {sideMenus.filter((m) => BUSINESS_SIDE.includes(m.href)).map((menu) => (
                       <SideLink key={menu.href} menu={menu} pathname={pathname} t={t} badge={menu.href === "/messages" ? unread : 0} />
                     ))}
                   </SideGroup>
                 )}
-                {sideMenus.some((m) => FINANCE_SIDE.includes(m.href)) && (
+                {!expensesOnly && sideMenus.some((m) => FINANCE_SIDE.includes(m.href)) && (
                   <SideGroup label={t("nav.group_finance")} first={!sideMenus.some((m) => BUSINESS_SIDE.includes(m.href))}>
                     {sideMenus.filter((m) => FINANCE_SIDE.includes(m.href)).map((menu) => (
                       <SideLink key={menu.href} menu={menu} pathname={pathname} t={t} />

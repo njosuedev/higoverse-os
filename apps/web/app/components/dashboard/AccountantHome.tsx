@@ -3,8 +3,6 @@
 // Home for a car company's accountant: six cards, one for each stage of the
 // company's tax declarations, and nothing else. The manager enters the
 // declarations (Tax declarations page); a card opens the ones it counts.
-// Blue cards are in order; "Delayed" turns amber and "Unpaid" red only while
-// there is something in them.
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
@@ -17,12 +15,11 @@ const REFRESH_MS = 60_000;
 const ICON: Record<CardKey, LucideIcon> = {
   current: FileText, late: CalendarClock, declared: FileCheck2, paid: CircleCheck, unpaid: HandCoins, types: List,
 };
-/** Set as styles, not classes: dark mode re-colours the blue and white classes. */
-const FILL: Record<CardKey, string> = {
-  current: "#0a66c2", late: "#0a66c2", declared: "#004182",
-  paid: "#004182", unpaid: "#0a66c2", types: "#1d3a57",
-};
-const ALERT: Partial<Record<CardKey, string>> = { late: "#a85d00", unpaid: "#b3261e" };
+/** The two colours of the Higoverse logo (a touch deeper, so white reads on
+ *  them): orange for what needs attention, blue for the rest. Set as styles:
+ *  dark mode re-colours the blue classes. */
+const BLUE = "#0062d1", ORANGE = "#cc4c00";
+const FILL: Record<CardKey, string> = { current: BLUE, late: ORANGE, declared: BLUE, paid: BLUE, unpaid: ORANGE, types: BLUE };
 
 const PAGE = "mx-auto max-w-7xl px-3 py-3 sm:px-5 sm:py-4 compact:max-w-[1480px]";
 const GRID = "grid grid-cols-2 gap-3 md:grid-cols-3 md:gap-4";
@@ -61,7 +58,7 @@ export default function AccountantHome() {
               return (
                 <Link key={k} href={`/declarations${k === "types" ? "" : `?status=${k}`}`}
                   className="flex min-h-[104px] items-center gap-3 rounded-lg px-4 py-3 text-white transition-[filter] hover:brightness-110 md:px-5"
-                  style={{ background: (n > 0 && ALERT[k]) || FILL[k] }}>
+                  style={{ background: FILL[k] }}>
                   <div className="min-w-0 flex-1">
                     <h2 className="text-[13px] font-semibold leading-tight md:text-[16px]">{t(`decl.card_${k}`)}</h2>
                     <span aria-hidden="true" className="mt-2 block h-0.5 w-full max-w-[210px] bg-white/35"><span className="block h-full w-2/5" style={{ background: "#fff" }} /></span>
