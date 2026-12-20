@@ -16,6 +16,7 @@ import 'package:higoverse_inventory_mobile/src/screens/expenses_screen.dart';
 import 'package:higoverse_inventory_mobile/src/screens/income_screen.dart';
 import 'package:higoverse_inventory_mobile/src/screens/ledger_screen.dart';
 import 'package:higoverse_inventory_mobile/src/screens/more_screen.dart';
+import 'package:higoverse_inventory_mobile/src/sheets.dart';
 import 'package:higoverse_inventory_mobile/src/screens/rentals_screen.dart';
 import 'package:higoverse_inventory_mobile/src/session.dart';
 import 'package:higoverse_inventory_mobile/src/theme.dart';
@@ -358,6 +359,16 @@ void main() {
       expect(find.text(t('ledger.no_access_short')), findsOneWidget);
       expect(asked, isEmpty);
     }
+  });
+
+  testWidgets('a recorded sale can be refunded, not edited', (tester) async {
+    await open(tester, Scaffold(body: Builder(builder: (c) => TextButton(onPressed: () => showSaleSheet(c, saleOf(3)), child: const Text('go')))),
+        session: sessionOf(layout: 'retail'));
+    await tester.tap(find.text('go'));
+    await tester.pumpAndSettle();
+    expect(find.text('Refund sale'), findsOneWidget);
+    expect(find.text('Receipt'), findsOneWidget);
+    expect(find.text('Edit'), findsNothing);
   });
 
   testWidgets('menu: each role sees only its own sections', (tester) async {

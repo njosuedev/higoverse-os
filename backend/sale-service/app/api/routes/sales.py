@@ -8,7 +8,7 @@ from app.db.database import get_db
 from app.models.proforma import Proforma
 from app.models.sale import Sale
 from app.models.printed import PrintedDocument  # noqa: F401  (table for create_all)
-from app.schemas.sale import SaleCreate, SaleRefund, SaleUpdate
+from app.schemas.sale import SaleCreate, SaleRefund
 from app.core.security import get_current_user, hides_financials
 from app.core.product_client import get_product, update_product_stock
 from app.core.events import emit
@@ -525,65 +525,16 @@ def get_sale(
 @router.put("/{sale_id}")
 def update_sale(
     sale_id: str,
-    payload: SaleUpdate,
     db: Session = Depends(get_db),
     user: dict = Depends(get_current_user),
-    authorization: str = Header(None),
 ):
-    token = _token(authorization)
-    sale = refunds.locked(db, user["shop_id"], sale_id)
-    if not sale:
-        raise HTTPException(status_code=404, detail="Sale not found")
-    if sale.refund_of or sale.refunded_quantity:
-        raise HTTPException(status_code=409, detail="A refunded sale can't be changed.")
-    _refuse_if_declared(db, sale)
-
-    old_product_id = sale.product_id
-    old_qty = sale.quantity
-
-    update_data = payload.model_dump(exclude_unset=True)
-    new_product_id = update_data.get("product_id", old_product_id)
-    new_qty = update_data.get("quantity", old_qty)
-    new_price = float(update_data.get("unit_price", sale.unit_price))
-    if new_product_id != old_product_id:
-        refuse_if_rented(db, user["shop_id"], new_product_id)
-
-    product = get_product(new_product_id, token)
-    if not product:
-        raise HTTPException(status_code=404, detail="Product not found")
-
-    available = product["quantity"] + (old_qty if new_product_id == old_product_id else 0)
-    if new_qty > available:
-        raise HTTPException(status_code=400, detail=f"Insufficient stock. Available: {available}")
-
-    cost = float(product.get("cost_price", 0))
-
-    for key, value in update_data.items():
-        setattr(sale, key, value)
-
-    if "product_id" in update_data:
-        sale.product_name = product.get("name")
-
-    sale.cost_at_sale = cost
-    sale.total_amount = new_price * new_qty
-    sale.profit = (new_price - cost) * new_qty
-    emit(db, user, "sale.updated", _live(sale))
-    db.commit()
-    db.refresh(sale)
-
-    if old_product_id == new_product_id:
-        update_product_stock(new_product_id, product["quantity"] + old_qty - new_qty, product, token)
-    else:
-        old_product = get_product(old_product_id, token)
-        if old_product:
-            update_product_stock(old_product_id, old_product["quantity"] + old_qty, old_product, token)
-        update_product_stock(new_product_id, product["quantity"] - new_qty, product, token)
-
-    return _scrub(user, {"success": True, "message": "Sale updated", "data": _fmt(sale)})
+    """Kept for older apps, which still offer it: they show this reason."""
+    _get_or_404(db, sale_id, user["shop_id"])
+    raise HTTPException(status_code=409, detail="A recorded sale can't be changed. Refund it and record it again.")
 
 
 # ─────────────────────────────────────────
-# REFUND (a sale is never deleted)
+# REFUND (a sale is never changed or deleted)
 # ─────────────────────────────────────────
 
 def _need_refunder(user: dict) -> None:

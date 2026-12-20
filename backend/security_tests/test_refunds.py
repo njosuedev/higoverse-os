@@ -1,4 +1,4 @@
-"""Sales can't be deleted, only refunded (sale-service core/refunds.py).
+"""Sales can't be changed or deleted, only refunded (sale-service core/refunds.py).
 Synthetic companies on the throwaway local database; products are faked.
 
     python security_tests/run.py sale-service
@@ -132,6 +132,21 @@ def test_a_sale_is_refunded_not_deleted(client):
     assert client.put(f"/sales/{ref}", headers=h, json={"notes": "x"}).status_code == 409
     assert refund(client, h, ref).status_code == 400
     assert client.delete(f"/sales/{ref}", headers=h).status_code == 409
+
+
+def test_a_recorded_sale_is_never_changed(client):
+    as_ = shop()
+    h, pid = as_(), product()
+    s = sell(client, h, pid, 3)
+    before = get(client, h, f"/sales/{s['id']}")
+    for role in ("owner", "admin", "manager", "cashier"):
+        for body in ({"quantity": 1}, {"unit_price": 1}, {"notes": "x"}, {"payment_method": "debt"}):
+            r = client.put(f"/sales/{s['id']}", headers=as_(role), json=body)
+            assert r.status_code == 409 and "Refund" in r.json()["detail"]
+    assert get(client, h, f"/sales/{s['id']}") == before
+    assert PRODUCTS[pid]["quantity"] == 7
+    # Another company doesn't even learn that the sale exists.
+    assert client.put(f"/sales/{s['id']}", headers=shop()(), json={"quantity": 1}).status_code == 404
 
 
 def test_bad_refunds_are_refused(client):

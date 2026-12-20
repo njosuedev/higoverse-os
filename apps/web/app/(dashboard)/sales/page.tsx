@@ -60,9 +60,8 @@ interface Debt {
   notes?: string; is_paid: boolean; sale_id?: string; created_at?: string;
 }
 
-type ModalMode = "create" | "edit";
 
-const EMPTY_FORM = { product_id: "", customer_id: "", quantity: "", unit_price: "", notes: "" };
+
 const PAGE_SIZES = [25, 50, 100, 250];
 const PAYMENT_METHODS: { value: PaymentMethod; labelKey: string; color: string }[] = [
   { value: "cash",   labelKey: "sales.pm_cash",   color: "bg-slate-100 text-slate-700 border-slate-200" },
@@ -167,12 +166,10 @@ function SaleManagementPage() {
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(25);
 
-  const [modalMode, setModalMode] = useState<ModalMode>("create");
   // The dashboard's "Record sale" button links here with ?new=1.
   const [showModal, setShowModal] = useState(false);
   const [submitting, setSubmitting] = useState(false);
-  const [editingId, setEditingId] = useState<string | null>(null);
-  // Recorded sales are never deleted: this one is being refunded.
+  // Recorded sales are never changed or deleted: this one is being refunded.
   const [refundSale, setRefundSale] = useState<Sale | null>(null);
   // The row whose print menu (Receipt / A4) is open, and where to show it:
   // pinned to the screen, so the table's scrolling box can't cut it off.
@@ -190,7 +187,6 @@ function SaleManagementPage() {
     return () => { document.removeEventListener("mousedown", close); document.removeEventListener("keydown", esc); window.removeEventListener("scroll", off, true); };
   }, [printMenu]);
 
-  const [form, setForm] = useState(EMPTY_FORM);
 
   const [lineItems, setLineItems] = useState<LineItem[]>([emptyLine()]);
   const [saleCustomer, setSaleCustomer] = useState("");
@@ -334,7 +330,7 @@ function SaleManagementPage() {
     setLineItems([emptyLine()]); setSaleCustomer(""); setSaleNotes("");
     setPaymentMethod("cash"); setAmountSent(""); setPaidNow(""); setPaidTouched(false); setDebtorName(""); setDebtorPhone("");
     setBuyerTried(false);
-    setEditingId(null); setModalMode("create"); setShowModal(true);
+    setShowModal(true);
   }
   // Dashboard "Record sale" and vehicle-card "Sell" links: /sales?new=1[&product=<id>]
   function handleDeepLink(params: URLSearchParams) {
@@ -384,17 +380,8 @@ function SaleManagementPage() {
       })
       .catch(() => {});
   }
-  function openEditModal(s: Sale) {
-    setForm({ product_id: s.product_id, customer_id: s.customer_id || "", quantity: String(s.quantity), unit_price: String(s.unit_price), notes: s.notes || "" });
-    setEditingId(s.id); setModalMode("edit"); setShowModal(true);
-    if (s.product_id && !products.some((p) => p.id === s.product_id)) {
-      itemRequest(`/products/${s.product_id}`)
-        .then((res) => { if (res?.data) rememberProduct(res.data); })
-        .catch(() => {});
-    }
-  }
   function closeModal() {
-    setShowModal(false); setForm(EMPTY_FORM); setEditingId(null);
+    setShowModal(false);
     setLineItems([emptyLine()]); setSaleCustomer(""); setSaleNotes("");
     setPaymentMethod("cash"); setAmountSent(""); setPaidNow(""); setPaidTouched(false); setDebtorName(""); setDebtorPhone("");
     setBuyerTried(false);
@@ -434,30 +421,7 @@ function SaleManagementPage() {
     setLineItems((prev) => prev.map((l) => l.id === id ? { ...l, unit_price: Math.max(0, price) } : l));
   }
 
-  function onProductChange(product: PickerProduct) {
-    rememberProduct(product);
-    setForm((f) => ({ ...f, product_id: product.id, unit_price: String(product.selling_price) }));
-  }
-
   async function submitForm() {
-    if (modalMode === "edit" && editingId) {
-      if (!form.product_id || !form.quantity || !form.unit_price) {
-        notify(t("sales.sale_fields_required")); return;
-      }
-      const payload = {
-        product_id: form.product_id, customer_id: form.customer_id || undefined,
-        quantity: Number(form.quantity), unit_price: Number(form.unit_price),
-        notes: form.notes.trim() || undefined,
-      };
-      try {
-        setSubmitting(true);
-        await saleRequest(`/sales/${editingId}`, { method: "PUT", body: JSON.stringify(payload) });
-        closeModal(); await loadData(true);
-      } catch (err: unknown) { notify(apiDetail(err) || (err instanceof Error ? err.message : t("common.error"))); }
-      finally { setSubmitting(false); }
-      return;
-    }
-
     const validLines = lineItems.filter((l) => l.product_id && l.quantity > 0 && l.unit_price >= 0);
     if (ebmCfg?.enabled) {
       const st = await ebmApi.status().then((r) => r.data).catch(() => ({ ok: false, reason: null }));
@@ -492,13 +456,6 @@ function SaleManagementPage() {
       if (errors.length > 0) notify(`${t("sales.some_items_failed")}\n${errors.join("\n")}`);
       await loadData(true);
     } finally { setSubmitting(false); }
-  }
-
-  /** The server's own reason in an API error ("Sale API error: 409 {detail}"). */
-  function apiDetail(err: unknown): string {
-    const m = err instanceof Error ? err.message : "";
-    try { const d = JSON.parse(m.slice(m.indexOf("{"))).detail; if (typeof d === "string") return d; } catch { /* not JSON */ }
-    return "";
   }
 
   function rememberEbm(inv: EbmInvoice) {
@@ -816,7 +773,7 @@ function SaleManagementPage() {
   const carRemaining = Math.max(0, createGrandTotal - carPaid);
 
   const totalPages = Math.ceil(salesTotal / pageSize);
-  const selectedProduct = products.find((p) => p.id === form.product_id);
+
   const hasDateFilter = dateFrom || dateTo;
 
   const inputCls = "border border-slate-200 text-gray-800 placeholder:text-gray-400 rounded-lg px-3 py-2 w-full text-sm focus:outline-none focus:ring-2 focus:ring-[#0a66c2]/30 focus:border-[#0a66c2] transition";
@@ -1175,14 +1132,8 @@ function SaleManagementPage() {
                               <Lock size={14} />
                             </span>
                           );
-                          // A refunded sale stays as it was sold.
+                          // A recorded sale is never changed or deleted, only refunded.
                           return <>
-                            {!s.refund_of && !s.refunded_quantity && (
-                              <button onClick={() => openEditModal(s)} title={t("common.edit")} aria-label={t("common.edit")}
-                                className="p-1.5 rounded-lg bg-[#EBF2FD] hover:bg-[#D5E8FB] text-[#0a66c2] transition">
-                                <Pencil size={14} />
-                              </button>
-                            )}
                             {mayRefund && leftToRefund(s) > 0 && (
                               <button onClick={() => setRefundSale(s)} title={t("refund.title")} aria-label={t("refund.title")}
                                 className="p-1.5 rounded-lg text-slate-500 hover:bg-red-50 hover:text-red-600 transition">
@@ -1343,7 +1294,7 @@ function SaleManagementPage() {
         </div>
 
         {/* CREATE MODAL */}
-        {showModal && modalMode === "create" && (
+        {showModal && (
           <div className="fixed inset-0 bg-black/40 backdrop-blur-sm flex items-center justify-center z-50 p-4">
             <div className="bg-white rounded-2xl w-full max-w-2xl shadow-2xl flex flex-col max-h-[90dvh]"
               onKeyDown={(e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && !submitting) { e.preventDefault(); submitForm(); } }}>
@@ -1610,72 +1561,6 @@ function SaleManagementPage() {
                     {submitting ? t("common.saving") : `${t("sales.add")}${createGrandTotal > 0 ? ` · ${createGrandTotal.toLocaleString()} ${currency}` : ""}`}
                   </button>
                 </div>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {/* EDIT MODAL */}
-        {showModal && modalMode === "edit" && (
-          <div className="fixed inset-0 bg-black/40 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-            <div className="bg-white rounded-2xl w-full max-w-xl shadow-2xl max-h-[90dvh] flex flex-col">
-              <div className="flex justify-between items-center px-4 sm:px-6 py-4 border-b border-slate-100 shrink-0">
-                <h2 className="text-base font-semibold text-slate-800">{t("sales.edit_title")}</h2>
-                <button onClick={closeModal} className="p-2 rounded-lg hover:bg-slate-100 text-slate-400 transition"><X size={17} /></button>
-              </div>
-              <div className="px-4 sm:px-6 py-4 sm:py-5 grid md:grid-cols-2 gap-4 overflow-y-auto flex-1">
-                <div className="md:col-span-2">
-                  <label className="block text-xs font-medium text-gray-600 mb-1">{t("sales.product")} <span className="text-red-400">*</span></label>
-                  <ProductPicker selected={selectedProduct} onSelect={onProductChange} disableOutOfStock rentedUntil={isCar ? rentedCars : undefined} />
-                  {selectedProduct && (
-                    <div className="mt-1.5 flex gap-3 text-xs text-slate-500">
-                      {fin && selectedProduct.cost_price != null && <span>{t("items.cost_price")}: <span className="font-medium text-slate-700">{selectedProduct.cost_price.toLocaleString()}</span></span>}
-                      <span>{t("items.selling_price")}: <span className="font-medium text-slate-900">{selectedProduct.selling_price.toLocaleString()}</span></span>
-                      <span className={`font-medium ${selectedProduct.quantity <= lowStock ? "text-amber-600" : "text-slate-700"}`}>{t("items.col_qty")}: {selectedProduct.quantity}</span>
-                    </div>
-                  )}
-                </div>
-                <div className="md:col-span-2">
-                  <label className="block text-xs font-medium text-gray-600 mb-1">{t("sales.customer")}</label>
-                  <select className={inputCls} value={form.customer_id} onChange={(e) => setForm({ ...form, customer_id: e.target.value })}>
-                    <option value="">-</option>
-                    {customers.map((c) => <option key={c.id} value={c.id}>{c.name}{c.phone ? ` · ${c.phone}` : ""}</option>)}
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-xs font-medium text-gray-600 mb-1">{t("sales.quantity")} <span className="text-red-400">*</span></label>
-                  <AmountInput min="1" max={selectedProduct?.quantity} className={inputCls} placeholder="0"
-                    value={form.quantity} onChange={(e) => setForm({ ...form, quantity: e.target.value })} />
-                </div>
-                <div>
-                  <label className="block text-xs font-medium text-gray-600 mb-1">{t("sales.unit_price")} <span className="text-red-400">*</span></label>
-                  <AmountInput min="0" className={inputCls} placeholder="0"
-                    value={form.unit_price} onChange={(e) => setForm({ ...form, unit_price: e.target.value })} />
-                </div>
-                {form.product_id && form.quantity && form.unit_price && (
-                  <div className="md:col-span-2 bg-slate-50 rounded-lg px-3 py-2 flex gap-6 text-sm">
-                    <div><p className="text-xs text-gray-400">{t("common.total")}</p><p className="font-bold text-slate-800">{(Number(form.quantity) * Number(form.unit_price)).toLocaleString()}</p></div>
-                    {prof && selectedProduct && selectedProduct.cost_price != null && (
-                      <div><p className="text-xs text-gray-400">{t("sales.col_profit")}</p>
-                        <p className={`font-bold ${(Number(form.unit_price) - selectedProduct.cost_price) * Number(form.quantity) >= 0 ? "text-slate-900" : "text-red-600"}`}>
-                          {((Number(form.unit_price) - selectedProduct.cost_price) * Number(form.quantity)).toLocaleString()}
-                        </p>
-                      </div>
-                    )}
-                  </div>
-                )}
-                <div className="md:col-span-2">
-                  <label className="block text-xs font-medium text-gray-600 mb-1">{t("common.notes")}</label>
-                  <input className={inputCls} placeholder="..."
-                    value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} />
-                </div>
-              </div>
-              <div className="flex justify-end gap-2.5 px-4 sm:px-6 py-4 border-t border-slate-100 shrink-0">
-                <button onClick={closeModal} className="px-4 py-2 rounded-lg border border-slate-200 text-slate-600 text-sm font-medium hover:bg-slate-50 transition">{t("common.cancel")}</button>
-                <button onClick={submitForm} disabled={submitting}
-                  className="px-5 py-2 rounded-lg text-white text-sm font-semibold transition disabled:opacity-60 hover:opacity-90" style={{ background: "#0a66c2" }}>
-                  {submitting ? t("common.saving") : t("common.save")}
-                </button>
               </div>
             </div>
           </div>

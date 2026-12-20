@@ -104,7 +104,7 @@ Future<void> showSaleSheet(BuildContext context, Map<String, dynamic> sale) {
         const SizedBox(height: 4),
         Text('${sale['notes']}'),
       ],
-      // Shops: the receipt, and fix a sale (as on the website).
+      // Shops: the receipt.
       if (!s.isCar && sale['id'] != null && !isRefund(sale)) ...[
         const SizedBox(height: 16),
         OutlinedButton.icon(
@@ -114,18 +114,8 @@ Future<void> showSaleSheet(BuildContext context, Map<String, dynamic> sale) {
           icon: const Icon(Icons.receipt_long_outlined),
           label: Text(t('m.receipt')),
         ),
-        if (!touchedByRefund(sale)) ...[
-          const SizedBox(height: 10),
-          FilledButton.icon(
-            onPressed: () async {
-              if (await editSale(context, sale) && context.mounted) Navigator.pop(context);
-            },
-            icon: const Icon(Icons.edit_outlined),
-            label: Text(t('app.edit')),
-          ),
-        ],
       ],
-      // A sale is never deleted: it is refunded.
+      // A recorded sale is never changed or deleted: it is refunded.
       if (sale['id'] != null && mayRefund(s) && leftToRefund(sale) > 0) ...[
         const SizedBox(height: 10),
         OutlinedButton.icon(
