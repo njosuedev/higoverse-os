@@ -54,19 +54,31 @@ function label(table: HTMLTableElement) {
   }
 }
 
+/** Too wide for its box on a computer: .hgv-fit lets its text wrap. */
+function fit(table: HTMLTableElement) {
+  const box = table.parentElement;
+  if (!box || box.clientWidth === 0) return;
+  if (window.innerWidth < 640) { table.classList.remove("hgv-fit"); return; }
+  if (!table.classList.contains("hgv-fit") && box.scrollWidth > box.clientWidth + 1) table.classList.add("hgv-fit");
+}
+
 export default function TableCards() {
   useEffect(() => {
     let frame = 0;
     const run = () => {
       frame = 0;
       document.querySelectorAll<HTMLTableElement>(TABLES).forEach(label);
+      document.querySelectorAll<HTMLTableElement>(".overflow-x-auto > table").forEach(fit);
     };
     const soon = () => { if (!frame) frame = requestAnimationFrame(run); };
     run();
     // Rows come and go as data loads, pages change and filters apply.
     const watch = new MutationObserver(soon);
     watch.observe(document.body, { childList: true, subtree: true, characterData: true });
-    return () => { watch.disconnect(); if (frame) cancelAnimationFrame(frame); };
+    // A wider window may fit a table again: measure afresh.
+    const resized = () => { document.querySelectorAll(".hgv-fit").forEach((t) => t.classList.remove("hgv-fit")); soon(); };
+    window.addEventListener("resize", resized);
+    return () => { watch.disconnect(); window.removeEventListener("resize", resized); if (frame) cancelAnimationFrame(frame); };
   }, []);
   return null;
 }

@@ -189,7 +189,7 @@ function PosPanel() {
 
   return (
     <aside aria-label={t("pos.title")}
-      className={`hgv-pos hgv-no-print fixed bottom-0 right-0 top-[calc(52px+env(safe-area-inset-top))] z-30 w-[300px] flex-col border-l border-border bg-paper 2xl:flex 2xl:shadow-none ${open ? "flex shadow-2xl" : "hidden"}`}>
+      className={`hgv-pos hgv-no-print fixed bottom-0 right-0 top-[calc(52px+env(safe-area-inset-top))] z-30 w-[272px] flex-col border-l border-border bg-paper 2xl:flex 2xl:shadow-none ${open ? "flex shadow-2xl" : "hidden"}`}>
       <div className="flex items-center gap-2 border-b border-border px-3 py-2">
         <ShoppingCart size={14} className="text-ink" />
         <h2 className="min-w-0 flex-1 truncate text-sm font-semibold text-text">{t("pos.title")}</h2>

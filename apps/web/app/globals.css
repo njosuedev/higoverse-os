@@ -534,7 +534,8 @@ select:-webkit-autofill {
 /* ── SIDEBAR (tablets and computers) ────────────────────────────
    From 768px the signed-in app's menu runs down the left side, under the
    top bar (DashboardHeader, .hgv-aside): 92px of icons with their names
-   under them on tablets, 232px with the names beside them from 1024px.
+   under them on tablets, 200px with the names beside them from 1024px
+   (slim, so tables have the room).
    Pages move right by its width; things pinned along the bottom (the
    Settings save bar) start after it via --hgv-aside. */
 .hgv-aside { display: none; }
@@ -555,12 +556,12 @@ select:-webkit-autofill {
   body:has(.hgv-aside) { --hgv-aside: 92px; padding-left: var(--hgv-aside); }
 }
 @media (min-width: 1024px) {
-  body:has(.hgv-aside) { --hgv-aside: 232px; }
+  body:has(.hgv-aside) { --hgv-aside: 200px; }
 }
 /* The point of sale panel (PosPanel, .hgv-pos): always open on the right of
    wide screens, where pages leave it its width; over the page below that. */
 @media (min-width: 1536px) {
-  body:has(.hgv-pos) { --hgv-pos: 300px; padding-right: var(--hgv-pos); }
+  body:has(.hgv-pos) { --hgv-pos: 272px; padding-right: var(--hgv-pos); }
 }
 
 /* ── TABLES AS CARDS (phones) ───────────────────────────────────
@@ -743,6 +744,17 @@ html[data-smart] table :is(th, td) { text-align: left !important; }
 html[data-smart] table td > .flex:not(.flex-col),
 html[data-smart] table th > .flex:not(.flex-col) { justify-content: flex-start !important; }
 html[data-smart] table :is(th, td) > :is(button, .ml-auto, .mx-auto) { margin-left: 0 !important; margin-right: 0 !important; }
+
+/* A table too wide for its box (TableCards marks it .hgv-fit): its text
+   wraps instead, so it fits without scrolling sideways. */
+@media (min-width: 640px) {
+  /* Headings and text wrap; a cell kept on one line on purpose (dates) stays so. */
+  table.hgv-fit th, table.hgv-fit td:not(.whitespace-nowrap),
+  table.hgv-fit :is(th, td) [class*="whitespace-nowrap"] { white-space: normal !important; }
+  table.hgv-fit .truncate { overflow: visible; white-space: normal; text-overflow: clip; overflow-wrap: anywhere; }
+  /* Figures, badges and buttons never break. */
+  table.hgv-fit td :is(button, .inline-flex, .rounded, .rounded-full, .tabular-nums) { white-space: nowrap !important; overflow-wrap: normal; }
+}
 
 /* ── NO ZOOM ON TAP (iPhone) ────────────────────────────────────
    iOS Safari zooms the whole page into any field whose text is under

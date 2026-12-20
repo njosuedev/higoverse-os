@@ -69,7 +69,7 @@ export function PosSkeleton() {
   const { t } = useLanguage();
   return (
     <aside aria-hidden="true"
-      className="hgv-pos hgv-no-print fixed bottom-0 right-0 top-[calc(52px+env(safe-area-inset-top))] z-30 hidden w-[300px] flex-col border-l border-border bg-paper 2xl:flex">
+      className="hgv-pos hgv-no-print fixed bottom-0 right-0 top-[calc(52px+env(safe-area-inset-top))] z-30 hidden w-[272px] flex-col border-l border-border bg-paper 2xl:flex">
       <div className="flex items-center gap-2 border-b border-border px-3 py-2">
         <ShoppingCart size={14} className="text-text-faint" />
         <p className="text-sm font-semibold text-text-faint">{t("pos.title")}</p>
