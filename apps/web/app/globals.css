@@ -629,6 +629,25 @@ select:-webkit-autofill {
   .min-h-screen { min-height: calc(100vh / 0.9); }
 }
 
+/* ── COMPACT FOR ACCOUNTANTS ────────────────────────────────────
+   CompactView marks the page for an accountant: on computers, tables, stat
+   cards, filters and the sidebar take the Ledger's size (12px text, slim
+   rows). Dialogs keep their size, so typing stays comfortable. */
+@media (pointer: fine) and (min-width: 1024px) {
+  html[data-compact] :is(.text-sm, .text-base):not(:is(.fixed.inset-0, [role="dialog"]) *) { font-size: 12px; line-height: 1.33; }
+  html[data-compact] :is(.text-xl, .text-2xl):not(:is(.fixed.inset-0, [role="dialog"]) *) { font-size: 14px; line-height: 1.3; }
+  html[data-compact] :is(.text-\[15px\], .text-\[14\.5px\]):not(:is(.fixed.inset-0, [role="dialog"]) *) { font-size: 13px; }
+  html[data-compact] .overflow-x-auto > table :is(th, td) { padding: 4px 6px; }
+  html[data-compact] .p-5:not(:is(.fixed.inset-0, [role="dialog"]), :is(.fixed.inset-0, [role="dialog"]) *) { padding: 12px; }
+  html[data-compact] input.py-2\.5:not(:is(.fixed.inset-0, [role="dialog"]) *) { padding-block: 5px; }
+  html[data-compact] button.w-9.h-9 { width: 26px; height: 26px; }
+  html[data-compact] .hgv-search,
+  html[data-compact] .hgv-filter { padding: 4px 12px; }
+  html[data-compact] :is(.hgv-search-input, .hgv-filter select) { font-size: 12px; }
+  html[data-compact] .hgv-aside a { height: 32px; gap: 10px; font-size: 13px; }
+  html[data-compact] .hgv-aside a svg { width: 16px; height: 16px; }
+}
+
 /* ── NO ZOOM ON TAP (iPhone) ────────────────────────────────────
    iOS Safari zooms the whole page into any field whose text is under
    16px and leaves it zoomed. On touch screens fields use 16px. */

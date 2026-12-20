@@ -3,6 +3,7 @@ import AuthGuard from "@/app/components/AuthGuard";
 import HeartbeatManager from "@/app/components/dashboard/HeartbeatManager";
 import ClientProviders from "@/app/components/dashboard/ClientProviders";
 import DashboardHeader from "@/app/components/dashboard/DashboardHeader";
+import CompactView from "@/app/components/dashboard/CompactView";
 import TableCards from "@/app/components/dashboard/TableCards";
 import PosDock from "@/app/components/dashboard/PosPanel";
 import ExpensesOnlyGuard from "@/app/components/dashboard/ExpensesOnlyGuard";
@@ -29,6 +30,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
         <ActivityTracker />
         <NoAutofill />
         <TableCards />
+        <CompactView />
         <DashboardHeader />
         <ExpensesOnlyGuard>{children}</ExpensesOnlyGuard>
         <PosDock />

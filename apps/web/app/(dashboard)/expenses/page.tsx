@@ -213,6 +213,8 @@ export default function ExpenseManagementPage() {
   // A car company's accountant only views the book: no adding, editing,
   // deleting, importing, attaching receipts or moving to Income.
   const viewOnly = useExpensesOnly();
+  // An accountant reads the book one slim line per expense (CompactView).
+  const slim = user?.role === "accountant";
   // The car accountant never sees salaries (the server leaves them out too).
   const shownCategories = viewOnly ? ALL_CATEGORIES.filter((c) => c !== "salaries") : ALL_CATEGORIES;
   const canCorrect = CORRECTION_ROLES.has(user?.role ?? "") && !viewOnly;
@@ -1145,7 +1147,7 @@ export default function ExpenseManagementPage() {
           </div>
         </div>
       )}
-      <div className="max-w-7xl mx-auto px-3 sm:px-5 py-3 sm:py-4">
+      <div className={`${slim ? "max-w-[1480px] py-2" : "max-w-7xl py-3 sm:py-4"} mx-auto px-3 sm:px-5`}>
 
         {/* ── HEADER ─────────────────────────────────────────── */}
         <div className="hgv-surface relative rounded-xl mb-2 overflow-hidden">
@@ -1395,31 +1397,32 @@ export default function ExpenseManagementPage() {
                       <td className="px-2.5 py-1 whitespace-nowrap">
                         {d ? (
                           <div>
-                            <p className="text-xs font-medium text-slate-700 leading-tight">{toDateStr(d)}</p>
+                            <p className="text-xs font-medium text-slate-700 leading-tight" title={e.created_at ? new Date(e.created_at).toLocaleString() : undefined}>{toDateStr(d)}</p>
                             {/* expense_date holds only the day; the time is when the record was made. */}
                             {e.created_at && (
-                              <p className="text-[11px] text-slate-400 leading-tight">{new Date(e.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</p>
+                              <p className={`text-[11px] text-slate-400 leading-tight ${slim ? "sm:hidden" : ""}`}>{new Date(e.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</p>
                             )}
                           </div>
                         ) : <span className="text-slate-300 text-xs">-</span>}
                       </td>
-                      <td className="px-2.5 py-1">
-                        <p className="font-semibold text-slate-800 text-xs leading-tight">{e.title}
+                      <td className={`px-2.5 py-1 ${slim ? "sm:whitespace-nowrap" : ""}`}>
+                        <p className={`font-semibold text-slate-800 text-xs leading-tight ${slim ? "sm:inline" : ""}`}>
+                          <span title={e.title} className={slim ? "sm:inline-block sm:max-w-[13rem] sm:truncate sm:align-bottom 2xl:max-w-[21rem]" : ""}>{e.title}</span>
                           {isCar && e.scope === "abroad" && <span className="ml-1 inline-flex rounded bg-indigo-50 border border-indigo-200 px-1 text-[10px] font-semibold text-indigo-700 align-middle">{t("scope.abroad_short")}</span>}
                           {isCar && isNoEbm(e) && <span title={t("rra.tag_hint")} className={`ml-1 inline-flex rounded border px-1 text-[10px] font-semibold align-middle ${e.has_proof ? "bg-amber-50 border-amber-200 text-amber-800" : "bg-red-50 border-red-200 text-red-700"}`}>{t("rra.tag")}{!e.has_proof && " !"}</span>}
                           {e.corrected && <span title={t("move.corrected_tag_hint")} className="ml-1 inline-flex rounded bg-amber-50 border border-amber-200 px-1 text-[10px] font-semibold text-amber-700 align-middle">{t("move.corrected_tag")}</span>}
                         </p>
-                        <p className="text-[11px] text-slate-400 font-mono leading-tight" title={t("rra.internal_ref")}>{e.voucher_no || e.id.slice(0, 8)}</p>
+                        <p className={`text-[11px] text-slate-400 font-mono leading-tight ${slim ? "sm:ml-1.5 sm:inline" : ""}`} title={t("rra.internal_ref")}>{e.voucher_no || e.id.slice(0, 8)}</p>
                       </td>
                       <td className="px-2.5 py-1">
                         <span className={`inline-flex items-center px-1.5 py-0.5 rounded-full text-[11px] font-semibold ${colors.badge}`}>
                           {t(`expenses.cat.${e.category}`)}
                         </span>
                       </td>
-                      <td className="px-2.5 py-1 font-bold tabular-nums text-xs" style={{ color: isIn(e) ? "#057642" : "#0a66c2" }}>
+                      <td className={`px-2.5 py-1 font-bold tabular-nums text-xs ${slim ? "whitespace-nowrap" : ""}`} style={{ color: isIn(e) ? "#057642" : "#0a66c2" }}>
                         {isIn(e) ? "+" : ""}{Number(e.amount).toLocaleString()}
-                        {originalAmount(e) && <span className="block text-[10px] font-semibold leading-tight text-slate-500" title={`1 ${e.currency} = ${e.exchange_rate} RWF`}>{originalAmount(e)}</span>}
-                        {isIn(e) && <span className="block text-[10px] font-semibold leading-tight">{t("expenses.money_in")}</span>}
+                        {originalAmount(e) && <span className={`text-[10px] font-semibold leading-tight text-slate-500 ${slim ? "ml-1" : "block"}`} title={`1 ${e.currency} = ${e.exchange_rate} RWF`}>{originalAmount(e)}</span>}
+                        {isIn(e) && <span className={`text-[10px] font-semibold leading-tight ${slim ? "ml-1" : "block"}`}>{t("expenses.money_in")}</span>}
                       </td>
                       {/* Proof: the supporting document, beside the amount */}
                       <td className="px-2.5 py-1">
@@ -1463,7 +1466,7 @@ export default function ExpenseManagementPage() {
                       <td className="px-2.5 py-1 text-[11px] text-slate-600 whitespace-nowrap">
                         {e.receiver_phone || <span className="text-slate-300">-</span>}
                       </td>
-                      <td className="px-2.5 py-1 text-slate-500 text-[11px] max-w-[160px] truncate">
+                      <td className="px-2.5 py-1 text-slate-500 text-[11px] max-w-[160px] truncate" title={e.notes || undefined}>
                         {e.notes || <span className="text-slate-300 italic">-</span>}
                       </td>
                       <td className="px-2.5 py-1">
