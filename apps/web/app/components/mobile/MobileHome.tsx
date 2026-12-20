@@ -274,7 +274,7 @@ function Overview({ d, t, lang, fin, fmt, day, setDay }: {
   const weekTotal = bars.reduce((a, b) => a + b.value, 0);
   return (
     <Card>
-      <div className="px-3 pb-2 pt-2.5">
+      <div className="hgv-fill px-3 pb-2.5 pt-2.5">
         <div className="flex items-center">
           <span className="text-[12px] font-bold text-text-muted">{t("dash.today")}</span>
           <span className="ml-auto">{delta != null && Math.abs(delta) >= 0.05 && <DeltaChip delta={delta} suffix={t("dash.vs_yesterday")} />}</span>
@@ -283,7 +283,8 @@ function Overview({ d, t, lang, fin, fmt, day, setDay }: {
         <p className="text-[12px] text-text-faint">
           {tf(t, "dash.today_detail", { n: groupDigits(num(d.today.sales_count)), items: groupDigits(num(d.today.items_sold)) })}
         </p>
-        <div className="my-2.5 border-t border-border" />
+      </div>
+      <div className="border-t border-border px-3 pb-2 pt-2.5">
         <div className="flex items-baseline gap-1.5">
           <span className="text-[13px] font-extrabold text-text">{t("dash.this_week")}</span>
           <span className="min-w-0 truncate text-[12px] font-semibold text-text-muted">
@@ -314,7 +315,7 @@ function StatusTile({ label, value, text, icon, tone, href }: {
   const alert = (tone === "warning" || tone === "danger") && (value ?? 0) > 0;
   return (
     <div className="min-w-0 flex-1 px-[3px]">
-      <Card href={href}>
+      <Card href={href} className={`hgv-fill ${alert ? "hgv-warn" : ""}`}>
         <div className="pb-[9px] pl-2.5 pr-2 pt-2.5">
           <span className="flex h-[26px] w-[26px] items-center justify-center rounded-full"
             style={{ color: alert ? color : "var(--color-text-muted)", backgroundColor: alert ? `color-mix(in srgb, ${color} 13%, transparent)` : "var(--color-paper-dim)" }}>

@@ -695,6 +695,15 @@ html[data-smart] .hgv-card-bone { min-height: 84px; border-radius: 8px; }
 html[data-smart] main .hgv-surface,
 html[data-smart] .hgv-surface:not([role="dialog"], .fixed *),
 html[data-smart] .hgv-rows { border-color: transparent; border-radius: 8px; box-shadow: none; }
+/* Every other white box of a page (not one inside another, nor a menu or a
+   pop-up). Dark keeps the thin line: its boxes are the page's colour. */
+html[data-smart]:not([data-theme="dark"]) :is(div, section, a):is(.rounded-xl, .rounded-data).border.bg-white:not(.bg-white *, .hgv-surface *, header *, aside *, .fixed, .fixed *, .absolute, [role="dialog"], [role="menu"]) { border-color: transparent; }
+
+/* The phone screens' own cards, filled with the same colours. */
+html[data-smart] .hgv-fill { border-color: transparent; background: linear-gradient(100deg, #0055bd, #1473e6 70%, #5ea3f3) !important; }
+html[data-smart] .hgv-fill.hgv-warn { background: linear-gradient(100deg, #bd4400, #d95600 75%, #f0934f) !important; }
+html[data-smart] .hgv-fill :is(p, span, svg) { color: #ffffff !important; }
+html[data-smart] .hgv-fill span:has(> svg), html[data-smart] .hgv-fill .rounded-full { background-color: rgb(255 255 255 / 0.2) !important; }
 
 @media (min-width: 640px) {
   :is(.hgv-grid, html[data-smart] .hgv-rows) table { border-collapse: collapse; }

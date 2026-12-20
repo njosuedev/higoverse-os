@@ -161,7 +161,7 @@ export default function MobileSales({ proforma: startProforma = false }: { profo
 
 function Figure({ label, icon, value }: { label: string; icon: React.ReactNode; value: string | null }) {
   return (
-    <div className="min-w-0 flex-1 rounded-xl border border-border bg-white p-3.5">
+    <div className="hgv-fill min-w-0 flex-1 rounded-xl border border-border bg-white p-3.5">
       <div className="flex items-center">
         <span className="min-w-0 flex-1 truncate text-[12px] font-bold uppercase tracking-wide text-text-muted">{label}</span>
         <span className="text-ink">{icon}</span>

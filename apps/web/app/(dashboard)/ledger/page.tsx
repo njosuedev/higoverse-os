@@ -20,6 +20,7 @@ import {
   ACCOUNTS, accountName, exportLedgerExcel, exportLedgerPdf, generalLedger, loadLedger, trialBalance,
   type AccountType, type LedgerLine,
 } from "@/lib/ledger";
+import { SMART_PANEL, SMART_TITLE } from "@/app/components/dashboard/SmartCard";
 
 const pad = (n: number) => String(n).padStart(2, "0");
 const ymd = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -141,7 +142,9 @@ export default function LedgerPage() {
         {loading ? (
           <LedgerRows />
         ) : view === "gl" ? (
-          <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
+          <div className={SMART_PANEL}>
+            <h2 className={`mb-2 ${SMART_TITLE}`}>{account ? accountName(account, lang) : t("ledger.general_ledger")}</h2>
+            <div className="overflow-x-auto">
             <table className="w-full min-w-[980px] text-xs text-slate-700">
               <thead className="border-b border-slate-200 bg-slate-50">
                 <tr>
@@ -195,9 +198,12 @@ export default function LedgerPage() {
                 </tbody>
               ))}
             </table>
+            </div>
           </div>
         ) : (
-          <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
+          <div className={SMART_PANEL}>
+            <h2 className={`mb-2 ${SMART_TITLE}`}>{t("ledger.trial_balance")}</h2>
+            <div className="overflow-x-auto">
             <table className="w-full min-w-[560px] text-xs text-slate-700">
               <thead className="border-b border-slate-200 bg-slate-50">
                 <tr>
@@ -226,6 +232,7 @@ export default function LedgerPage() {
                 </tr>
               </tfoot>
             </table>
+            </div>
             <p className={`border-t border-slate-100 px-3 py-2 text-[11px] ${tb.debit === tb.credit ? "text-emerald-700" : "text-red-700"}`}>
               {tb.debit === tb.credit ? t("ledger.balanced") : t("ledger.unbalanced")}
             </p>

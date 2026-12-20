@@ -10,6 +10,7 @@ import { currencyForm, currencyPayload, isForeign, originalAmount, rememberRate,
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { ArrowRightLeft, Download, FileSpreadsheet, FileText, Paperclip, Pencil, Plus, RefreshCw, Search, Trash2, TrendingUp, Upload, X, History } from "lucide-react";
+import { SMART_PANEL, SMART_TITLE } from "@/app/components/dashboard/SmartCard";
 import { IncomeFigures, IncomeRows } from "@/app/components/dashboard/PageSkeletons";
 import { exportIncomeExpensePdf } from "@/lib/statement-pdf";
 import { downloadIncomeTemplate, exportIncomeExcel, exportIncomePdf, importIncomeFile } from "@/lib/income-files";
@@ -293,7 +294,8 @@ export default function IncomePage() {
         )}
 
         {/* List */}
-        <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
+        <div className={`${SMART_PANEL} hgv-grid-actions`}>
+          <h2 className={`mb-2 ${SMART_TITLE}`}>{source ? t(`income.src_${source}`) : t("income.title")}</h2>
           {loading && rows.length === 0 ? (
             <IncomeRows />
           ) : rows.length === 0 ? (
@@ -305,31 +307,42 @@ export default function IncomePage() {
               </button>
             </div>
           ) : (
-            <div className="divide-y divide-slate-100">
-              {rows.map((i) => (
-                <div key={i.id} className="flex items-center gap-3 px-4 py-2.5 hover:bg-slate-50 compact:px-3 compact:py-1">
-                  <div className="w-20 shrink-0 text-xs text-slate-500 tabular-nums">{(i.income_date || "").slice(0, 10)}</div>
-                  <div className="min-w-0 flex-1 compact:flex compact:items-baseline compact:gap-2">
-                    <p className="text-sm font-semibold text-slate-800 truncate">{i.title}
-                      {isCar && i.scope === "abroad" && <span className="ml-1.5 inline-flex rounded bg-indigo-50 border border-indigo-200 px-1 text-[10px] font-semibold text-indigo-700 align-middle">{t("scope.abroad_short")}</span>}
-                      {i.corrected && <span title={t("move.corrected_tag_hint")} className="ml-1.5 inline-flex rounded bg-amber-50 border border-amber-200 px-1 text-[10px] font-semibold text-amber-700 align-middle">{t("move.corrected_tag")}</span>}
-                    </p>
-                    <p className="text-xs text-slate-500 truncate">
-                      {[t(`income.src_${i.source}`), i.payer, methodLabel(i.payment_method), i.reference].filter(Boolean).join(" · ")}
-                    </p>
-                  </div>
-                  <div className="text-right compact:flex compact:flex-row-reverse compact:items-baseline compact:gap-1.5">
-                    <p className="text-sm font-bold tabular-nums text-[#0a66c2]">+{money(i.amount)}</p>
-                    {originalAmount(i) && <p className="text-[10px] font-semibold text-slate-500 tabular-nums" title={`1 ${i.currency} = ${i.exchange_rate} RWF`}>{originalAmount(i)}</p>}
-                  </div>
-                  <div className="flex gap-1">
-                    {i.has_proof && <button onClick={() => void showProof(i)} title={t("income.proof")} className="w-8 h-8 compact:w-6 compact:h-6 rounded-lg border border-slate-200 flex items-center justify-center text-slate-600 hover:text-blue-600"><Paperclip size={13} /></button>}
-                    {canCorrect && <button onClick={() => setMoving({ i, category: "other", method: asExpenseMethod(i.payment_method), reason: "" })} title={t("move.to_expenses")} className="w-8 h-8 compact:w-6 compact:h-6 rounded-lg border border-slate-200 flex items-center justify-center text-slate-600 hover:text-[#0a66c2]"><ArrowRightLeft size={13} /></button>}
-                    <button onClick={() => openEdit(i)} title={t("common.edit")} className="w-8 h-8 compact:w-6 compact:h-6 rounded-lg border border-slate-200 flex items-center justify-center text-slate-600 hover:text-blue-600"><Pencil size={13} /></button>
-                    <button onClick={() => void remove(i)} title={t("common.delete")} className="w-8 h-8 compact:w-6 compact:h-6 rounded-lg border border-slate-200 flex items-center justify-center text-slate-600 hover:text-red-600"><Trash2 size={13} /></button>
-                  </div>
-                </div>
-              ))}
+            <div className="overflow-x-auto">
+              <table className="w-full text-xs text-slate-700">
+                <thead className="bg-slate-50 text-slate-500">
+                  <tr>
+                    {[t("common.date"), t("income.what"), t("income.amount"), t("income.source"), t("income.payer"), t("income.method"), t("income.reference"), ""].map((h, k) => (
+                      <th key={k} data-primary={k === 1 ? "" : undefined} className="whitespace-nowrap px-2.5 py-2 text-[11px] font-bold uppercase tracking-wide">{h}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.map((i) => (
+                    <tr key={i.id} className="hover:bg-slate-50">
+                      <td className="whitespace-nowrap px-2.5 py-1.5 tabular-nums">{(i.income_date || "").slice(0, 10)}</td>
+                      <td className="px-2.5 py-1.5 font-semibold text-slate-800">{i.title}
+                        {isCar && i.scope === "abroad" && <span className="ml-1.5 inline-flex rounded bg-indigo-50 border border-indigo-200 px-1 text-[10px] font-semibold text-indigo-700 align-middle">{t("scope.abroad_short")}</span>}
+                        {i.corrected && <span title={t("move.corrected_tag_hint")} className="ml-1.5 inline-flex rounded bg-amber-50 border border-amber-200 px-1 text-[10px] font-semibold text-amber-700 align-middle">{t("move.corrected_tag")}</span>}
+                      </td>
+                      <td className="whitespace-nowrap px-2.5 py-1.5 font-bold tabular-nums text-[#0a66c2]">+{money(i.amount)}
+                        {originalAmount(i) && <span className="ml-1.5 text-[10px] font-semibold text-slate-500" title={`1 ${i.currency} = ${i.exchange_rate} RWF`}>{originalAmount(i)}</span>}
+                      </td>
+                      <td className="whitespace-nowrap px-2.5 py-1.5">{t(`income.src_${i.source}`)}</td>
+                      <td className="px-2.5 py-1.5">{i.payer || "-"}</td>
+                      <td className="whitespace-nowrap px-2.5 py-1.5">{methodLabel(i.payment_method) || "-"}</td>
+                      <td className="px-2.5 py-1.5">{i.reference || "-"}</td>
+                      <td className="px-2.5 py-1">
+                        <div className="flex gap-1">
+                          {i.has_proof && <button onClick={() => void showProof(i)} title={t("income.proof")} className="w-8 h-8 compact:w-6 compact:h-6 rounded-lg border border-slate-200 flex items-center justify-center text-slate-600 hover:text-blue-600"><Paperclip size={13} /></button>}
+                          {canCorrect && <button onClick={() => setMoving({ i, category: "other", method: asExpenseMethod(i.payment_method), reason: "" })} title={t("move.to_expenses")} className="w-8 h-8 compact:w-6 compact:h-6 rounded-lg border border-slate-200 flex items-center justify-center text-slate-600 hover:text-[#0a66c2]"><ArrowRightLeft size={13} /></button>}
+                          <button onClick={() => openEdit(i)} title={t("common.edit")} className="w-8 h-8 compact:w-6 compact:h-6 rounded-lg border border-slate-200 flex items-center justify-center text-slate-600 hover:text-blue-600"><Pencil size={13} /></button>
+                          <button onClick={() => void remove(i)} title={t("common.delete")} className="w-8 h-8 compact:w-6 compact:h-6 rounded-lg border border-slate-200 flex items-center justify-center text-slate-600 hover:text-red-600"><Trash2 size={13} /></button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
           )}
         </div>

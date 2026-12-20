@@ -37,7 +37,7 @@ function SideRow({ w }: { w: number }) {
   );
 }
 
-/** The menu's sections, with as many entries in each as this person will have
+/** The menu's list, with as many entries as this person will have
  *  (the rules of DashboardHeader). `isCar` null: not known yet. */
 export function SideMenuSkeleton({ role = "owner", isCar }: { role?: string; isCar: boolean | null }) {
   const boss = role === "owner" || role === "admin";
@@ -45,24 +45,12 @@ export function SideMenuSkeleton({ role = "owner", isCar }: { role?: string; isC
   const viewer = isCar === true && role === "accountant"; // Messages and Expenses only
   const reports = boss || isCar === false;
   const ledger = boss && isCar !== false;
-  const groups = [
-    1,
-    (books ? (isCar ? 3 : 2) : 0) + (reports ? 1 : 0) + (ledger ? 1 : 0),
-    PAYROLL_ROLES.includes(role) ? 2 : 0,
-  ].filter(Boolean);
-  // Home, Messages, Expenses, Declarations: one list, no section names.
-  if (viewer) return <div aria-hidden="true" className="flex flex-col gap-0.5">{[40, 62, 58, 80].map((w) => <SideRow key={w} w={w} />)}</div>;
+  // Home, Messages, Expenses, Declarations for a car company's accountant.
+  const n = viewer ? 4
+    : 1 + (books ? (isCar ? 3 : 2) : 0) + (reports ? 1 : 0) + (ledger ? 1 : 0) + (PAYROLL_ROLES.includes(role) ? 2 : 0);
   return (
-    <div aria-hidden="true">
-      {groups.map((n, g) => (
-        <div key={g} className={g ? "mt-4 max-lg:mt-2" : ""}>
-          <div className="px-3 pb-1.5 max-lg:hidden"><Bone className="my-[3.5px] h-[9.5px]" style={{ width: [66, 56, 78][g] }} /></div>
-          {g > 0 && <div className="mx-3 mb-2 border-t border-border lg:hidden" />}
-          <div className="flex flex-col gap-0.5">
-            {Array.from({ length: n }, (_, i) => <SideRow key={i} w={WIDTHS[(g * 2 + i) % 6]} />)}
-          </div>
-        </div>
-      ))}
+    <div aria-hidden="true" className="flex flex-col gap-0.5">
+      {Array.from({ length: n }, (_, i) => <SideRow key={i} w={WIDTHS[i % 6]} />)}
     </div>
   );
 }

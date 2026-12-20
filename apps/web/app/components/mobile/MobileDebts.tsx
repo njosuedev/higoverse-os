@@ -73,7 +73,7 @@ export default function MobileDebts() {
       ) : (
         <div className="px-2 pt-2">
           {!paid && (
-            <div className="flex items-center gap-3.5 rounded-xl border border-border bg-white p-4">
+            <div className="hgv-fill hgv-warn flex items-center gap-3.5 rounded-xl border border-border bg-white p-4">
               <IconAvatar icon={<Wallet size={22} />} color="var(--color-warning)" size={46} />
               <div className="min-w-0">
                 <p className="font-semibold text-text-muted">{t("debts.total_owed")}</p>

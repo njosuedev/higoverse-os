@@ -148,7 +148,13 @@ export default function DashboardHeader({ loading = false }: { loading?: boolean
   // Tablets and computers: Home, Vehicles / Inventory, Customers / Partners
   // and Sales across the top; everything else down the sidebar.
   const topMenus = businessMenus.filter((m) => TOP_HREFS.includes(m.href));
-  const sideMenus = businessMenus.filter((m) => !TOP_HREFS.includes(m.href));
+  // Down the side: the business, its money, then its employees (attendance and
+  // payroll, for the payroll roles only).
+  const sideMenus = businessMenus.filter((m) => SIDE_ORDER.includes(m.href))
+    .sort((a, b) => SIDE_ORDER.indexOf(a.href) - SIDE_ORDER.indexOf(b.href));
+  const asideMenus: NavItem[] = PAYROLL_ROLES.includes(user?.role ?? "") && !expensesOnly
+    ? [...sideMenus, { key: "nav.attendance", href: "/attendance", icon: CalendarCheck }, { key: "nav.payroll", href: "/payroll", icon: HandCoins }]
+    : sideMenus;
 
   return (
     <>
@@ -342,43 +348,20 @@ export default function DashboardHeader({ loading = false }: { loading?: boolean
 
       <LiveSheet open={liveSheet.open} onClose={liveSheet.close} />
 
-      {/* ── Tablets and computers: the menu down the left side, in sections ── */}
+      {/* ── Tablets and computers: the menu down the left side, one list ── */}
       <aside aria-label={t("nav.open_menu")} className="hgv-aside">
         <nav className="flex flex-1 flex-col overflow-y-auto px-2 py-3 lg:px-3">
           {(loading || isResolving)
             ? <SideMenuSkeleton role={user?.role} isCar={known === null ? null : known === "car"} />
-            : (<>
-                {/* A car accountant: a short list, Home first, without section names */}
-                {expensesOnly && (
-                  <div className="flex flex-col gap-0.5">
-                    <SideLink menu={{ key: "nav.home", href: "/", icon: Home }} pathname={pathname} t={t} strong />
-                    {sideMenus.map((menu) => (
-                      <SideLink key={menu.href} menu={menu} pathname={pathname} t={t} strong badge={menu.href === "/messages" ? unread : 0} />
-                    ))}
-                  </div>
-                )}
-                {!expensesOnly && sideMenus.some((m) => BUSINESS_SIDE.includes(m.href)) && (
-                  <SideGroup label={t("nav.group_business")} first>
-                    {sideMenus.filter((m) => BUSINESS_SIDE.includes(m.href)).map((menu) => (
-                      <SideLink key={menu.href} menu={menu} pathname={pathname} t={t} badge={menu.href === "/messages" ? unread : 0} />
-                    ))}
-                  </SideGroup>
-                )}
-                {!expensesOnly && sideMenus.some((m) => FINANCE_SIDE.includes(m.href)) && (
-                  <SideGroup label={t("nav.group_finance")} first={!sideMenus.some((m) => BUSINESS_SIDE.includes(m.href))}>
-                    {sideMenus.filter((m) => FINANCE_SIDE.includes(m.href)).map((menu) => (
-                      <SideLink key={menu.href} menu={menu} pathname={pathname} t={t} />
-                    ))}
-                  </SideGroup>
-                )}
-                {/* Employees: attendance, then payroll (the payroll roles only) */}
-                {PAYROLL_ROLES.includes(user?.role ?? "") && !expensesOnly && (
-                  <SideGroup label={t("nav.employees")}>
-                    <SideLink menu={{ key: "nav.attendance", href: "/attendance", icon: CalendarCheck }} pathname={pathname} t={t} />
-                    <SideLink menu={{ key: "nav.payroll", href: "/payroll", icon: HandCoins }} pathname={pathname} t={t} />
-                  </SideGroup>
-                )}
-              </>)}
+            : (
+              <div className="flex flex-col gap-0.5">
+                {/* A car accountant has no menu across the top: Home is here. */}
+                {expensesOnly && <SideLink menu={{ key: "nav.home", href: "/", icon: Home }} pathname={pathname} t={t} />}
+                {asideMenus.map((menu) => (
+                  <SideLink key={menu.href} menu={menu} pathname={pathname} t={t} badge={menu.href === "/messages" ? unread : 0} />
+                ))}
+              </div>
+            )}
         </nav>
         {/* The account: the business, then its team and settings */}
         <div className="border-t border-border px-2 py-3 lg:px-3">
@@ -397,7 +380,7 @@ export default function DashboardHeader({ loading = false }: { loading?: boolean
             </div>
           )}
           {!expensesOnly && <SideLink menu={{ key: "team.title", href: "/team", icon: UsersRound }} pathname={pathname} t={t} />}
-          <SideLink menu={{ key: "nav.settings", href: "/settings", icon: Settings }} pathname={pathname} t={t} strong={expensesOnly} />
+          <SideLink menu={{ key: "nav.settings", href: "/settings", icon: Settings }} pathname={pathname} t={t} />
         </div>
       </aside>
 
@@ -496,20 +479,8 @@ function TopLink({ menu, pathname, t }: { menu: NavItem; pathname: string; t: (k
   );
 }
 
-/** Sidebar pages, by section. */
-const BUSINESS_SIDE = ["/purchases", "/messages"];
-const FINANCE_SIDE = ["/expenses", "/income", "/declarations", "/ledger", "/reports"];
-
-/** A sidebar section: its name on computers, a thin line on tablets. */
-function SideGroup({ label, first = false, children }: { label: string; first?: boolean; children: React.ReactNode }) {
-  return (
-    <div role="group" aria-label={label} className={first ? "" : "mt-4 max-lg:mt-2"}>
-      <p className="px-3 pb-1.5 text-[11px] font-bold uppercase tracking-[0.08em] text-text-faint max-lg:hidden">{label}</p>
-      {!first && <div aria-hidden="true" className="mx-3 mb-2 border-t border-border lg:hidden" />}
-      <div className="flex flex-col gap-0.5">{children}</div>
-    </div>
-  );
-}
+/** Sidebar pages, in their order. */
+const SIDE_ORDER = ["/purchases", "/messages", "/expenses", "/income", "/declarations", "/ledger", "/reports"];
 
 /** Who the signed-in person is in the business. */
 function roleName(role: string | undefined, t: (key: string) => string): string {
@@ -518,16 +489,15 @@ function roleName(role: string | undefined, t: (key: string) => string): string 
 }
 
 /** One sidebar entry: icon and name in a row on computers, the name under
- *  the icon on tablets; the open page tinted, as on LinkedIn and Facebook. `strong`: full-strength
- *  text instead of grey, to match the titles on the accountant's cards. */
-function SideLink({ menu, pathname, t, badge = 0, strong = false }: { menu: NavItem; pathname: string; t: (key: string) => string; badge?: number; strong?: boolean }) {
+ *  the icon on tablets; the open page tinted, as on LinkedIn and Facebook. */
+function SideLink({ menu, pathname, t, badge = 0 }: { menu: NavItem; pathname: string; t: (key: string) => string; badge?: number }) {
   const Icon = menu.icon;
   const active = isActiveHref(pathname, menu.href);
   const admin = menu.href === "/admin";
   return (
     <Link href={menu.href} aria-current={active ? "page" : undefined} title={t(menu.key)}
       className={`relative flex h-10 items-center gap-3 rounded-press px-3 text-[13.5px] font-semibold transition-colors duration-200 max-lg:h-14 max-lg:flex-col max-lg:justify-center max-lg:gap-1 max-lg:px-0.5 max-lg:text-[10.5px] max-lg:tracking-[-0.1px] ${
-        active ? (admin ? "bg-accent-soft text-accent-dark" : "bg-ink-soft text-ink") : `${strong ? "text-text" : "text-text-muted"} hover:bg-paper-dim hover:text-text`}`}>
+        active ? (admin ? "bg-accent-soft text-accent-dark" : "bg-ink-soft text-ink") : "text-text hover:bg-paper-dim"}`}>
       {active && <span aria-hidden="true" className={`absolute -left-2 top-1/2 h-5 w-[3px] -translate-y-1/2 rounded-r-full lg:-left-3 ${admin ? "bg-accent-dark" : "bg-ink"}`} />}
       <span className="relative shrink-0">
         <Icon size={20} strokeWidth={active ? 2.25 : 1.75} />
