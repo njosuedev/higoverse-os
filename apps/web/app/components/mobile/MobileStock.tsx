@@ -14,6 +14,7 @@ import { Car, CloudOff, List, Package, Rows3, Share2 } from "lucide-react";
 import { useLanguage } from "@/lib/language-context";
 import { useShopSettings } from "@/lib/shop-settings-context";
 import { itemRequest } from "@/lib/product-api";
+import { productPhotos } from "@/lib/business-layout";
 import ModelGroups from "@/app/components/items/ModelGroups";
 import CarQuickView from "@/app/components/items/CarQuickView";
 import CatalogueShareModal from "@/app/components/items/CatalogueShareModal";
@@ -122,7 +123,7 @@ export default function MobileStock() {
       ) : error && items.length === 0 ? (
         <EmptyState icon={<CloudOff size={40} />} message={t("dash.offline")} onRetry={reload} retry={t("app.retry")} />
       ) : loading && items.length === 0 ? (
-        <ListSkeleton count={9} thumb />
+        <ListSkeleton count={9} thumb={isCar} />
       ) : items.length === 0 ? (
         <EmptyState icon={isCar ? <Car size={40} /> : <Package size={40} />} message={t("stock.empty")} />
       ) : (
@@ -161,7 +162,7 @@ function ProductRow({ item, first, isCar, currency, lowStock, t, onOpen }: {
   return (
     <button type="button" onClick={onOpen}
       className={`flex w-full items-center gap-4 px-4 py-3 text-left active:bg-paper-dim ${first ? "" : "border-t border-border"}`}>
-      <Photo src={item.thumbnail as string | null} width={52} height={40} radius={8} fallback={isCar ? <Car size={20} /> : <Package size={20} />} />
+      {productPhotos(isCar ? "car" : "retail") && <Photo src={item.thumbnail as string | null} width={52} height={40} radius={8} fallback={isCar ? <Car size={20} /> : <Package size={20} />} />}
       <span className="min-w-0 flex-1">
         <span className="block truncate font-bold text-text">{String(item.name ?? "")}</span>
         <span className="mt-0.5 flex flex-wrap items-center gap-1.5">

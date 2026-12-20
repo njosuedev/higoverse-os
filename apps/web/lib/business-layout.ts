@@ -9,6 +9,12 @@ export function normalizeLayout(v: string | null | undefined): BusinessLayout {
   return (BUSINESS_LAYOUTS as readonly string[]).includes(v ?? "") ? (v as BusinessLayout) : "retail";
 }
 
+/** Product photos are for car companies only for now (the server hides and
+ *  ignores everyone else's: SHOP_PHOTOS in product-service). */
+export function productPhotos(layout: string | null | undefined): boolean {
+  return layout === "car";
+}
+
 // ── Car layout: car details stored in product.attributes (JSON text) ──
 export type VehicleField = "year" | "car_type" | "battery_range" | "color" | "chassis_no" | "plate_no" | "mileage" | "condition";
 

@@ -147,7 +147,7 @@ export function ItemsSkeleton({ isCar }: { isCar: boolean }) {
     <Page>
       <Banner chips={isCar ? 4 : 3} />
       <Figures n={isCar ? 7 : 6} cols={`grid-cols-2 sm:grid-cols-3 ${isCar ? "lg:grid-cols-7" : "lg:grid-cols-6"}`} />
-      {isCar ? <ModelsSkeleton /> : <TableSkeleton cols={[1, 6, 3, 3, 3, 2, 2, 3, 3, 3]} main={1} thumb />}
+      {isCar ? <ModelsSkeleton /> : <TableSkeleton cols={[1, 6, 3, 3, 3, 2, 2, 3, 3, 3]} main={1} />}
     </Page>
   );
 }

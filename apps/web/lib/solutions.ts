@@ -111,7 +111,7 @@ export const SOLUTIONS: Solution[] = [
       },
       {
         title: "Start in an afternoon",
-        text: "Download the Excel template, fill in the products you already have, and import the file. Photos, selling prices, buying prices and margins can be added for every product, and lists can be exported to Excel at any time.",
+        text: "Download the Excel template, fill in the products you already have, and import the file. Selling prices, buying prices and margins can be added for every product, and lists can be exported to Excel at any time.",
       },
       {
         title: "See what your stock is worth",

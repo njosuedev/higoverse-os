@@ -267,7 +267,7 @@ class _ProductsScreenState extends State<ProductsScreen> with LiveListener {
               skeleton: ListView(
                   physics: const AlwaysScrollableScrollPhysics(),
                   padding: const EdgeInsets.symmetric(vertical: 6),
-                  children: [ListSkeleton(count: 9, leading: RowLead.thumb, chips: s.isCar)]),
+                  children: [ListSkeleton(count: 9, leading: s.showsPhotos ? RowLead.thumb : RowLead.none, chips: s.isCar)]),
               child: _error != null && _items.isEmpty
                 ? ListView(
                     physics: const AlwaysScrollableScrollPhysics(),
@@ -335,7 +335,7 @@ class _ProductRow extends StatelessWidget {
         : (qty <= 0 ? t('dash.out_of_stock') : t('stock.in_stock_n', {'n': groupDigits(qty)}));
     return ListTile(
       onTap: () => openItem(context, item),
-      leading: ProductThumb(item['thumbnail'] as String?, isCar: isCar),
+      leading: session.showsPhotos ? ProductThumb(item['thumbnail'] as String?, isCar: isCar) : null,
       title: Text('${item['name'] ?? ''}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700)),
       subtitle: Padding(
         padding: const EdgeInsets.only(top: 2),

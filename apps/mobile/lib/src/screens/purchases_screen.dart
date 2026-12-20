@@ -302,7 +302,7 @@ class _PurchasesScreenState extends State<PurchasesScreen> with LiveListener {
                   final sup = _suppliers['${p['supplier_id'] ?? ''}'];
                   return ListTile(
                     onTap: () => _record(product: p),
-                    leading: ProductThumb(p['thumbnail'] as String?, isCar: false),
+                    leading: s.showsPhotos ? ProductThumb(p['thumbnail'] as String?, isCar: false) : null,
                     title:
                         Text('${p['name'] ?? ''}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700)),
                     subtitle: Text(
@@ -561,7 +561,7 @@ class _PurchaseFormScreenState extends State<PurchaseFormScreen> {
               margin: EdgeInsets.zero,
               child: ListTile(
                 onTap: widget.product == null ? _pick : null,
-                leading: p == null ? null : ProductThumb(p['thumbnail'] as String?, isCar: false),
+                leading: p == null || !s.showsPhotos ? null : ProductThumb(p['thumbnail'] as String?, isCar: false),
                 title: Text(p == null ? t('form.pick_product') : '${p['name'] ?? ''}',
                     maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.w700, color: p == null ? c.faint : c.text)),
                 subtitle: p == null ? null : Text(t('stock.in_stock_n', {'n': groupDigits(_n(p['quantity']))})),

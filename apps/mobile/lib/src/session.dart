@@ -100,6 +100,10 @@ class Session extends ChangeNotifier implements TokenSource {
   bool get signedIn => accessToken != null && user != null;
   bool get isCar => shop?.layout == 'car';
 
+  /// Product photos: car companies only for now. The server hides and ignores
+  /// everyone else's (SHOP_PHOTOS in product-service).
+  bool get showsPhotos => isCar;
+
   /// The business's layout from the last time the app was open, kept on the
   /// phone so the starting skeleton can be drawn before the shop loads.
   String? _savedLayout;

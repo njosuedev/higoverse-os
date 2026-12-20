@@ -342,7 +342,7 @@ class _DashboardScreenState extends State<DashboardScreen> with LiveListener {
       if (_newest.isNotEmpty) ...[
         SectionHeader(t('dash.new_arrivals'), action: t('app.view_all'), onAction: () => widget.onOpenProducts('all')),
         SizedBox(
-          height: 202,
+          height: s.showsPhotos ? 202 : 92,
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
             itemCount: _newest.length.clamp(0, 10),
@@ -616,7 +616,8 @@ class _Row extends StatelessWidget {
   }
 }
 
-/// A newly added product or vehicle: photo first, like a feed card.
+/// A newly added product or vehicle: photo first, like a feed card (words
+/// only where products have no photos).
 class _ArrivalCard extends StatelessWidget {
   const _ArrivalCard({super.key, required this.item, required this.flash});
   final Map<String, dynamic> item;
@@ -648,7 +649,7 @@ class _ArrivalCard extends StatelessWidget {
           child: Flash(
             flash: flash,
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Stack(children: [
+              if (s.showsPhotos) Stack(children: [
                 CoverPhoto(id: '${item['id']}', thumbnail: item['thumbnail'] as String?, isCar: s.isCar, width: 156, height: 112),
                 if (status != null || fines > 0)
                   Positioned(
@@ -672,6 +673,8 @@ class _ArrivalCard extends StatelessWidget {
                   const SizedBox(height: 3),
                   Text(money(item['selling_price'] as num? ?? 0, s.currency),
                       maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: c.ink)),
+                  if (!s.showsPhotos && added != null)
+                    Text(t.ago(added), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11, color: c.faint)),
                 ]),
               ),
             ]),
@@ -720,15 +723,17 @@ class _TopSellers extends StatelessWidget {
                   width: 18,
                   child: Text('${i + 1}', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14, color: i == 0 ? c.ink : c.faint)),
                 ),
-                CoverPhoto(
-                  id: '${top[i]['product_id'] ?? ''}',
-                  thumbnail: null,
-                  isCar: s.isCar,
-                  width: 40,
-                  height: 40,
-                  radius: 10,
-                ),
-                const SizedBox(width: 10),
+                if (s.showsPhotos) ...[
+                  CoverPhoto(
+                    id: '${top[i]['product_id'] ?? ''}',
+                    thumbnail: null,
+                    isCar: s.isCar,
+                    width: 40,
+                    height: 40,
+                    radius: 10,
+                  ),
+                  const SizedBox(width: 10),
+                ],
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Row(children: [

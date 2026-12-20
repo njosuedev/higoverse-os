@@ -545,15 +545,15 @@ class HomeSkeleton extends StatelessWidget {
           // New arrivals.
           const Padding(padding: EdgeInsets.fromLTRB(2, 20, 0, 10), child: Bone(width: 120, height: 13)),
           _strip(
-            202,
+            car ? 202 : 92,
             3,
-            const SizedBox(
+            SizedBox(
               width: 156,
               child: Card(
                 clipBehavior: Clip.antiAlias,
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Bone(width: 156, height: 112, radius: 0),
-                  Padding(
+                  if (car) const Bone(width: 156, height: 112, radius: 0),
+                  const Padding(
                     padding: EdgeInsets.fromLTRB(9, 9, 9, 0),
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Bone(width: 110, height: 11),

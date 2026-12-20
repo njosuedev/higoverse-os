@@ -13,7 +13,7 @@ import { partnerRequest } from "@/lib/supplier-api";
 import { useAutoRefresh, useDebounce } from "@/lib/hooks";
 import { useLanguage } from "@/lib/language-context";
 import { pdfDateTime, pdfInLanguage, pt } from "@/lib/pdf-i18n";
-import { DEFAULT_CAR_CONDITION, DEFAULT_CAR_TYPE, VEHICLE_FIELDS, VEHICLE_ID_FIELDS, carTypeLabel, depositSummary, duplicateVehicle, normalizeVehicleId, parseAttributes, stringifyAttributes, vehicleStatus, type Attributes, type VehicleStatus } from "@/lib/business-layout";
+import { DEFAULT_CAR_CONDITION, DEFAULT_CAR_TYPE, VEHICLE_FIELDS, VEHICLE_ID_FIELDS, carTypeLabel, depositSummary, duplicateVehicle, productPhotos, normalizeVehicleId, parseAttributes, stringifyAttributes, vehicleStatus, type Attributes, type VehicleStatus } from "@/lib/business-layout";
 import { useShopSettings } from "@/lib/shop-settings-context";
 import { parseImages, shrinkDataUrl } from "@/lib/image";
 import CarImagesPicker from "@/app/components/items/CarImagesPicker";
@@ -344,8 +344,8 @@ function ItemManagementPage() {
       notify(t("items.validation_required")); return;
     }
     const thumbnail = form.images[0] ? await shrinkDataUrl(form.images[0]).catch(() => "") : "";
-    // Up to 7 photos for every business; "" clears them when all were removed.
-    const photos = photosReady ? { images: form.images.length ? JSON.stringify(form.images) : "", thumbnail } : {};
+    // Up to 7 photos (car companies only for now); "" clears them when all were removed.
+    const photos = photosReady && productPhotos(layout) ? { images: form.images.length ? JSON.stringify(form.images) : "", thumbnail } : {};
     const payload = {
       name: form.name.trim(), description: form.description.trim() || null,
       // Car companies don't track cost; the API requires one, so store the
@@ -1185,11 +1185,7 @@ function ItemManagementPage() {
                                 ? <img src={p.thumbnail} alt={p.name} className="w-full h-full object-cover" />
                                 : <Car size={14} className="text-slate-400" />}
                             </button>
-                          ) : (
-                          <div className="w-8 h-8 rounded-lg bg-slate-100 flex items-center justify-center flex-shrink-0">
-                            <Package size={12} className="text-slate-300" />
-                          </div>
-                          )}
+                          ) : null}
                           <div className="min-w-0">
                             <div className="flex items-center gap-1.5 flex-wrap">
                               <p className="font-semibold text-slate-800 text-xs leading-tight">{p.name}</p>
@@ -1440,11 +1436,11 @@ function ItemManagementPage() {
                       : <CarImagesPicker images={form.images} onChange={(images) => setForm((f) => ({ ...f, images }))} />}
                   </div>
                 </>) : (<>
-                <div className="md:col-span-2">
+                {productPhotos(layout) && <div className="md:col-span-2">
                   {loadingEdit
                     ? <p className="text-xs text-slate-400 flex items-center gap-1.5"><Spinner size={11} /> {t("vehicle.loading_photos")}</p>
                     : <CarImagesPicker label={t("items.photos")} images={form.images} onChange={(images) => setForm((f) => ({ ...f, images }))} />}
-                </div>
+                </div>}
                 <div className="md:col-span-2">
                   <label className="block text-xs font-medium text-gray-600 mb-1">{t("items.description")}</label>
                   <input className={inputCls} placeholder={t("items.description_placeholder")} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />

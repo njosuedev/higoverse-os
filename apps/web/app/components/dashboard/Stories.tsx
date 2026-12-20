@@ -24,6 +24,7 @@ import { saleRequest } from "@/lib/sale-api";
 import { useLanguage } from "@/lib/language-context";
 import { useShopSettings } from "@/lib/shop-settings-context";
 import { useCanSeeFinancials } from "@/lib/permissions";
+import { productPhotos } from "@/lib/business-layout";
 
 type Kind = "fines" | "owing" | "pending" | "soldOut" | "low" | "best" | "fresh";
 /** A debt still open on a car sold with part of the price unpaid. */
@@ -127,6 +128,7 @@ function ymd(d: Date) {
 export default function Stories() {
   const { t, layout } = useLanguage();
   const isCar = layout === "car";
+  const withPhotos = productPhotos(layout);
   const { lowStock } = useShopSettings();
   const [groups, setGroups] = useState<Group[]>([]);
   const [covers, setCovers] = useState<Record<string, string>>({});
@@ -182,7 +184,7 @@ export default function Stories() {
         setGroups(cards);
         // Sharp photos: every story's cover (lists only carry a 160 px thumbnail).
         const ids = [...new Set(cards.flatMap((g) => g.stories).map((s) => s.item.id))].slice(0, 30);
-        if (ids.length) {
+        if (withPhotos && ids.length) {
           const r = await itemRequest(`/products/covers?ids=${ids.join(",")}&size=640`).catch(() => null);
           if (alive && r?.data) setCovers(r.data as Record<string, string>);
         }
@@ -190,7 +192,7 @@ export default function Stories() {
       if (alive) setLoaded(true);
     })();
     return () => { alive = false; };
-  }, [isCar, lowStock]);
+  }, [isCar, lowStock, withPhotos]);
 
   const isSeen = useCallback((s: Story) => seen.includes(storyId(s)), [seen]);
   const groupSeen = useCallback((g: Group) => g.stories.every(isSeen), [isSeen]);
@@ -218,7 +220,7 @@ export default function Stories() {
       {open !== null && (
         <Viewer
           groups={sorted} start={open} photo={photo} isSeen={isSeen} markSeen={markSeen}
-          onClose={() => setOpen(null)} t={t} lowStock={lowStock} car={isCar}
+          onClose={() => setOpen(null)} t={t} lowStock={lowStock} car={isCar} withPhotos={withPhotos}
         />
       )}
     </>
@@ -311,9 +313,9 @@ function Backdrop({ kind, car, src, contain, className = "" }: { kind: Kind; car
 }
 
 // ── Full-screen viewer ───────────────────────────────────────────────────
-function Viewer({ groups, start, photo, isSeen, markSeen, onClose, t, lowStock, car }: {
+function Viewer({ groups, start, photo, isSeen, markSeen, onClose, t, lowStock, car, withPhotos }: {
   groups: Group[]; start: number; photo: (it: Item) => string; isSeen: (s: Story) => boolean; markSeen: (s: Story) => void;
-  onClose: () => void; t: (k: string) => string; lowStock: number; car: boolean;
+  onClose: () => void; t: (k: string) => string; lowStock: number; car: boolean; withPhotos: boolean;
 }) {
   const [g, setG] = useState(start);
   const [i, setI] = useState(() => Math.max(0, groups[start].stories.findIndex((s) => !isSeen(s))));
@@ -340,13 +342,13 @@ function Viewer({ groups, start, photo, isSeen, markSeen, onClose, t, lowStock, 
   const [big, setBig] = useState<Record<string, string>>({});
   useEffect(() => {
     const id = story.item.id;
-    if (big[id] !== undefined) return;
+    if (!withPhotos || big[id] !== undefined) return;
     let alive = true;
     itemRequest(`/products/covers?ids=${id}&size=1280`)
       .then((r) => { if (alive) setBig((b) => ({ ...b, [id]: (r?.data as Record<string, string> | undefined)?.[id] ?? "" })); })
       .catch(() => {});
     return () => { alive = false; };
-  }, [story, big]);
+  }, [story, big, withPhotos]);
 
   // The photo sits between the top bar and the card, so nothing covers it.
   const card = useRef<HTMLDivElement>(null);
@@ -407,10 +409,15 @@ function Viewer({ groups, start, photo, isSeen, markSeen, onClose, t, lowStock, 
         {/* The story, 9:16 like Facebook's */}
         <div className="relative aspect-[9/16] h-[min(88vh,860px)] max-w-[calc(100vw-2rem)] overflow-hidden rounded-xl bg-black text-white"
           onPointerDown={() => setHeld(true)} onPointerUp={() => setHeld(false)} onPointerLeave={() => setHeld(false)}>
-          <span className="absolute inset-0 scale-110 opacity-40 blur-2xl"><Backdrop kind={story.kind} car={car} src={src} /></span>
-          <span className="absolute inset-x-0" style={{ top: 72, bottom: cardH + 20 }}>
-            <Backdrop kind={story.kind} car={car} src={src} contain />
-          </span>
+          {withPhotos ? (<>
+            <span className="absolute inset-0 scale-110 opacity-40 blur-2xl"><Backdrop kind={story.kind} car={car} src={src} /></span>
+            <span className="absolute inset-x-0" style={{ top: 72, bottom: cardH + 20 }}>
+              <Backdrop kind={story.kind} car={car} src={src} contain />
+            </span>
+          </>) : (
+            // No photos: the topic's colour fills the whole story.
+            <Backdrop kind={story.kind} car={car} src="" />
+          )}
 
           {/* tap zones: left third back, the rest next */}
           <button type="button" aria-hidden="true" tabIndex={-1} onClick={prev} className="absolute inset-y-0 left-0 w-1/3 cursor-default" />

@@ -301,7 +301,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                                     dense: true,
                                     contentPadding: EdgeInsets.zero,
                                     onTap: () => openItem(context, p),
-                                    leading: ProductThumb(p['thumbnail'] as String?, isCar: s.isCar, width: 40, height: 32),
+                                    leading: s.showsPhotos ? ProductThumb(p['thumbnail'] as String?, isCar: s.isCar, width: 40, height: 32) : null,
                                     title: Text('${p['name'] ?? ''}',
                                         maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700)),
                                     trailing: StatusChip(

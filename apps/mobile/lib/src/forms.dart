@@ -343,7 +343,7 @@ class _SaleFormScreenState extends State<SaleFormScreen> {
             ),
             child: ListTile(
               onTap: _pickProduct,
-              leading: p == null ? null : ProductThumb(p['thumbnail'] as String?, isCar: s.isCar),
+              leading: p == null || !s.showsPhotos ? null : ProductThumb(p['thumbnail'] as String?, isCar: s.isCar),
               title: Text(p == null ? t('form.pick_product') : '${p['name'] ?? ''}',
                   maxLines: 1, overflow: TextOverflow.ellipsis,
                   style: TextStyle(fontWeight: FontWeight.w700, color: p == null ? c.faint : c.text)),
@@ -760,7 +760,7 @@ class _ProductPickerScreenState extends State<ProductPickerScreen> {
       body: _error != null && items == null
           ? EmptyState(icon: Icons.cloud_off_outlined, message: errorText(t, _error!), onRetry: _load)
           : items == null
-              ? ListView(children: const [ListSkeleton(count: 8, leading: RowLead.thumb)])
+              ? ListView(children: [ListSkeleton(count: 8, leading: s.showsPhotos ? RowLead.thumb : RowLead.none)])
               : items.isEmpty
                   ? EmptyState(icon: Icons.search_off, message: t('stock.no_match', {'q': _q.text}))
                   : ListView.separated(
@@ -772,7 +772,7 @@ class _ProductPickerScreenState extends State<ProductPickerScreen> {
                         return ListTile(
                           enabled: qty > 0 || widget.allowSoldOut,
                           onTap: () => Navigator.pop(context, p),
-                          leading: ProductThumb(p['thumbnail'] as String?, isCar: s.isCar),
+                          leading: s.showsPhotos ? ProductThumb(p['thumbnail'] as String?, isCar: s.isCar) : null,
                           // Cars read "BYD Yuan Up - LL31233343" (name - chassis).
                           title: Text(s.isCar && (attributesOf(p['attributes'])['chassis_no'] ?? '').isNotEmpty
                                   ? '${p['name'] ?? ''} - ${attributesOf(p['attributes'])['chassis_no']}'
@@ -1006,7 +1006,7 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
       'barcode': opt(_barcode),
       'description': opt(_description),
       'supplier_id': _supplierId,
-      if (p == null && _photos.isNotEmpty) ...{
+      if (p == null && s.showsPhotos && _photos.isNotEmpty) ...{
         'images': jsonEncode([for (final x in _photos) x.photo]),
         'thumbnail': _photos.first.thumb,
       },
@@ -1082,7 +1082,7 @@ class _ProductFormScreenState extends State<ProductFormScreen> {
         ),
         LabeledField(t('detail.barcode'), textField(_barcode, hint: t('form.optional'), caps: false)),
         LabeledField(t('form.description'), textField(_description, hint: t('form.optional'), lines: 3)),
-        if (p == null)
+        if (p == null && s.showsPhotos)
           LabeledField(
             '${t('form.photos')} (${_photos.length}/$maxCarPhotos)',
             _PhotoStrip(

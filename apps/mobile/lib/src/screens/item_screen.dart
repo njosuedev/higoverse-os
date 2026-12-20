@@ -249,8 +249,8 @@ class _ItemScreenState extends State<ItemScreen> {
         ],
       ),
       body: ListView(padding: EdgeInsets.zero, children: [
-        // ── Photos ──
-        SizedBox(
+        // ── Photos (where products have them) ──
+        if (s.showsPhotos) SizedBox(
           width: width,
           height: width * 0.75,
           child: Stack(children: [
@@ -313,7 +313,7 @@ class _ItemScreenState extends State<ItemScreen> {
               ),
           ]),
         ),
-        if (_photos.length > 1)
+        if (s.showsPhotos && _photos.length > 1)
           Padding(
             padding: const EdgeInsets.only(top: 8),
             child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [

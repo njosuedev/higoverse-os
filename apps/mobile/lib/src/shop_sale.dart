@@ -191,8 +191,10 @@ class _ShopSaleFormScreenState extends State<ShopSaleFormScreen> {
                   padding: const EdgeInsets.fromLTRB(10, 8, 4, 10),
                   child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                     Row(children: [
-                      ProductThumb(l.product['thumbnail'] as String?, isCar: false, width: 40, height: 32),
-                      const SizedBox(width: 10),
+                      if (s.showsPhotos) ...[
+                        ProductThumb(l.product['thumbnail'] as String?, isCar: false, width: 40, height: 32),
+                        const SizedBox(width: 10),
+                      ],
                       Expanded(
                         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                           Text('${l.product['name'] ?? ''}',

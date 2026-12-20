@@ -101,13 +101,13 @@ class _CoverPhotoState extends State<CoverPhoto> {
       _store?.removeListener(_changed);
       _store = store..addListener(_changed);
     }
-    store.want(widget.id);
+    if (SessionScope.of(context).showsPhotos) store.want(widget.id);
   }
 
   @override
   void didUpdateWidget(CoverPhoto old) {
     super.didUpdateWidget(old);
-    if (old.id != widget.id) _store?.want(widget.id);
+    if (old.id != widget.id && SessionScope.of(context).showsPhotos) _store?.want(widget.id);
   }
 
   @override

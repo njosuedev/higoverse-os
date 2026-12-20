@@ -20,6 +20,7 @@ import { useCanSeeFinancials } from "@/lib/permissions";
 import { saleRequest } from "@/lib/sale-api";
 import { itemRequest } from "@/lib/product-api";
 import { useChat } from "@/lib/chat";
+import { productPhotos } from "@/lib/business-layout";
 import Stories from "@/app/components/dashboard/Stories";
 import StockAlertCircles from "@/app/components/dashboard/StockAlertCircles";
 import {
@@ -330,7 +331,8 @@ function StatusTile({ label, value, text, icon, tone, href }: {
   );
 }
 
-/** A newly added product or vehicle: photo first, like a feed card. */
+/** A newly added product or vehicle: photo first, like a feed card (words
+ *  only where products have no photos). */
 function Arrival({ item, t, isCar, currency, lowStock }: { item: Row; t: (k: string) => string; isCar: boolean; currency: string; lowStock: number }) {
   const a = attributesOf(item.attributes);
   const qty = num(item.quantity);
@@ -341,6 +343,16 @@ function Arrival({ item, t, isCar, currency, lowStock }: { item: Row; t: (k: str
     ? [a.plate_no, a.year].filter(Boolean).join(" · ")
     : qty <= 0 ? t("dash.out_of_stock") : tf(t, "stock.in_stock_n", { n: groupDigits(qty) });
   const added = parseTimestamp(item.created_at);
+  if (!productPhotos(isCar ? "car" : "retail")) {
+    return (
+      <Link href={`/items?open=${item.id}`} className="w-[156px] shrink-0 snap-start rounded-xl border border-border bg-white px-2.5 py-2 active:bg-paper-dim">
+        <p className="truncate text-[13px] font-bold text-text">{String(item.name ?? "")}</p>
+        <p className={`truncate text-[11px] ${qty <= lowStock ? "text-warning" : "text-text-faint"}`}>{sub}</p>
+        <p className="mt-[3px] truncate text-[12.5px] font-extrabold text-ink">{money(num(item.selling_price), currency)}</p>
+        {added && <p className="mt-[3px] truncate text-[11px] text-text-faint">{ago(t, added)}</p>}
+      </Link>
+    );
+  }
   return (
     <Link href={`/items?open=${item.id}`} className="w-[156px] shrink-0 snap-start overflow-hidden rounded-xl border border-border bg-white active:bg-paper-dim">
       <div className="relative">
@@ -372,7 +384,7 @@ function TopSellers({ top, t, fin, currency, isCar }: { top: Row[]; t: (k: strin
         {top.map((p, i) => (
           <div key={String(p.product_id ?? i)} className="flex items-center">
             <span className={`w-[18px] text-[14px] font-black ${i === 0 ? "text-ink" : "text-text-faint"}`}>{i + 1}</span>
-            <Photo src={p.thumbnail as string | null} width={40} height={40} fallback={isCar ? <Car size={18} /> : <Package size={18} />} />
+            {productPhotos(isCar ? "car" : "retail") && <Photo src={p.thumbnail as string | null} width={40} height={40} fallback={isCar ? <Car size={18} /> : <Package size={18} />} />}
             <div className="ml-2.5 min-w-0 flex-1">
               <div className="flex items-center gap-2">
                 <span className="min-w-0 flex-1 truncate text-[13px] font-bold text-text">{String(p.product_name ?? "")}</span>

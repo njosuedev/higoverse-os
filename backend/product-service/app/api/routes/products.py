@@ -175,6 +175,18 @@ def _is_car(user: dict) -> bool:
     return user.get("layout") == "car"
 
 
+# Product photos are for car companies only for now. Other businesses' saved
+# photos stay in the database, untouched: they aren't sent out and new ones
+# aren't stored. Set this to True to bring them back (also productPhotos in
+# apps/web/lib/business-layout.ts and showsPhotos in the phone app's session).
+SHOP_PHOTOS = False
+_PHOTO_FIELDS = ("images", "thumbnail")
+
+
+def _photos_on(user: dict) -> bool:
+    return SHOP_PHOTOS or _is_car(user)
+
+
 def _require_car_ids(attributes):
     """A car company adds each vehicle on its own, with its chassis and plate."""
     a = _parse_attrs(attributes)
@@ -433,6 +445,7 @@ def _filter_products(query, q, category, stock, status, threshold, name, ids=Non
 def _list_page(user: dict, products, total: int, page: int, limit: int) -> dict:
     items = []
 
+    photos = _photos_on(user)
     for p in products:
         profit, percent = calculate_profit(p.cost_price, p.selling_price)
 
@@ -445,7 +458,7 @@ def _list_page(user: dict, products, total: int, page: int, limit: int) -> dict:
             "selling_price": float(p.selling_price),
             "quantity": p.quantity,
             "category": p.category,
-            "thumbnail": p.thumbnail,
+            "thumbnail": p.thumbnail if photos else None,
             "attributes": p.attributes,
             "created_at": p.created_at.isoformat() if p.created_at else None,
             "profit_status": "profit" if profit >= 0 else "loss",
@@ -506,8 +519,8 @@ def create_product(
             quantity=payload.quantity,
             barcode=payload.barcode,
             category=payload.category,
-            images=payload.images,
-            thumbnail=payload.thumbnail,
+            images=payload.images if _photos_on(user) else None,
+            thumbnail=payload.thumbnail if _photos_on(user) else None,
             attributes=payload.attributes,
         )
 
@@ -708,7 +721,7 @@ def get_covers(
     db: Session = Depends(get_db),
     user: dict = Depends(get_current_user),
 ):
-    if not user["shop_id"]:
+    if not user["shop_id"] or not _photos_on(user):
         return {"success": True, "data": {}}
     wanted = [i for i in dict.fromkeys(x.strip() for x in ids.split(",")) if i][:30]
     size = min(max(size, 160), 1280)
@@ -799,8 +812,8 @@ def get_product(
             "supplier_id": product.supplier_id,
             "description": product.description,
             "category": product.category,
-            "images": product.images,
-            "thumbnail": product.thumbnail,
+            "images": product.images if _photos_on(user) else None,
+            "thumbnail": product.thumbnail if _photos_on(user) else None,
             "attributes": product.attributes,
             "cost_price": float(product.cost_price),
             "selling_price": float(product.selling_price),
@@ -826,6 +839,14 @@ def update_product(
         product = get_product_or_404(db, product_id, user["shop_id"])
 
         update_data = payload.model_dump(exclude_unset=True)
+
+        if not _photos_on(user) and any(k in update_data for k in _PHOTO_FIELDS):
+            # An older app saving a product also sends its (hidden, so empty)
+            # photos: leave the stored ones alone. Adding only a photo is
+            # refused, so that app doesn't say it was saved.
+            update_data = {k: v for k, v in update_data.items() if k not in _PHOTO_FIELDS}
+            if not update_data:
+                raise HTTPException(status_code=403, detail="Product photos are turned off for now.")
 
         # A renamed car's name must come from Settings → Car names.
         if "name" in update_data and update_data["name"] != product.name:
