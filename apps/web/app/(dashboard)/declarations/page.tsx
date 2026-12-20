@@ -1,18 +1,17 @@
 "use client";
 
 // Tax declarations of a car company. The owner and the manager enter them
-// here; the accountant opens this page from the cards of their Home and only
-// reads it.
+// here; the accountant only reads it.
 
 import { useCallback, useEffect, useState } from "react";
 import { AlertTriangle, FileText, Pencil, Plus, Trash2 } from "lucide-react";
-import DeepLink from "@/app/components/DeepLink";
+import DeclarationsTable from "@/app/components/dashboard/DeclarationsTable";
 import Modal from "@/app/components/ui/Modal";
 import { SlimTableSkeleton } from "@/app/components/ui/Skeleton";
 import { isListedTax, TAX_TYPES, taxName } from "@/lib/admin-api";
 import { useAuth } from "@/lib/auth-context";
 import {
-  CARDS, countOf, DECLARATION_WRITERS, deleteDeclaration, getDeclarations, inCard, ofYear, periodLabel, saveDeclaration, statusOf, today,
+  CARDS, countOf, DECLARATION_WRITERS, deleteDeclaration, getDeclarations, inCard, ofYear, periodLabel, saveDeclaration, today,
   usualDueDate, usualPeriod, type CardKey, type Declaration,
 } from "@/lib/declarations";
 import { askConfirm, notify } from "@/lib/dialogs";
@@ -20,10 +19,6 @@ import { apiError } from "@/lib/income";
 import { useLanguage } from "@/lib/language-context";
 import { useShopSettings } from "@/lib/shop-settings-context";
 
-const BADGE = {
-  current: "bg-ink-soft text-ink", late: "bg-warning-soft text-warning",
-  unpaid: "bg-accent-soft text-accent-dark", paid: "bg-success-soft text-success",
-};
 type Tab = Exclude<CardKey, "types">;
 const TABS = CARDS.filter((k): k is Tab => k !== "types");
 
@@ -53,12 +48,10 @@ export default function DeclarationsPage() {
   const mine = ofYear(rows ?? [], year);
   const shown = mine.filter((d) => !tab || inCard(d, tab));
   const years = [...new Set([thisYear, ...(rows ?? []).map((d) => Number(d.period.slice(0, 4)))])].sort((a, b) => b - a);
-  const num = (n: number) => n.toLocaleString(undefined, { maximumFractionDigits: 2 });
   const chip = (on: boolean) => `rounded-full border px-2.5 py-1 text-xs font-semibold transition-colors ${on ? "border-ink bg-ink text-white" : "border-border bg-white text-text-muted hover:text-text"}`;
 
   return (
     <div className="min-h-screen">
-      <DeepLink keys={["status"]} onParams={(p) => { const s = TABS.find((k) => k === p.get("status")); if (s) setTab(s); }} />
       <main className="mx-auto max-w-7xl space-y-2 px-3 py-3 sm:px-5 sm:py-4 compact:max-w-[1480px] compact:py-2">
         <div className="flex flex-wrap items-center gap-2">
           <h1 className="mr-auto flex items-center gap-2 text-base font-bold text-text"><FileText size={16} className="text-ink" /> {t("decl.title")}</h1>
@@ -94,45 +87,12 @@ export default function DeclarationsPage() {
             {shown.length === 0 ? (
               <p className="px-4 py-10 text-center text-xs text-text-muted">{t(mine.length ? "decl.none_here" : canEdit ? "decl.empty_manager" : "decl.empty")}</p>
             ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full whitespace-nowrap text-xs">
-                  <thead className="bg-slate-50 text-left text-[11px] uppercase tracking-wide text-text-faint">
-                    <tr>
-                      <th data-primary className="px-3 py-2">{t("decl.tax")}</th><th className="px-3 py-2">{t("decl.period")}</th>
-                      <th className="px-3 py-2">{t("decl.status")}</th><th className="px-3 py-2">{t("decl.due")}</th>
-                      <th className="px-3 py-2">{t("decl.declared_on")}</th><th className="px-3 py-2 text-right">{t("decl.amount")} ({currency})</th>
-                      <th className="px-3 py-2 text-right">{t("decl.left")}</th><th className="px-3 py-2">{t("decl.reference")}</th>
-                      {canEdit && <th className="px-3 py-2"><span className="sr-only">{t("common.edit")}</span></th>}
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {shown.map((d) => {
-                      const s = statusOf(d);
-                      const left = Math.max(0, d.amount - d.paid);
-                      return (
-                        <tr key={d.id} className="hover:bg-paper-dim/50">
-                          <td className="px-3 py-2 font-semibold text-text" title={d.notes ?? undefined}>{taxName(d.tax_type, t)}</td>
-                          <td className="px-3 py-2 capitalize">{periodLabel(d.period, lang)}</td>
-                          <td className="px-3 py-2"><span className={`rounded px-1.5 py-0.5 text-[11px] font-semibold ${BADGE[s]}`}>{t(`decl.card_${s}`)}</span></td>
-                          <td className="px-3 py-2 tabular-nums">{d.due_date}</td>
-                          <td className="px-3 py-2 tabular-nums">{d.declared_on ?? "-"}</td>
-                          <td className="px-3 py-2 text-right tabular-nums">{d.amount ? num(d.amount) : "-"}</td>
-                          <td className="px-3 py-2 text-right font-semibold tabular-nums">{left ? num(left) : "-"}</td>
-                          <td className="px-3 py-2">{d.reference ?? "-"}</td>
-                          {canEdit && (
-                            <td className="px-3 py-2">
-                              <span className="flex justify-end gap-1">
-                                <button type="button" onClick={() => setEditing(d)} aria-label={t("common.edit")} title={t("common.edit")} className="rounded p-1 text-ink hover:bg-ink-soft"><Pencil size={13} /></button>
-                                <button type="button" onClick={() => void remove(d)} aria-label={t("common.delete")} title={t("common.delete")} className="rounded p-1 text-accent-dark hover:bg-accent-soft"><Trash2 size={13} /></button>
-                              </span>
-                            </td>
-                          )}
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
+              <DeclarationsTable rows={shown} actions={canEdit ? (d) => (
+                <span className="flex justify-end gap-1">
+                  <button type="button" onClick={() => setEditing(d)} aria-label={t("common.edit")} title={t("common.edit")} className="rounded p-1 text-ink hover:bg-ink-soft"><Pencil size={13} /></button>
+                  <button type="button" onClick={() => void remove(d)} aria-label={t("common.delete")} title={t("common.delete")} className="rounded p-1 text-accent-dark hover:bg-accent-soft"><Trash2 size={13} /></button>
+                </span>
+              ) : undefined} />
             )}
           </div>
         )}

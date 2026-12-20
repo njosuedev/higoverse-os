@@ -2,17 +2,21 @@
 
 // Home for a car company's accountant: six cards, one for each stage of the
 // company's tax declarations, and nothing else. The manager enters the
-// declarations (Tax declarations page); a card opens the ones it counts.
+// declarations (Tax declarations page). Clicking a card reads the newest ones
+// (a small spinner in its circle), then lists the ones it counts below.
 
 import type React from "react";
-import { useCallback, useEffect, useState } from "react";
-import Link from "next/link";
-import { AlertTriangle, CalendarClock, CircleCheck, FileCheck2, FileText, HandCoins, List, type LucideIcon } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { AlertTriangle, CalendarClock, CircleCheck, FileCheck2, FileText, HandCoins, List, X, type LucideIcon } from "lucide-react";
+import DeclarationsTable, { TaxTypesTable } from "@/app/components/dashboard/DeclarationsTable";
 import { Bone, SkeletonRegion } from "@/app/components/ui/Skeleton";
-import { CARDS, countOf, getDeclarations, ofYear, type CardKey, type Declaration } from "@/lib/declarations";
+import Spinner from "@/app/components/ui/Spinner";
+import { CARDS, countOf, getDeclarations, inCard, ofYear, type CardKey, type Declaration } from "@/lib/declarations";
 import { useLanguage } from "@/lib/language-context";
 
 const REFRESH_MS = 60_000;
+/** The spinner shows at least this long, so it never just flickers. */
+const SPIN_MS = 350;
 const ICON: Record<CardKey, LucideIcon> = {
   current: FileText, late: CalendarClock, declared: FileCheck2, paid: CircleCheck, unpaid: HandCoins, types: List,
 };
@@ -41,6 +45,21 @@ export default function AccountantHome() {
     return () => { clearTimeout(first); clearInterval(every); };
   }, [load]);
 
+  // The card whose records are listed below, and the one being read.
+  const [open, setOpen] = useState<CardKey | null>(null);
+  const [busy, setBusy] = useState<CardKey | null>(null);
+  const clicked = useRef(0);   // only the last card clicked may open
+  const panel = useRef<HTMLElement>(null);
+  useEffect(() => { if (open) panel.current?.scrollIntoView({ behavior: "smooth", block: "nearest" }); }, [open]);
+
+  async function pick(k: CardKey) {
+    const id = ++clicked.current;
+    if (open === k) { setOpen(null); setBusy(null); return; }
+    setBusy(k);
+    await Promise.all([load(), new Promise((done) => setTimeout(done, SPIN_MS))]);
+    if (id === clicked.current) { setBusy(null); setOpen(k); }
+  }
+
   const shown = rows && ofYear(rows, new Date().getFullYear());
   return (
     <div className="min-h-screen">
@@ -54,24 +73,36 @@ export default function AccountantHome() {
           </div>
         )}
         {!shown ? (!failed && <Cards />) : (
-          <div className={`hgv-fade-in ${GRID}`}>
+          <><div className={`hgv-fade-in ${GRID}`}>
             {CARDS.map((k) => {
               const n = countOf(shown, k);
               const Icon = ICON[k];
               return (
-                <Link key={k} href={`/declarations${k === "types" ? "" : `?status=${k}`}`}
-                  className="flex min-h-[104px] items-center gap-3 rounded-lg bg-[linear-gradient(100deg,var(--a),var(--b))] px-4 py-3 transition-[filter] hover:brightness-105 md:bg-[linear-gradient(100deg,var(--a),var(--b)_55%,var(--c))] md:px-5"
+                <button key={k} type="button" onClick={() => void pick(k)} aria-expanded={open === k} aria-busy={busy === k}
+                  className="flex min-h-[104px] items-center gap-3 rounded-lg text-left outline-offset-2 bg-[linear-gradient(100deg,var(--a),var(--b))] px-4 py-3 transition-[filter] hover:brightness-105 md:bg-[linear-gradient(100deg,var(--a),var(--b)_55%,var(--c))] md:px-5"
                   style={FILL[k]}>
                   <div className="min-w-0 flex-1 text-white">
                     <h2 className="text-[13px] font-semibold leading-tight md:text-[16px]">{t(`decl.card_${k}`)}</h2>
                     <span aria-hidden="true" className="mt-2 block h-0.5 w-full max-w-[210px] bg-white/35"><span className="block h-full w-2/5" style={{ background: "#fff" }} /></span>
                     <p className="mt-1.5 text-[26px] font-bold leading-none tabular-nums md:text-[30px]">{n.toLocaleString()}</p>
                   </div>
-                  <span aria-hidden="true" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full max-sm:hidden" style={{ background: "#fff" }}><Icon size={18} /></span>
-                </Link>
+                  <span aria-hidden="true" className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full max-sm:-ml-2 max-sm:h-7 max-sm:w-7 ${busy === k ? "" : "max-sm:hidden"}`} style={{ background: "#fff" }}>{busy === k ? <Spinner size={16} /> : <Icon size={18} />}</span>
+                </button>
               );
             })}
           </div>
+          {open && (
+            <section ref={panel} key={open} aria-label={t(`decl.card_${open}`)}
+              className="hgv-fade-in mt-3 scroll-mb-20 scroll-mt-20 overflow-hidden rounded-lg border border-border bg-white md:mt-4">
+              <div className="flex items-center gap-2 border-b border-border px-3 py-2">
+                <h2 className="mr-auto text-xs font-bold text-text">{t(`decl.card_${open}`)} · {countOf(shown, open)}</h2>
+                <button type="button" onClick={() => void pick(open)} aria-label={t("common.close")} title={t("common.close")} className="rounded p-0.5 text-text-faint hover:bg-paper-dim hover:text-text"><X size={14} /></button>
+              </div>
+              {countOf(shown, open) === 0 ? <p className="px-4 py-8 text-center text-xs text-text-muted">{t(shown.length ? "decl.none_here" : "decl.empty")}</p>
+                : open === "types" ? <TaxTypesTable rows={shown} />
+                : <DeclarationsTable rows={shown.filter((d) => inCard(d, open))} />}
+            </section>
+          )}</>
         )}
       </main>
     </div>
