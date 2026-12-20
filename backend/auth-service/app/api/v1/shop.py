@@ -11,6 +11,10 @@ from app.core.company import shop_tin
 
 router = APIRouter()
 
+# Who may change the business's own details (name, phone, TIN, address, logo).
+# Same rule in shop-service and settings-service, and in both apps.
+SHOP_EDITORS = {"owner", "admin", "manager"}
+
 
 def _fmt(s: Shop) -> dict:
     return {
@@ -90,6 +94,8 @@ def update_my_shop(
     db: Session = Depends(get_shop_db),
     current_user=Depends(get_current_user),
 ):
+    if current_user.role not in SHOP_EDITORS:
+        raise HTTPException(status_code=403, detail="Only the owner or a manager can change the business details.")
     shop = db.query(Shop).filter(Shop.id == current_user.shop_id).first()
     if not shop:
         raise HTTPException(status_code=404, detail="Shop not found")

@@ -111,6 +111,8 @@ export default function SettingsPage() {
   // companies; only the owner may change it (settings-service enforces it).
   const { user } = useAuth();
   const viewOnly = useExpensesOnly();
+  // The business's own details: checked again on the server.
+  const canEditShop = ["owner", "admin", "manager"].includes(user?.role ?? "");
   const canEditBank = user?.role === "owner" || user?.role === "admin";
   // Every bank account the company takes payments on; one is the default
   // a new proforma starts with. Proformas pick from these, never edit them.
@@ -577,7 +579,8 @@ export default function SettingsPage() {
         >
           {shopErr && <ErrorBanner msg={shopErr} />}
 
-          <div className="space-y-4">
+          {!canEditShop && <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 mb-3">{t("settings.details_owner_only")}</p>}
+          <fieldset disabled={!canEditShop} className="space-y-4 disabled:opacity-70">
             {/* Logo */}
             <div>
               <label className="block text-xs font-medium text-gray-600 mb-2">
@@ -733,7 +736,7 @@ export default function SettingsPage() {
                 onChange={(e) => setShopForm({ ...shopForm, description: e.target.value })}
               />
             </Field>
-          </div>
+          </fieldset>
         </Section>
 
         {/* ── FINANCIAL / OPERATIONAL ─── */}

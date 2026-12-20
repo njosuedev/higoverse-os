@@ -232,6 +232,22 @@ def test_own_company_sees_full_profile(client):
     assert data.get("email") and data.get("tin")
 
 
+@pytest.mark.parametrize("role,allowed", [("owner", True), ("admin", True), ("manager", True),
+                                          ("cashier", False), ("storekeeper", False), ("accountant", False)])
+def test_only_owner_or_manager_changes_company_details(client, role, allowed):
+    sid, email = _company(owner_role="cashier")
+    access, _ = _tokens(client, email)
+    with SessionLocal() as s:
+        s.query(User).filter(User.email == email).update({"role": role})
+        s.commit()
+    r = client.put("/api/v1/shop", headers=auth(access), json={"name": "Renamed Co"})
+    assert r.status_code == (200 if allowed else 403), r.text[:200]
+    data = client.get("/api/v1/shop", headers=auth(access)).json()["data"]
+    assert (data["name"] == "Renamed Co") is allowed
+    # Being online still counts for everyone.
+    assert client.patch("/api/v1/shop/heartbeat", headers=auth(access)).status_code == 200
+
+
 def test_company_directory_needs_login(client):
     assert client.get("/api/v1/shops").status_code in (401, 403)
 

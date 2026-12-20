@@ -516,6 +516,22 @@ def test_expenses_and_income_in_usd_or_yuan(client):
 
 # ── 4. Per-company settings and totals ───────────────────────────────────────
 
+def test_only_owner_or_manager_changes_company_details(client):
+    if SERVICE not in ("settings-service", "shop-service"):
+        pytest.skip("settings-service and shop-service only")
+    path, field = ("/settings", "shop_name") if SERVICE == "settings-service" else ("/shops/me", "name")
+    for role in ("cashier", "storekeeper", "accountant"):
+        r = client.put(path, json={field: "Hijacked"}, headers=auth(token(SHOP_A, role)))
+        assert r.status_code == 403, (role, r.text[:200])
+    for role in ("owner", "manager"):
+        r = client.put(path, json={field: "Company A"}, headers=auth(token(SHOP_A, role)))
+        assert r.status_code not in (401, 403), (role, r.text[:200])
+    if SERVICE == "settings-service":
+        # Staff still save their own choices, also when the details come along unchanged.
+        r = client.put(path, json={"language": "en", "shop_name": "Company A"}, headers=auth(token(SHOP_A, "cashier")))
+        assert r.status_code == 200, r.text[:200]
+
+
 def test_settings_are_per_company(client):
     if SERVICE != "settings-service":
         pytest.skip("settings-service only")

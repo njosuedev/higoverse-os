@@ -13,6 +13,9 @@ router = APIRouter(prefix="/settings", tags=["Settings"])
 
 BANK_FIELDS = ("bank_name", "bank_account", "bank_holder", "bank_accounts")
 BANK_EDITORS = {"owner", "admin"}
+# The copy of the business's name and contacts (as in auth-service's shop.py).
+DETAIL_FIELDS = ("shop_name", "phone", "address")
+DETAIL_EDITORS = {"owner", "admin", "manager"}
 
 
 def _car_types(raw: str | None) -> list[str]:
@@ -117,6 +120,8 @@ def update_settings(
             bank_account=default["bank_account"] if default else None,
             bank_holder=default["bank_holder"] if default else None,
         )
+    if any(k in changes and changes[k] != getattr(s, k) for k in DETAIL_FIELDS) and user.get("role") not in DETAIL_EDITORS:
+        raise HTTPException(status_code=403, detail="Only the owner or a manager can change the business details.")
     # The car names staff pick from: only the owner (or a platform admin).
     if "car_names" in changes and changes["car_names"] != _car_types(s.car_names) and user.get("role") not in BANK_EDITORS:
         raise HTTPException(status_code=403, detail="Only the owner can change the car names.")

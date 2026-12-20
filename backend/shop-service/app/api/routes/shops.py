@@ -1,6 +1,6 @@
 from typing import Optional
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
 from app.core.security import get_current_user, require_admin
@@ -9,6 +9,9 @@ from app.schemas.shop import ShopUpdate, ShopAdminUpdate
 from app.services import shop_service
 
 router = APIRouter(prefix="/shops", tags=["Shops"])
+
+# Who may change the business's own details (as in auth-service's shop.py).
+SHOP_EDITORS = {"owner", "admin", "manager"}
 
 
 # ── Public directory ──────────────────────────────────────────────────────────
@@ -44,6 +47,8 @@ def update_my_shop(
     user:    dict    = Depends(get_current_user),
 ):
     """Update the authenticated user's shop profile (name, phone, address, description)."""
+    if user.get("role") not in SHOP_EDITORS:
+        raise HTTPException(status_code=403, detail="Only the owner or a manager can change the business details.")
     data = shop_service.update_my_shop(db, user["shop_id"], payload)
     return {"success": True, "message": "Shop updated", "data": data}
 
