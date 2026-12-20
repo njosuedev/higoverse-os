@@ -28,7 +28,8 @@ import TodayStatus from "@/app/components/dashboard/TodayStatus";
 import CarPerformanceChart from "@/app/components/dashboard/CarPerformanceChart";
 import StockAlertCircles from "@/app/components/dashboard/StockAlertCircles";
 import Stories from "@/app/components/dashboard/Stories";
-import { useCanSeeFinancials, useShowsProfit } from "@/lib/permissions";
+import AccountantHome from "@/app/components/dashboard/AccountantHome";
+import { useCanSeeFinancials, useExpensesOnly, useShowsProfit } from "@/lib/permissions";
 import {
   AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer,
 } from "recharts";
@@ -118,8 +119,11 @@ function writeDashCache(data: DashCache) {
 }
 
 // ─── Component ────────────────────────────────────────────────────────────────
-// Phones get the Android app's Home; wider screens this one.
+// Phones get the Android app's Home; wider screens this one. A car company's
+// accountant has a Home of their own, on every screen.
 export default function DashboardPage() {
+  const expensesOnly = useExpensesOnly();
+  if (expensesOnly) return <AccountantHome />;
   return <PhoneOr phone={<MobileHome />}><DesktopHome /></PhoneOr>;
 }
 

@@ -79,7 +79,7 @@ export default function DashboardHeader({ loading = false }: { loading?: boolean
   }, []);
   // Messages: keys, team and live unread counts once signed in to a business.
   // Car companies only: shops have no Messages.
-  // A car company's accountant: Expenses, Ledger and Messages only.
+  // A car company's accountant: Home, Expenses and Messages only.
   const expensesOnly = useExpensesOnly();
   const hasPos = usePos();
   const known = useKnownLayout();
@@ -159,7 +159,7 @@ export default function DashboardHeader({ loading = false }: { loading?: boolean
         <div className="flex items-center gap-1 self-stretch lg:w-[calc(var(--hgv-aside)-max(1rem,env(safe-area-inset-left)))] lg:shrink-0 lg:border-r lg:border-border">
           {/* The logo and name lead Home — or back to its top when already there. */}
           {/* On phones, holding the logo shows the live connection and who is online. */}
-          <Link href={expensesOnly ? "/expenses" : "/"} {...liveSheet.handlers} onClick={(e) => { if (!liveSheet.swallowed(e)) goHome(e); }}
+          <Link href="/" {...liveSheet.handlers} onClick={(e) => { if (!liveSheet.swallowed(e)) goHome(e); }}
             aria-label={t("nav.home")} className="flex items-center gap-2.5 rounded-press transition-opacity duration-200 hover:opacity-80 focus:outline-none focus-visible:ring-2 focus-visible:ring-ink [-webkit-touch-callout:none]">
             {loading
               ? <div className="hgv-shimmer h-8 w-8 rounded-press" aria-hidden="true" />
@@ -345,6 +345,8 @@ export default function DashboardHeader({ loading = false }: { loading?: boolean
           {(loading || isResolving)
             ? <SideMenuSkeleton role={user?.role} isCar={known === null ? null : known === "car"} />
             : (<>
+                {/* A car accountant has no pages across the top: Home is here */}
+                {expensesOnly && <div className="mb-3"><SideLink menu={{ key: "nav.home", href: "/", icon: Home }} pathname={pathname} t={t} /></div>}
                 {sideMenus.some((m) => BUSINESS_SIDE.includes(m.href)) && (
                   <SideGroup label={t("nav.group_business")} first>
                     {sideMenus.filter((m) => BUSINESS_SIDE.includes(m.href)).map((menu) => (
@@ -392,6 +394,7 @@ export default function DashboardHeader({ loading = false }: { loading?: boolean
       {/* ── Phones: the Android app's tab bar ── */}
       {expensesOnly ? (
       <nav aria-label={t("nav.open_menu")} className="hgv-tabbar md:hidden">
+        <TabLink href="/" icon={House} label={t("nav.home")} active={pathname === "/"} onClick={goHome} />
         <TabLink href="/expenses" icon={ReceiptTab} label={t("nav.expenses")} active={isActiveHref(pathname, "/expenses")} />
         <TabLink href="/messages" icon={ChatCircleDots} label={t("nav.messages")}
           active={isActiveHref(pathname, "/messages")} badge={unread} />

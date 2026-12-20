@@ -237,7 +237,9 @@ input, textarea, select, button {
 [data-signed-out] .hgv-frame,
 html[data-business="car"] .hgv-frame-shop,
 html:not([data-business="car"]) .hgv-frame-car,
-[data-pos="off"] .hgv-frame .hgv-pos { display: none; }
+[data-pos="off"] .hgv-frame .hgv-pos,
+[data-pos="off"] .hgv-frame-staff,
+html:not([data-pos="off"]) .hgv-frame-accountant { display: none; }
 [data-signed-out] body:has(.hgv-frame) { padding: 0; }
 @media (min-width: 1536px) {
   [data-pos="off"] body:has(.hgv-frame .hgv-pos) { --hgv-pos: 0px; padding-right: 0; }

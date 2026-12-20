@@ -861,6 +861,14 @@ export default function ExpenseManagementPage() {
   // /expenses?new=1 (the "+" at the top, search's shortcuts) opens the form.
   function handleDeepLink(params: URLSearchParams) {
     if (params.get("new") === "1" && !viewOnly) openModal();
+    // From the accountant's Home: the dates and RRA support it counted, abroad
+    // and in Rwanda alike, so the list adds up to the card.
+    const from = params.get("from"), to = params.get("to"), support = params.get("support");
+    const day = /^\d{4}-\d{2}-\d{2}$/;
+    if (from && to && day.test(from) && day.test(to)) {
+      setDateFrom(from); setDateTo(to); setScopeFilter(""); setPage(1);
+      setSupportFilter(SUPPORTS.includes(support as Support) ? (support as Support) : "");
+    }
   }
 
   function openModal() {
@@ -1120,7 +1128,7 @@ export default function ExpenseManagementPage() {
 
   return (
     <div className="min-h-screen">
-      <DeepLink keys={["new"]} onParams={handleDeepLink} />
+      <DeepLink keys={["new", "from", "to", "support"]} onParams={handleDeepLink} />
       {showHistory && <CorrectionHistory onClose={() => setShowHistory(false)} />}
       {showRra && <RraLedgerDialog currency={currency} selection={rraSelection} onClose={() => setShowRra(false)} />}
       {moving && (

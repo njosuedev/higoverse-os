@@ -8,6 +8,7 @@ import { ShoppingCart } from "lucide-react";
 import { Bone, SkeletonRows } from "@/app/components/ui/Skeleton";
 import { useLanguage } from "@/lib/language-context";
 import { PAYROLL_ROLES } from "@/lib/payroll-api";
+import { AccountantHomeSkeleton } from "./AccountantHome";
 import { RouteSkeleton } from "./PageSkeletons";
 
 /** The four pages across the top. */
@@ -51,6 +52,7 @@ export function SideMenuSkeleton({ role = "owner", isCar }: { role?: string; isC
   ].filter(Boolean);
   return (
     <div aria-hidden="true">
+      {viewer && <div className="mb-3"><SideRow w={40} /></div>}
       {groups.map((n, g) => (
         <div key={g} className={g ? "mt-4 max-lg:mt-2" : ""}>
           <div className="px-3 pb-1.5 max-lg:hidden"><Bone className="my-[3.5px] h-[9.5px]" style={{ width: [66, 56, 78][g] }} /></div>
@@ -144,7 +146,7 @@ export default function FrameSkeleton({ pathname }: { pathname: string }) {
           <img src="/higoverse-logo.png" alt="" className="h-8 w-8 rounded-press object-cover" />
           <span className="text-[23px] font-black leading-none tracking-[-0.8px] text-ink md:font-display md:text-[17px] md:font-semibold md:tracking-tight md:text-text">Higoverse</span>
         </div>
-        <div className="mx-2 hidden min-w-0 flex-1 items-stretch justify-center gap-1 self-stretch md:flex"><TopNavSkeleton /></div>
+        <div className="mx-2 hidden min-w-0 flex-1 items-stretch justify-center gap-1 self-stretch md:flex"><div className="hgv-frame-staff contents"><TopNavSkeleton /></div></div>
         <div className="flex items-center gap-2" aria-hidden="true">
           <Bone className="h-9 w-9 !rounded-full lg:w-56 xl:w-64" />
           <Bone className="h-9 w-9 !rounded-full" />
@@ -152,14 +154,23 @@ export default function FrameSkeleton({ pathname }: { pathname: string }) {
         </div>
       </header>
       <aside className="hgv-aside" aria-hidden="true">
-        <div className="flex-1 overflow-hidden px-2 py-3 lg:px-3"><SideMenuSkeleton isCar={null} /></div>
+        <div className="flex-1 overflow-hidden px-2 py-3 lg:px-3">
+          <div className="hgv-frame-staff"><SideMenuSkeleton isCar={null} /></div>
+          <div className="hgv-frame-accountant"><SideMenuSkeleton role="accountant" isCar /></div>
+        </div>
         <div className="border-t border-border px-2 py-3 lg:px-3"><AccountSkeleton /><SideRow w={44} /><SideRow w={60} /></div>
       </aside>
       <div className="hgv-tabbar md:hidden" aria-hidden="true">
         {[0, 1, 2, 3, 4].map((i) => <div key={i} className="hgv-tab"><Bone className="h-6 w-6" /></div>)}
       </div>
       {/* Both kinds of business, one of them shown. */}
-      <div className="hgv-frame-car"><RouteSkeleton pathname={pathname} isCar /></div>
+      <div className="hgv-frame-car">
+        {pathname === "/" ? (<>
+          {/* No point of sale at a car company: its accountant. */}
+          <div className="hgv-frame-accountant"><AccountantHomeSkeleton /></div>
+          <div className="hgv-frame-staff"><RouteSkeleton pathname={pathname} isCar /></div>
+        </>) : <RouteSkeleton pathname={pathname} isCar />}
+      </div>
       <div className="hgv-frame-shop"><RouteSkeleton pathname={pathname} isCar={false} /></div>
       <PosSkeleton />
     </div>
