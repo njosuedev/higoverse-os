@@ -8,6 +8,7 @@ from app.db.deps import get_shop_db
 from app.models.shop import Shop
 from app.schemas.shop import ShopUpdate
 from app.core.company import shop_tin
+from app.core.taxes import tax_dates_of
 
 router = APIRouter()
 
@@ -24,6 +25,7 @@ def _fmt(s: Shop) -> dict:
         "phone":        s.phone,
         "tin":          shop_tin(s),
         "tax_types":    s.tax_types or [],
+        "tax_dates":    tax_dates_of(s),
         "address":      s.address,
         "description":  s.description,
         "logo_url":     s.logo_url,

@@ -9,7 +9,7 @@ import { toAdminTab } from "@/lib/admin-nav";
 import { isPlatformRole } from "@/lib/auth";
 import {
   getAdminStats, getAdminShops, getAdminUsers, getAdminInsights, getTaxClients,
-  canEditClients, toggleShop, deleteShop, updateShop, verifyShopEmail, toggleUser, updateUserRole, setUserPassword, deleteUser, createShop, createShopUser,
+  type TaxDates, canEditClients, toggleShop, deleteShop, updateShop, verifyShopEmail, toggleUser, updateUserRole, setUserPassword, deleteUser, createShop, createShopUser,
   STAFF_ROLES, type AdminStats, type AdminShop, type AdminUser, type CreateShopPayload, type CreateShopUserPayload, type StaffRole,
   type AdminInsights, type CompanyHealth, COMPANY_HEALTH,
 } from "@/lib/admin-api";
@@ -32,7 +32,7 @@ import {
 import StaffProfileDialog from "@/app/components/admin/StaffProfileDialog";
 import AddStaffDialog from "@/app/components/admin/AddStaffDialog";
 import LayoutPicker from "@/app/components/admin/LayoutPicker";
-import TaxPicker from "@/app/components/admin/TaxPicker";
+import TaxPicker, { badDates, TaxDatesEditor } from "@/app/components/admin/TaxPicker";
 import TwoStepCard from "@/app/components/admin/TwoStepCard";
 import ProfileCard from "@/app/components/admin/ProfileCard";
 import PasswordCard from "@/app/components/admin/PasswordCard";
@@ -202,7 +202,7 @@ function AdminPanel() {
 
   // Edit-shop modal state
   const [editingShop, setEditingShop]       = useState<AdminShop | null>(null);
-  const [editShopForm, setEditShopForm]     = useState({ name: "", phone: "", tin: "", address: "", description: "", layout: "retail" as BusinessLayout, taxes: [] as string[] });
+  const [editShopForm, setEditShopForm]     = useState({ name: "", phone: "", tin: "", address: "", description: "", layout: "retail" as BusinessLayout, taxes: [] as string[], taxDates: {} as TaxDates });
   // Errors show after the first Save, then follow the typing.
   const [editTried, setEditTried]           = useState(false);
   const [createTried, setCreateTried]       = useState(false);
@@ -428,7 +428,7 @@ function AdminPanel() {
       address: splitAddress(shop.address).text,
       description: decodeShopHumanInfo(shop.description).desc ?? "",
       layout: normalizeLayout(shop.layout),
-      taxes: shop.tax_types ?? [],
+      taxes: shop.tax_types ?? [], taxDates: shop.tax_dates ?? {},
     });
     setEditTried(false);
     setEditError(null);
@@ -439,6 +439,7 @@ function AdminPanel() {
     name: editShopForm.name.trim() ? null : t("admin.err_shop_name_required"),
     phone: (() => { const k = phoneError(editShopForm.phone); return k ? t(k) : null; })(),
     tin: (() => { const k = tinError(editShopForm.tin); return k ? t(k) : null; })(),
+    dates: editShopForm.layout === "car" && editShopForm.taxes.some((c) => badDates(editShopForm.taxDates[c])) ? t("decl.err_dates") : null,
   };
   const editBad = (k: keyof typeof editErrors) => (editTried ? editErrors[k] : null);
   const [editError, setEditError] = useState<string | null>(null);
@@ -465,6 +466,7 @@ function AdminPanel() {
           ? { description: mergeDescription(editingShop.description, editShopForm.description.trim()) } : {}),
         layout: editShopForm.layout,
         ...(editShopForm.taxes.join("\n") !== (editingShop.tax_types ?? []).join("\n") ? { tax_types: editShopForm.taxes } : {}),
+        ...(JSON.stringify(editShopForm.taxDates) !== JSON.stringify(editingShop.tax_dates ?? {}) ? { tax_dates: editShopForm.taxDates } : {}),
       });
       setShops((p) => p.map((s) => s.id === editingShop.id ? { ...s, ...updated } : s));
       setEditingShop(null);
@@ -1375,9 +1377,10 @@ function AdminPanel() {
               <LayoutPicker value={editShopForm.layout} onChange={(l) => setEditShopForm({ ...editShopForm, layout: l })} />
 
               {/* Shown to its accountant: the "Tax types" card of their Home */}
-              {editShopForm.layout === "car" && (
+              {editShopForm.layout === "car" && (<>
                 <TaxPicker value={editShopForm.taxes} onChange={(taxes) => setEditShopForm((f) => ({ ...f, taxes }))} t={t} label={t("company.taxes")} />
-              )}
+                <TaxDatesEditor taxes={editShopForm.taxes} value={editShopForm.taxDates} onChange={(taxDates) => setEditShopForm((f) => ({ ...f, taxDates }))} t={t} />
+              </>)}
 
               <div>
                 <label className="block text-[11px] font-medium text-gray-500 mb-1">{t("items.description")}</label>

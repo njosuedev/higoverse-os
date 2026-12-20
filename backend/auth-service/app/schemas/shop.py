@@ -2,7 +2,7 @@ from pydantic import BaseModel, EmailStr, Field, field_validator, model_validato
 from typing import Optional
 
 from app.core.company import clean_phone, clean_tin
-from app.core.taxes import clean_taxes
+from app.core.taxes import clean_tax_dates, clean_taxes
 
 # UI templates a business can be assigned. Only the platform admin sets this
 # (admin create/patch); shop owners can't change it from their own settings.
@@ -103,6 +103,13 @@ class AdminShopPatch(ShopUpdate):
     @classmethod
     def taxes_clean(cls, v):
         return clean_taxes(v)
+
+    tax_dates:   Optional[dict[str, dict[str, Optional[str]]]] = Field(None, max_length=30)
+
+    @field_validator("tax_dates")
+    @classmethod
+    def tax_dates_clean(cls, v):
+        return clean_tax_dates(v)
 
     @field_validator("layout")
     @classmethod

@@ -1037,6 +1037,12 @@ def test_registered_taxes_of_a_company(client):
     # Editing something else keeps them.
     assert client.patch(url, headers=h, json={"description": "x"}).json()["data"]["tax_types"] == ["vat", "paye", "Gaming tax"]
     assert client.patch(url, headers=h, json={"tax_types": ["y" * 61]}).status_code == 422
+    # Start and closing dates, only for the taxes it has now.
+    dates = {"VAT": {"start": "2026-03-27", "end": None}, "cit": {"start": "2026-01-01"}, "paye": {"start": "", "end": ""}}
+    r = client.patch(url, headers=h, json={"tax_dates": dates})
+    assert r.json()["data"]["tax_dates"] == {"vat": {"start": "2026-03-27", "end": None}}, r.text[:300]
+    for bad in ({"start": "27/03/2026"}, {"start": "2026-03-27", "end": "2026-03-01"}):
+        assert client.patch(url, headers=h, json={"tax_dates": {"vat": bad}}).status_code == 422
     people = {}
     for role in ("accountant", "manager"):
         email = f"tax-{role}-{uuid.uuid4().hex[:8]}@example.com"
@@ -1044,10 +1050,11 @@ def test_registered_taxes_of_a_company(client):
         assert r.status_code in (200, 201), r.text[:200]
         people[role] = auth(_login(client, email, "Str0ng-pass-1").json()["access_token"])
     assert client.get("/api/v1/shop", headers=people["accountant"]).json()["data"]["tax_types"] == ["vat", "paye", "Gaming tax"]
-    client.put("/api/v1/shop", headers=people["manager"], json={"tax_types": []})
+    assert client.get("/api/v1/shop", headers=people["accountant"]).json()["data"]["tax_dates"]["vat"]["start"] == "2026-03-27"
+    client.put("/api/v1/shop", headers=people["manager"], json={"tax_types": [], "tax_dates": {}})
     assert client.get("/api/v1/shop", headers=people["manager"]).json()["data"]["tax_types"] == ["vat", "paye", "Gaming tax"]
     assert client.patch(url, headers=people["manager"], json={"tax_types": []}).status_code == 403
-    assert "tax_types" not in client.get(f"/api/v1/shops/{sid}").text
+    assert "tax_" not in client.get(f"/api/v1/shops/{sid}").text
     assert client.patch(url, headers=h, json={"tax_types": []}).json()["data"]["tax_types"] == []
 
 

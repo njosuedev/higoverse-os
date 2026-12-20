@@ -22,6 +22,7 @@ class Shop(Base):
     tin         = Column(String(9), nullable=True)
     # The taxes it is registered for (app/core/taxes.py), listed by the platform admin.
     tax_types   = Column(JSON, nullable=True)
+    tax_dates   = Column(JSON, nullable=True)  # when each started and closed
     address     = Column(String(500))
     description = Column(Text)
 

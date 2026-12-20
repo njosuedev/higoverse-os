@@ -8,10 +8,10 @@
 import type React from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AlertTriangle, CalendarClock, CircleCheck, FileCheck2, FileText, HandCoins, List, X, type LucideIcon } from "lucide-react";
-import DeclarationsTable, { TaxTypesTable } from "@/app/components/dashboard/DeclarationsTable";
+import { DeclarationsGrid, TaxTypesGrid } from "@/app/components/dashboard/DeclarationsTable";
 import { Bone, SkeletonRegion } from "@/app/components/ui/Skeleton";
 import Spinner from "@/app/components/ui/Spinner";
-import { CARDS, countOf, getDeclarations, inCard, ofYear, type CardKey, type Declaration } from "@/lib/declarations";
+import { CARDS, countOf, getDeclarations, inCard, ofYear, taxesOf, type CardKey, type Declaration } from "@/lib/declarations";
 import { useLanguage } from "@/lib/language-context";
 import { useShop } from "@/lib/shop-context";
 
@@ -96,14 +96,12 @@ export default function AccountantHome() {
           </div>
           {open && (
             <section ref={panel} key={open} aria-label={t(`decl.card_${open}`)}
-              className="hgv-fade-in mt-3 scroll-mb-20 scroll-mt-20 overflow-hidden rounded-lg border border-border bg-white md:mt-4">
-              <div className="flex items-center gap-2 border-b border-border px-3 py-2">
-                <h2 className="mr-auto text-xs font-bold text-text">{t(`decl.card_${open}`)} · {countOf(shown, open, registered)}</h2>
-                <button type="button" onClick={() => void pick(open)} aria-label={t("common.close")} title={t("common.close")} className="rounded p-0.5 text-text-faint hover:bg-paper-dim hover:text-text"><X size={14} /></button>
-              </div>
+              className="hgv-fade-in relative mt-3 scroll-mb-20 scroll-mt-20 rounded-lg bg-white px-3 pb-3 pt-3 md:mt-4 md:px-6">
+              <h2 className="mb-2 px-8 text-center text-[19px] font-bold text-text">{t(`decl.card_${open}`)}</h2>
+              <button type="button" onClick={() => void pick(open)} aria-label={t("common.close")} title={t("common.close")} className="absolute right-3 top-3 rounded p-1 text-text-faint hover:bg-paper-dim hover:text-text"><X size={15} /></button>
               {countOf(shown, open, registered) === 0 ? <p className="px-4 py-8 text-center text-xs text-text-muted">{t(shown.length ? "decl.none_here" : "decl.empty")}</p>
-                : open === "types" ? <TaxTypesTable rows={shown} registered={registered} />
-                : <DeclarationsTable rows={shown.filter((d) => inCard(d, open))} />}
+                : open === "types" ? <TaxTypesGrid taxes={taxesOf(shown, registered)} registered={registered} dates={shop?.tax_dates ?? {}} />
+                : <DeclarationsGrid rows={shown.filter((d) => inCard(d, open))} />}
             </section>
           )}</>
         )}

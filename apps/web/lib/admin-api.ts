@@ -59,6 +59,7 @@ export interface AdminShop {
   layout?: string;
   /** Taxes it is registered for, as in TaxClient.tax_types. */
   tax_types?: string[];
+  tax_dates?: TaxDates;
   is_active: boolean;
   email_verified: boolean;
   owner_email: string | null;
@@ -138,6 +139,7 @@ export interface UpdateShopPayload {
   logo_url?: string;
   layout?: BusinessLayout;
   tax_types?: string[];
+  tax_dates?: TaxDates;
 }
 
 export async function updateShop(shopId: string, payload: UpdateShopPayload): Promise<AdminShop> {
@@ -397,6 +399,9 @@ export interface TaxClient {
 }
 
 export type TaxClientInput = Pick<TaxClient, "name" | "delegate" | "phone" | "tin" | "notes" | "monthly_fee" | "tax_types">;
+
+/** When each registered tax started and closed (days, or null). */
+export type TaxDates = Record<string, { start: string | null; end: string | null }>;
 
 /** The taxes on our list, named by "tax.<code>". Keep in sync with TAX_TYPES
  *  in auth-service app/core/taxes.py. */

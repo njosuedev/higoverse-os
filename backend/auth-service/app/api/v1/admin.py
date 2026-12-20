@@ -22,6 +22,7 @@ from app.models.shop import Shop
 from app.models.user import User
 from app.schemas.shop import AdminCreateShopRequest, AdminShopPatch
 from app.core.company import shop_tin
+from app.core.taxes import tax_dates_of
 from app.schemas.user import AdminCreateStaffRequest, AdminCreateUserRequest
 
 # The roles a company's people can have. "admin" is the platform admin: no
@@ -75,6 +76,7 @@ def _fmt_shop(s: Shop, owner_email: str | None = None, user_count: int = 0) -> d
         "phone":          s.phone,
         "tin":            shop_tin(s),
         "tax_types":      s.tax_types or [],
+        "tax_dates":      tax_dates_of(s),
         "address":        s.address,
         "description":    s.description,
         "logo_url":       s.logo_url,

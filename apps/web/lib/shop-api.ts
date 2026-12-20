@@ -47,6 +47,8 @@ export interface Shop {
   tin?: string | null;
   /** Taxes it is registered for, listed by the platform admin. */
   tax_types?: string[];
+  /** When each of them started and closed. */
+  tax_dates?: Record<string, { start: string | null; end: string | null }>;
   address?: string;
   description?: string;
   logo_url?: string;
