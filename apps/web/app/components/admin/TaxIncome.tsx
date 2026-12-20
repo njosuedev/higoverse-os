@@ -27,7 +27,7 @@ export function TaxIncomeSummary({ t, period, setPeriod, data }: {
   const pct = data && data.expected > 0 ? Math.round((data.received / data.expected) * 100) : 0;
   const top = Math.max(1, ...(data?.history ?? []).map((h) => Math.max(h.expected, h.received)));
   const card = (label: string, value: string, sub: string, tone: string) => (
-    <div className="min-w-0 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5">
+    <div className={`min-w-0 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 ${tone.includes("amber") ? "hgv-warn" : ""}`}>
       <p className="truncate text-[11px] font-semibold uppercase tracking-wide text-slate-500">{label}</p>
       <p className={`truncate text-sm font-bold tabular-nums ${tone}`}>{value}</p>
       <p className="truncate text-[11px] text-slate-500">{sub}</p>
@@ -43,7 +43,7 @@ export function TaxIncomeSummary({ t, period, setPeriod, data }: {
       </div>
       {!data ? <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">{[0, 1, 2, 3].map((i) => <StatSkeleton key={i} slim />)}</div> : (
         <>
-          <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
+          <div className="hgv-stat-row grid grid-cols-2 gap-2 lg:grid-cols-4">
             {card(t("tinc.expected"), `Rwf ${money(data.expected)}`, `${data.clients_expected} ${t("tinc.clients")}`, "text-slate-900")}
             {card(t("tinc.received"), `Rwf ${money(data.received)}`, `${data.clients_paid} / ${data.clients_expected} ${t("tinc.paid_in_full")}`, "text-[#057642]")}
             {card(t("tinc.outstanding"), `Rwf ${money(data.outstanding)}`, t("tinc.outstanding_hint"), data.outstanding > 0 ? "text-amber-700" : "text-slate-900")}

@@ -27,6 +27,9 @@ const TONE: Record<string, string> = {
   access: "bg-ink-soft text-ink", plain: "bg-paper-dim text-text-muted",
 };
 
+/** A column of the timeline, from tablets up (on phones each entry is a block). */
+const CELL = "sm:min-w-0 sm:border-l sm:border-slate-200 sm:px-2 sm:py-1 sm:text-xs sm:leading-5";
+
 export default function SystemLogs({ t, lang, shops }: { t: (k: string) => string; lang: string; shops: AdminShop[] }) {
   const [view, setView] = useState<"timeline" | "people">("timeline");
   const [role, setRole] = useState<string>("accountant");
@@ -112,7 +115,7 @@ export default function SystemLogs({ t, lang, shops }: { t: (k: string) => strin
   const inputCls = "rounded-lg border border-gray-200 bg-white px-2 py-1 text-xs text-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-100";
 
   return (
-    <div className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
+    <div className="hgv-rows overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
       {/* Title, view and tools */}
       <div className="flex flex-col gap-2 border-b border-gray-100 bg-slate-50/60 px-3 py-1.5 sm:flex-row sm:items-center">
         <div className="min-w-0">
@@ -191,27 +194,33 @@ export default function SystemLogs({ t, lang, shops }: { t: (k: string) => strin
           <div>
             {days.map((g) => (
               <section key={g.day}>
-                <h3 className="sticky top-0 z-[1] border-b border-gray-100 bg-slate-50 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-gray-500">{g.day}</h3>
-                <ul className="divide-y divide-gray-50">
+                <h3 className="sticky top-0 z-[1] border-b border-gray-100 bg-slate-50 px-3 py-1 text-center text-[11px] font-semibold uppercase tracking-wider text-gray-500">{g.day}</h3>
+                <ul className="divide-y divide-gray-100">
                   {g.rows.map((r) => {
                     const d = describeActivity(r, t, 11);
                     const dev = deviceName(r.device);
                     return (
-                      <li key={r.id} className="flex items-start gap-2 px-3 py-1 hover:bg-slate-50">
-                        <span className="w-9 shrink-0 text-[11px] !leading-5 tabular-nums text-gray-400">{timeOf(r.at)}</span>
-                        <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded ${TONE[d.tone]}`}>{d.icon}</span>
-                        <span className="min-w-0 flex-1 text-xs !leading-5 sm:flex sm:items-start sm:gap-4">
-                          <span className="block min-w-0 break-words text-gray-800 sm:flex-1">
+                      <li key={r.id} className="flex items-start gap-2 px-3 py-1 hover:bg-slate-50 sm:grid sm:grid-cols-[3rem_2.25rem_minmax(0,3fr)_minmax(0,1.8fr)_minmax(0,1.2fr)_minmax(0,1.6fr)_minmax(0,2fr)] sm:items-stretch sm:gap-0 sm:py-0 sm:text-center">
+                        <span className="w-9 shrink-0 text-[11px] !leading-5 tabular-nums text-gray-400 sm:w-auto sm:py-1">{timeOf(r.at)}</span>
+                        <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded sm:place-self-center ${TONE[d.tone]}`}>{d.icon}</span>
+                        <span className="min-w-0 flex-1 text-xs !leading-5 sm:contents">
+                          <span className={`block min-w-0 break-words text-gray-800 ${CELL}`}>
                             {d.text}
                             {d.sub && r.action !== "page" && <span className="ml-2 break-all text-gray-400">{d.sub}</span>}
                           </span>
-                          <span className="block text-gray-400 sm:max-w-[60%] sm:shrink-0 sm:text-right">
-                            <button onClick={() => setPerson({ id: r.user_id, label: who(r) })} className="font-semibold text-gray-600 hover:underline">{who(r)}</button>
-                            {" · "}{roleName(r.role)}{" · "}
-                            {r.shop_id
-                              ? <button onClick={() => setShopId(r.shop_id!)} className="hover:underline">{r.shop_name ?? "-"}</button>
-                              : "Higoverse"}
-                            {isAccess(r.action) && (dev || r.ip) ? ` · ${[dev, r.ip].filter(Boolean).join(" · ")}` : ""}
+                          <span className="block text-gray-400 sm:contents">
+                            <span className={CELL}><button onClick={() => setPerson({ id: r.user_id, label: who(r) })} className="font-semibold text-gray-600 hover:underline sm:max-w-full sm:break-words">{who(r)}</button></span>
+                            <span className="sm:hidden"> · </span>
+                            <span className={CELL}>{roleName(r.role)}</span>
+                            <span className="sm:hidden"> · </span>
+                            <span className={CELL}>
+                              {r.shop_id
+                                ? <button onClick={() => setShopId(r.shop_id!)} className="hover:underline">{r.shop_name ?? "-"}</button>
+                                : "Higoverse"}
+                            </span>
+                            <span className={`${CELL} sm:break-words`}>
+                              {isAccess(r.action) && (dev || r.ip) && <><span className="sm:hidden"> · </span>{[dev, r.ip].filter(Boolean).join(" · ")}</>}
+                            </span>
                           </span>
                         </span>
                       </li>

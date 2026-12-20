@@ -3,7 +3,8 @@
 // On computers every page of a business is drawn compact, like the Ledger:
 // small text, slim rows. The sizes are in globals.css ("COMPACT PAGES") and
 // in the compact:… classes. Phones and tablets keep their size, and the
-// admin panel has its own compact layout. Owners, managers and accountants
+// admin panel has its own compact layout. Owners, managers, accountants
+// and the admin panel
 // also get the colour cards and centred tables ("SMART PAGES").
 
 import { useLayoutEffect } from "react";

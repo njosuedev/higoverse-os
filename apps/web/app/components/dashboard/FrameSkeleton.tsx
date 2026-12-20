@@ -95,10 +95,9 @@ export function AdminFrameSkeleton() {
       </header>
       <aside className="hgv-aside" aria-hidden="true">
         <div className="flex flex-1 flex-col gap-0.5 overflow-hidden px-2 py-3 lg:px-3">
-          <div className="px-3 pb-1.5 max-lg:hidden"><Bone className="my-[3.5px] h-[9.5px] w-20" /></div>
           {[0, 1, 2, 3, 4, 5, 6, 7].map((i) => (
-            <div key={i} className="flex h-8 items-center gap-2.5 px-3 max-lg:h-14 max-lg:flex-col max-lg:justify-center max-lg:gap-1.5 max-lg:px-0.5">
-              <Bone className="h-4 w-4 shrink-0 max-lg:h-5 max-lg:w-5" />
+            <div key={i} className="flex h-10 items-center gap-3 px-3 max-lg:h-14 max-lg:flex-col max-lg:justify-center max-lg:gap-1.5 max-lg:px-0.5">
+              <Bone className="h-5 w-5 shrink-0" />
               <Bone className="h-2.5 max-lg:h-2 max-lg:max-w-11" style={{ width: WIDTHS[i % 6] }} />
             </div>
           ))}

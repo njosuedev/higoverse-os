@@ -593,7 +593,7 @@ function AdminPanel() {
 
   // ── Render ────────────────────────────────────────────────────────────────
   return (
-    <div className="min-h-screen bg-slate-50">
+    <div className="min-h-screen">
       <main className="max-w-[1480px] mx-auto px-3 sm:px-4 py-2 space-y-2">
         {editingUser && (
           <EditUserDialog user={editingUser} t={t} onClose={() => setEditingUser(null)}
@@ -661,7 +661,6 @@ function AdminPanel() {
             <GrowthPanel insights={insights} shops={visibleShops} loading={loading} t={t} lang={lang}
               onOpenCompany={setDetailId}
               onFilterHealth={(h) => { setShopFilter(h); router.replace("/admin?tab=shops", { scroll: false }); }} />
-            <h2 className="pt-1 text-[11px] font-semibold uppercase tracking-wider text-gray-400">{t("admin.platform_section")}</h2>
             {loading ? (
               <>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
@@ -679,7 +678,7 @@ function AdminPanel() {
             ) : stats ? (
               <>
                 {/* KPI row */}
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                <div className="hgv-stat-row grid grid-cols-2 sm:grid-cols-4 gap-2">
                   {[
                     { label: t("admin.series_companies"), value: stats.total_shops, sub: `${stats.inactive_shops} ${t("admin.inactive_suffix")}`, icon: Store    },
                     { label: t("admin.total_users"),    value: stats.total_users,    sub: `${stats.active_users} ${t("common.active")}`, icon: Users    },
@@ -840,7 +839,7 @@ function AdminPanel() {
 
         {/* ══ SHOPS ═══════════════════════════════════════════════════════════ */}
         {tab === "shops" && (
-          <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+          <div className="hgv-rows bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
             {/* Toolbar */}
             <div className="flex flex-col sm:flex-row sm:items-center gap-2 px-3 py-1.5 border-b border-gray-100 bg-slate-50/60">
               <div className="flex items-center gap-2 flex-wrap">
@@ -895,7 +894,7 @@ function AdminPanel() {
               <div className="overflow-x-auto">
                 <table className="w-full text-xs text-slate-700">
                   <thead className="border-b border-slate-200 bg-slate-50 text-left text-[11px] uppercase text-slate-500">
-                    <tr className="[&>th]:whitespace-nowrap [&>th]:px-1.5 [&>th]:py-1.5 [&>th]:font-bold">
+                    <tr className="[&>th]:whitespace-nowrap [&>th]:px-1 [&>th]:py-1.5 [&>th]:font-bold">
                       <th data-primary>{t("admin.shop_label")}</th>
                       <th>{t("common.email")}</th>
                       <th>{t("common.phone")}</th>
@@ -915,7 +914,7 @@ function AdminPanel() {
                   const info     = insightOf.get(shop.id);
                   const address  = formatPublicAddress(shop.address);
                   return (
-                    <tr key={shop.id} className="group hover:bg-slate-50 [&>td]:px-1.5 [&>td]:py-1">
+                    <tr key={shop.id} className="group hover:bg-slate-50 [&>td]:px-1 [&>td]:py-1">
                       <td>
                         <span className="flex items-center gap-1.5 pl-1 max-sm:flex-wrap">
                           <span className="relative shrink-0">
@@ -1000,7 +999,7 @@ function AdminPanel() {
 
         {/* ══ USERS ═══════════════════════════════════════════════════════════ */}
         {tab === "users" && (
-          <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+          <div className="hgv-rows bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
             <div className="flex flex-col sm:flex-row sm:items-center gap-2 px-3 py-1.5 border-b border-gray-100 bg-slate-50/60">
               <div className="flex text-xs rounded-lg overflow-hidden border border-gray-200">
                 {(["all", "admin", "hv_staff", "owner", "staff"] as const).map((r) => (
@@ -1041,7 +1040,7 @@ function AdminPanel() {
               <div className="overflow-x-auto">
                 <table className="w-full text-xs text-slate-700">
                   <thead className="border-b border-slate-200 bg-slate-50 text-left text-[11px] uppercase text-slate-500">
-                    <tr className="[&>th]:whitespace-nowrap [&>th]:px-2 [&>th]:py-1.5 [&>th]:font-bold">
+                    <tr className="[&>th]:whitespace-nowrap [&>th]:px-1.5 [&>th]:py-1.5 [&>th]:font-bold">
                       <th data-primary>{t("common.user")}</th>
                       <th>{t("common.email")}</th>
                       <th>{t("admin.shop_label")}</th>
@@ -1056,7 +1055,7 @@ function AdminPanel() {
                   const isMe = u.id === user?.id;
                   const busy = actionId === u.id;
                   return (
-                    <tr key={u.id} className={`group hover:bg-slate-50 [&>td]:px-2 [&>td]:py-1 ${!u.is_active ? "text-slate-400" : ""}`}>
+                    <tr key={u.id} className={`group hover:bg-slate-50 [&>td]:px-1.5 [&>td]:py-1 ${!u.is_active ? "text-slate-400" : ""}`}>
                       <td>
                       <PersonCell onOpen={isPlatformRole(u.role) ? () => setProfileId(u.id) : undefined} title={t("prof.view")}>
                         {u.photo

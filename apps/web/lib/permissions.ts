@@ -50,9 +50,10 @@ export function isExpensesOnly(role: string | undefined, layout: string | undefi
 }
 
 /** Who gets the look of the car accountant's Home (colour cards, white boxes,
- *  centred tables): a business's owner, managers and accountant. The rest of
+ *  centred tables): a business's owner, managers and accountant, and Higoverse's own
+ *  admins and staff. The rest of
  *  it is in globals.css ("SMART PAGES"), switched on by CompactView. */
-export const SMART_ROLES = ["owner", "manager", "accountant"];
+export const SMART_ROLES = ["owner", "manager", "accountant", "admin", "hv_staff"];
 export function useSmartLook(): boolean {
   const { user } = useAuth();
   return SMART_ROLES.includes(user?.role ?? "");

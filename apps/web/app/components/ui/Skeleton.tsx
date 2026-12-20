@@ -115,7 +115,7 @@ export function SlimTableSkeleton({ cols, main = 0, rows = 14, avatar = false }:
  *  `slim` is the admin panel's size. */
 export function StatSkeleton({ slim = false }: { slim?: boolean }) {
   return slim ? (
-    <div aria-hidden="true" className="h-[68px] rounded-xl border border-border bg-white px-2.5 py-2">
+    <div aria-hidden="true" className="hgv-card-bone h-[68px] rounded-xl border border-border bg-white px-2.5 py-2">
       <Bone className="h-2 w-20" />
       <Bone className="mt-2.5 h-3 w-14" />
       <Bone className="mt-2.5 h-2 w-24 max-w-full" />

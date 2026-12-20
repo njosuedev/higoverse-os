@@ -457,7 +457,7 @@ export default function HigoverseExpenses({ t }: { t: T }) {
 
   const top = useMemo(() => Math.max(1, ...(summary?.history ?? []).map((h) => Math.max(h.total, h.income))), [summary]);
   const card = (label: string, value: string, sub: string, tone: string) => (
-    <div className="min-w-0 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5">
+    <div className={`min-w-0 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 ${tone.includes("red") ? "hgv-warn" : ""}`}>
       <p className="truncate text-[11px] font-semibold uppercase tracking-wide text-slate-500">{label}</p>
       <p className={`truncate text-sm font-bold tabular-nums ${tone}`}>{value}</p>
       <p className="truncate text-[11px] text-slate-500">{sub}</p>
@@ -473,7 +473,7 @@ export default function HigoverseExpenses({ t }: { t: T }) {
 
   return (
     <div className="space-y-2">
-      <div className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
+      <div className="hgv-rows overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
         <div className="flex flex-col gap-2 border-b border-gray-100 bg-slate-50/60 px-3 py-1.5 sm:flex-row sm:items-center">
           <h2 className="flex items-center gap-2 text-sm font-semibold text-gray-800">
             <Receipt size={14} className="text-ink" /> {t("hvx.title")}
@@ -502,7 +502,7 @@ export default function HigoverseExpenses({ t }: { t: T }) {
         <div className="border-b border-gray-100 px-3 py-2">
           {!summary ? <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">{[0, 1, 2, 3].map((i) => <StatSkeleton key={i} slim />)}</div> : (
             <>
-              <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
+              <div className="hgv-stat-row grid grid-cols-2 gap-2 lg:grid-cols-4">
                 {card(t("hvx.total"), `Rwf ${money(summary.total)}`, monthLabel(summary.period), "text-slate-900")}
                 {card(t("hvx.salaries"), `Rwf ${money(summary.salaries)}`,
                   summary.salaries_left > 0 ? t("hvx.salaries_left").replace("{left}", money(summary.salaries_left)) : `${t("hvx.of")} ${money(summary.salaries_owed)}`,
@@ -558,31 +558,49 @@ export default function HigoverseExpenses({ t }: { t: T }) {
             <p className="text-sm font-semibold text-gray-400">{t("hvx.none")}</p>
           </div>
         ) : (
-          <ul className="divide-y divide-slate-100">
-            {rows.map((x) => (
-              <li key={x.id} className="flex items-center gap-2 px-3 py-1 hover:bg-slate-50">
-                <span className={`hidden w-24 shrink-0 truncate rounded px-1.5 py-px text-center text-[10.5px] font-semibold sm:block ${
-                  x.category === "salary" ? "bg-blue-50 text-[#0a66c2]" : "bg-amber-50 text-amber-800"}`}>{t(`hvx.cat_${x.category}`)}</span>
-                <span className="min-w-0 flex-1 sm:flex sm:items-baseline sm:gap-2">
-                  <span className="block truncate text-xs font-semibold text-slate-800">{x.employee_name ?? x.description}</span>
-                  <span className="block truncate text-xs text-slate-500 sm:shrink-0">
-                    <span className="sm:hidden">{t(`hvx.cat_${x.category}`)} · </span>
-                    {x.spent_on}{x.method ? ` · ${methodLabel(x.method)}` : ""}{x.reference ? ` · ${x.reference}` : ""}
-                  </span>
-                </span>
-                <span className="text-xs font-bold tabular-nums text-slate-900">{money(x.amount)}</span>
-                <button onClick={() => setExpense(x)} disabled={busy} aria-label={t("common.edit")} title={t("common.edit")}
-                  className="rounded p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-700"><Pencil size={13} /></button>
-                <button onClick={() => void remove(x)} disabled={busy} aria-label={t("common.delete")} title={t("common.delete")}
-                  className="rounded p-1 text-gray-400 hover:bg-red-50 hover:text-red-600"><Trash2 size={13} /></button>
-              </li>
-            ))}
-          </ul>
+          <div className="overflow-x-auto">
+            <table className="w-full text-xs text-slate-700">
+              <thead className="border-b border-slate-200 bg-slate-50 text-left text-[11px] uppercase text-slate-500">
+                <tr className="[&>th]:whitespace-nowrap [&>th]:px-2 [&>th]:py-1.5 [&>th]:font-bold">
+                  <th>{t("common.date")}</th>
+                  <th data-primary>{t("expenses.col_title")}</th>
+                  <th>{t("hvx.category")}</th>
+                  <th>{t("hvx.amount")}</th>
+                  <th>{t("hvx.method")}</th>
+                  <th>{t("hvx.reference")}</th>
+                  <th className="w-px bg-slate-50 sm:sticky sm:right-0" />
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {rows.map((x) => (
+                  <tr key={x.id} className="group hover:bg-slate-50 [&>td]:px-2 [&>td]:py-1">
+                    <td className="whitespace-nowrap tabular-nums">{x.spent_on}</td>
+                    <td className="font-semibold text-slate-800">{x.employee_name ?? x.description}</td>
+                    <td>
+                      <span className={`whitespace-nowrap rounded px-1.5 py-px text-[10.5px] font-semibold ${
+                        x.category === "salary" ? "bg-blue-50 text-[#0a66c2]" : "bg-amber-50 text-amber-800"}`}>{t(`hvx.cat_${x.category}`)}</span>
+                    </td>
+                    <td className="whitespace-nowrap font-bold tabular-nums text-slate-900">{money(x.amount)}</td>
+                    <td className="whitespace-nowrap">{x.method ? methodLabel(x.method) : "-"}</td>
+                    <td>{x.reference || "-"}</td>
+                    <td className="whitespace-nowrap bg-white group-hover:bg-slate-50 sm:sticky sm:right-0">
+                      <span className="flex items-center justify-end gap-1">
+                        <button onClick={() => setExpense(x)} disabled={busy} aria-label={t("common.edit")} title={t("common.edit")}
+                          className="rounded p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-700"><Pencil size={13} /></button>
+                        <button onClick={() => void remove(x)} disabled={busy} aria-label={t("common.delete")} title={t("common.delete")}
+                          className="rounded p-1 text-gray-400 hover:bg-red-50 hover:text-red-600"><Trash2 size={13} /></button>
+                      </span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
       </div>
 
       {/* Employees and their salaries for the month */}
-      <div className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
+      <div className="hgv-rows overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
         <div className="flex flex-wrap items-center gap-2 border-b border-gray-100 bg-slate-50/60 px-3 py-1.5">
           <h2 className="mr-auto flex items-center gap-2 text-sm font-semibold text-gray-800">
             <Users size={14} className="text-ink" /> {t("hvx.employees")}
@@ -602,32 +620,47 @@ export default function HigoverseExpenses({ t }: { t: T }) {
         ) : employees.length === 0 ? (
           <p className="px-4 py-8 text-center text-sm text-slate-500">{t("hvx.no_employees")}</p>
         ) : (
-          <ul className="divide-y divide-slate-100">
-            {employees.filter((e) => !past.includes(e)).map((e) => {
-              const s = summary?.staff.find((x) => x.employee_id === e.id);
-              const left = s ? Math.max(0, s.owed - s.paid) : 0;
-              return (
-                <li key={e.id} className="flex items-center gap-2 px-3 py-1 hover:bg-slate-50">
-                  <span className="min-w-0 flex-1 sm:flex sm:items-baseline sm:gap-2">
-                    <span className="block truncate text-xs font-semibold text-slate-800">{e.name}</span>
-                    <span className="block truncate text-xs text-slate-500 sm:shrink-0">
-                      {e.position ? `${e.position} · ` : ""}{t("hvx.salary")} {money(e.monthly_salary)}
-                      {e.end_date ? ` · ${t("hvx.left_on")} ${e.end_date}` : ""}
-                    </span>
-                  </span>
-                  {s ? status(s.status) : <span className="text-[10.5px] text-slate-400">{t("hvx.not_yet")}</span>}
-                  {left > 0 && (
-                    <button onClick={() => setExpense({ period, category: "salary", employee_id: e.id, amount: left })}
-                      className="rounded-lg border border-[#0a66c2]/30 px-2 py-px text-[11px] font-semibold text-[#0a66c2] hover:bg-blue-50">
-                      {t("hvx.pay")}
-                    </button>
-                  )}
-                  <button onClick={() => setEmployee(e)} aria-label={t("common.edit")} title={t("common.edit")}
-                    className="rounded p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-700"><Pencil size={13} /></button>
-                </li>
-              );
-            })}
-          </ul>
+          <div className="overflow-x-auto">
+            <table className="w-full text-xs text-slate-700">
+              <thead className="border-b border-slate-200 bg-slate-50 text-left text-[11px] uppercase text-slate-500">
+                <tr className="[&>th]:whitespace-nowrap [&>th]:px-2 [&>th]:py-1.5 [&>th]:font-bold">
+                  <th data-primary>{t("hvx.name")}</th>
+                  <th>{t("hvx.position")}</th>
+                  <th>{t("hvx.monthly_salary")}</th>
+                  <th>{t("common.status")}</th>
+                  <th className="w-px bg-slate-50 sm:sticky sm:right-0" />
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {employees.filter((e) => !past.includes(e)).map((e) => {
+                  const s = summary?.staff.find((x) => x.employee_id === e.id);
+                  const left = s ? Math.max(0, s.owed - s.paid) : 0;
+                  return (
+                    <tr key={e.id} className="group hover:bg-slate-50 [&>td]:px-2 [&>td]:py-1">
+                      <td className="font-semibold text-slate-800">{e.name}
+                        {e.end_date && <span className="ml-1.5 font-normal text-slate-500">· {t("hvx.left_on")} {e.end_date}</span>}
+                      </td>
+                      <td>{e.position || "-"}</td>
+                      <td className="whitespace-nowrap font-bold tabular-nums text-slate-900">{money(e.monthly_salary)}</td>
+                      <td>{s ? status(s.status) : <span className="text-[10.5px] text-slate-400">{t("hvx.not_yet")}</span>}</td>
+                      <td className="whitespace-nowrap bg-white group-hover:bg-slate-50 sm:sticky sm:right-0">
+                        <span className="flex items-center justify-end gap-1">
+                          {left > 0 && (
+                            <button onClick={() => setExpense({ period, category: "salary", employee_id: e.id, amount: left })}
+                              className="rounded-lg border border-[#0a66c2]/30 px-2 py-px text-[11px] font-semibold text-[#0a66c2] hover:bg-blue-50">
+                              {t("hvx.pay")}
+                            </button>
+                          )}
+                          <button onClick={() => setEmployee(e)} aria-label={t("common.edit")} title={t("common.edit")}
+                            className="rounded p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-700"><Pencil size={13} /></button>
+                        </span>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
         )}
         {past.length > 0 && (
           <details className="border-t border-slate-100 px-4 py-2 text-xs text-slate-500">

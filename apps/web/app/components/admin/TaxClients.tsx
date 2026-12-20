@@ -342,7 +342,7 @@ export default function TaxClients({ t, shops, onOpenCompany, onRows, initialQue
   const btn = "flex items-center justify-center gap-1.5 rounded-lg border border-gray-200 px-2.5 py-1.5 text-xs font-medium text-gray-600 hover:bg-gray-50 disabled:opacity-40";
 
   return (
-    <div className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
+    <div className="hgv-rows overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
       <div className="flex flex-col gap-2 border-b border-gray-100 bg-slate-50/60 px-3 py-2 sm:flex-row sm:items-center">
         <h2 className="flex items-center gap-2 text-sm font-semibold text-gray-800">
           <Landmark size={14} className="text-ink" /> {t("admin.tab_clients")}
@@ -395,14 +395,19 @@ export default function TaxClients({ t, shops, onOpenCompany, onRows, initialQue
             </div>
             <span className="shrink-0 text-xs tabular-nums text-gray-600">{doneOf ? `${finished} / ${total}` : "…"}</span>
           </div>
-          <div role="group" aria-label={t("done.title")} className="flex gap-1">
-            {([["all", t("common.all"), total], ["left", t("done.left"), total - finished], ["done", t("done.done"), finished]] as const).map(([k, name, n]) => (
-              <button key={k} onClick={() => setDoneFilter(k)} aria-pressed={doneFilter === k}
-                className={`flex-1 whitespace-nowrap rounded-lg border px-2 py-1 text-xs font-semibold sm:flex-none ${doneFilter === k ? "border-ink bg-ink text-white" : "border-gray-200 text-gray-600 hover:bg-gray-50"}`}>
-                {name}{doneOf || k === "all" ? ` (${n})` : ""}
-              </button>
-            ))}
-          </div>
+        </div>
+      )}
+
+      {/* The month's work; a card shows only its clients. */}
+      {total > 0 && (
+        <div role="group" aria-label={t("done.title")} className="hgv-stat-row grid grid-cols-3 gap-2 border-b border-gray-100 px-3 py-2">
+          {([["all", t("common.all"), total], ["left", t("done.left"), total - finished], ["done", t("done.done"), finished]] as const).map(([k, name, n]) => (
+            <button key={k} type="button" onClick={() => setDoneFilter(k)} aria-pressed={doneFilter === k}
+              className={`min-w-0 rounded-xl border border-gray-200 bg-white px-2.5 py-1.5 text-left ${k === "left" && doneOf && n > 0 ? "hgv-warn" : ""}`}>
+              <p className="truncate text-[11px] font-semibold text-slate-500">{name}</p>
+              <p className="text-sm font-bold tabular-nums text-slate-900">{doneOf || k === "all" ? n : "…"}</p>
+            </button>
+          ))}
         </div>
       )}
 

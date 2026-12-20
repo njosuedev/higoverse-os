@@ -41,6 +41,9 @@ export function actionLabel(e: AuditEntry, t: (k: string) => string): string {
 }
 
 /** Everything the platform admins did, newest first. */
+/** A column of the log, from tablets up (on phones each entry is a block). */
+const CELL = "sm:min-w-0 sm:border-l sm:border-slate-200 sm:px-2 sm:py-1 sm:text-xs sm:leading-5";
+
 export default function AuditLog({ t, lang }: { t: (k: string) => string; lang: string }) {
   const [rows, setRows] = useState<AuditEntry[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -113,19 +116,23 @@ export default function AuditLog({ t, lang }: { t: (k: string) => string; lang: 
         <div>
           {days.map((d) => (
             <section key={d.day}>
-              <h3 className="sticky top-0 border-b border-gray-100 bg-slate-50 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-gray-500">{d.day}</h3>
-              <ul className="divide-y divide-gray-50">
+              <h3 className="sticky top-0 border-b border-gray-100 bg-slate-50 px-3 py-1 text-center text-[11px] font-semibold uppercase tracking-wider text-gray-500">{d.day}</h3>
+              <ul className="divide-y divide-gray-100">
                 {d.items.map((r) => {
                   const Icon = ICONS[r.action] ?? History;
                   const danger = r.action.endsWith(".delete") || r.action.endsWith(".disable");
                   return (
-                    <li key={r.id} className="flex items-start gap-2 px-3 py-1 hover:bg-slate-50">
-                      <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded ${danger ? "bg-accent-soft text-accent-dark" : "bg-ink-soft text-ink"}`}>
+                    <li key={r.id} className="flex items-start gap-2 px-3 py-1 hover:bg-slate-50 sm:grid sm:grid-cols-[2.25rem_minmax(0,1fr)_minmax(0,15rem)_11rem] sm:items-stretch sm:gap-0 sm:py-0 sm:text-center">
+                      <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded sm:place-self-center ${danger ? "bg-accent-soft text-accent-dark" : "bg-ink-soft text-ink"}`}>
                         <Icon size={11} />
                       </span>
-                      <span className="min-w-0 flex-1 text-xs !leading-5 sm:flex sm:items-start sm:gap-4">
-                        <span className="block min-w-0 break-words text-gray-800 sm:flex-1">{actionLabel(r, t)}</span>
-                        <span className="block text-gray-400 sm:shrink-0">{r.admin_email ?? "-"} · {fullDate(r.at, lang)}</span>
+                      <span className="min-w-0 flex-1 text-xs !leading-5 sm:contents">
+                        <span className={`block min-w-0 break-words text-gray-800 ${CELL}`}>{actionLabel(r, t)}</span>
+                        <span className="block text-gray-400 sm:contents">
+                          <span className={`sm:truncate ${CELL}`} title={r.admin_email ?? undefined}>{r.admin_email ?? "-"}</span>
+                          <span className="sm:hidden"> · </span>
+                          <span className={CELL}>{fullDate(r.at, lang)}</span>
+                        </span>
                       </span>
                     </li>
                   );

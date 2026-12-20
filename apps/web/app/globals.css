@@ -659,8 +659,8 @@ select:-webkit-autofill {
 }
 
 /* ── SMART PAGES ────────────────────────────────────────────────
-   The look of the car accountant's Home, for owners, managers and
-   accountants (html[data-smart], set by CompactView). Rows of figures marked
+   The look of the car accountant's Home, for owners, managers,
+   accountants and the admin panel (html[data-smart], set by CompactView). Rows of figures marked
    .hgv-stat-row become cards in the logo's blue, orange (.hgv-warn) for what
    needs attention; the boxes lose their border; tables have lines all around
    and are centred (phones show each row as a block instead). */
@@ -690,6 +690,10 @@ html[data-smart] .hgv-stat-row > * > p:first-child,
 html[data-smart] .hgv-stat-row > * > :first-child p { font-size: 12.5px; font-weight: 600; line-height: 1.25; letter-spacing: 0; text-transform: none; }
 html[data-smart] .hgv-stat-row > * > p:nth-child(2),
 html[data-smart] .hgv-stat-row h3 { margin: 0; font-size: 20px !important; font-weight: 700; line-height: 1.15 !important; }
+/* A badge or icon tile in a card: no tint of its own behind the white. */
+html[data-smart] .hgv-stat-row > * > :first-child :is(span, div) { border-color: transparent; background-color: transparent !important; }
+html[data-smart] .hgv-stat-row > * > :first-child > span { padding: 0; font-size: 12.5px; }
+html[data-smart] .hgv-stat-row > [aria-pressed="true"] { outline: 2px solid var(--color-ink); outline-offset: 2px; }
 html[data-smart] .hgv-card-bone { min-height: 84px; border-radius: 8px; }
 
 html[data-smart] main .hgv-surface,
