@@ -34,22 +34,22 @@ export default function TwoStepCard() {
     finally { setBusy(false); }
   }
 
-  const input = "w-full h-10 rounded-lg border border-slate-200 px-3 text-sm focus:outline-none focus:border-[#0a66c2]";
-  const btn = "inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-semibold disabled:opacity-50";
+  const input = "w-full h-8 rounded-lg border border-slate-200 px-3 text-xs focus:outline-none focus:border-[#0a66c2]";
+  const btn = "inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold disabled:opacity-50";
   const qr = setup ? qrSvg(setup.otpauth_uri) : null;
 
   return (
-    <section className="rounded-xl border border-slate-200 bg-white p-4">
-      <div className="flex items-start gap-3">
+    <section className="rounded-xl border border-slate-200 bg-white p-3">
+      <div className="flex items-start gap-2">
         {stage === "on" || stage === "codes" || stage === "disable"
-          ? <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-emerald-600" />
-          : <ShieldAlert className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" />}
+          ? <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
+          : <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />}
         <div className="min-w-0 flex-1">
-          <h3 className="text-sm font-bold text-slate-900">{t("mfa.card_title")}</h3>
-          {stage === "loading" && <p className="text-sm text-slate-500">…</p>}
-          {stage === "off" && <p className="text-sm text-slate-600">{t("mfa.card_off")}</p>}
+          <h3 className="text-xs font-bold text-slate-900">{t("mfa.card_title")}</h3>
+          {stage === "loading" && <p className="text-xs text-slate-500">…</p>}
+          {stage === "off" && <p className="text-xs text-slate-600">{t("mfa.card_off")}</p>}
           {(stage === "on" || stage === "disable") && (
-            <p className="text-sm text-slate-600">{t("mfa.card_on")} · {t("mfa.recovery_left").replace("{n}", String(left))}</p>
+            <p className="text-xs text-slate-600">{t("mfa.card_on")} · {t("mfa.recovery_left").replace("{n}", String(left))}</p>
           )}
           {error && <p className="mt-2 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
 
@@ -85,7 +85,7 @@ export default function TwoStepCard() {
           {stage === "codes" && (
             <div className="mt-3 space-y-2">
               <p className="text-sm font-semibold text-slate-900">{t("mfa.recovery_title")}</p>
-              <p className="text-sm text-slate-600">{t("mfa.recovery_note")}</p>
+              <p className="text-xs text-slate-600">{t("mfa.recovery_note")}</p>
               <ol className="grid grid-cols-2 gap-1.5 rounded-lg bg-slate-50 p-3 font-mono text-sm sm:grid-cols-5">
                 {codes.map((c) => <li key={c}>{c}</li>)}
               </ol>

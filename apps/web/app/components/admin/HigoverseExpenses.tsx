@@ -457,14 +457,14 @@ export default function HigoverseExpenses({ t }: { t: T }) {
 
   const top = useMemo(() => Math.max(1, ...(summary?.history ?? []).map((h) => Math.max(h.total, h.income))), [summary]);
   const card = (label: string, value: string, sub: string, tone: string) => (
-    <div className="min-w-0 rounded-xl border border-slate-200 bg-white px-3 py-2.5">
+    <div className="min-w-0 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5">
       <p className="truncate text-[11px] font-semibold uppercase tracking-wide text-slate-500">{label}</p>
-      <p className={`mt-0.5 truncate text-lg font-bold tabular-nums ${tone}`}>{value}</p>
+      <p className={`truncate text-sm font-bold tabular-nums ${tone}`}>{value}</p>
       <p className="truncate text-[11px] text-slate-500">{sub}</p>
     </div>
   );
   const status = (s: "paid" | "partial" | "unpaid") => (
-    <span className={`rounded-full px-2 py-0.5 text-[10.5px] font-semibold ${
+    <span className={`rounded px-1.5 py-px text-[10.5px] font-semibold ${
       s === "paid" ? "bg-emerald-50 text-emerald-700" : s === "partial" ? "bg-amber-50 text-amber-700" : "bg-slate-100 text-slate-600"}`}>
       {t(`hvx.st_${s}`)}
     </span>
@@ -472,9 +472,9 @@ export default function HigoverseExpenses({ t }: { t: T }) {
   const past = employees.filter((e) => e.end_date && e.end_date < `${period}-01`);
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-2">
       <div className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
-        <div className="flex flex-col gap-2 border-b border-gray-100 bg-slate-50/60 px-4 py-2.5 sm:flex-row sm:items-center">
+        <div className="flex flex-col gap-2 border-b border-gray-100 bg-slate-50/60 px-3 py-1.5 sm:flex-row sm:items-center">
           <h2 className="flex items-center gap-2 text-sm font-semibold text-gray-800">
             <Receipt size={14} className="text-ink" /> {t("hvx.title")}
           </h2>
@@ -499,7 +499,7 @@ export default function HigoverseExpenses({ t }: { t: T }) {
           </p>
         )}
 
-        <div className="border-b border-gray-100 px-4 py-3">
+        <div className="border-b border-gray-100 px-3 py-2">
           {!summary ? <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">{[0, 1, 2, 3].map((i) => <StatSkeleton key={i} />)}</div> : (
             <>
               <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
@@ -511,17 +511,17 @@ export default function HigoverseExpenses({ t }: { t: T }) {
                 {card(t("hvx.net"), `${summary.net < 0 ? "−" : ""}Rwf ${money(Math.abs(summary.net))}`,
                   `${t("hvx.income")} ${money(summary.income)}`, summary.net < 0 ? "text-red-700" : "text-[#057642]")}
               </div>
-              <div className="mt-3 flex items-end gap-2 overflow-x-auto" aria-label={t("hvx.history")}>
+              <div className="mt-2 flex items-end gap-2 overflow-x-auto" aria-label={t("hvx.history")}>
                 {summary.history.map((h) => (
                   <button key={h.period} onClick={() => setPeriod(h.period)}
                     title={`${t("hvx.salaries")}: ${money(h.salaries)} · ${t("hvx.other")}: ${money(h.other)} · ${t("hvx.income")}: ${money(h.income)}`}
-                    className={`flex min-w-[52px] flex-1 flex-col items-center gap-1 rounded-md px-1 pb-1 pt-1.5 ${h.period === period ? "bg-blue-50" : "hover:bg-slate-50"}`}>
-                    <span className="flex h-14 items-end gap-0.5">
-                      <span className="flex w-2.5 flex-col justify-end overflow-hidden rounded-t" style={{ height: `${Math.max(2, (h.total / top) * 56)}px` }}>
+                    className={`flex min-w-[52px] flex-1 flex-col items-center gap-1 rounded-md px-1 py-0.5 ${h.period === period ? "bg-blue-50" : "hover:bg-slate-50"}`}>
+                    <span className="flex h-8 items-end gap-0.5">
+                      <span className="flex w-2.5 flex-col justify-end overflow-hidden rounded-t" style={{ height: `${Math.max(2, (h.total / top) * 32)}px` }}>
                         <span className="w-full bg-amber-300" style={{ height: `${h.total ? (h.other / h.total) * 100 : 0}%` }} />
                         <span className="w-full flex-1 bg-[#0a66c2]" />
                       </span>
-                      <span className="w-2.5 rounded-t bg-[#057642]" style={{ height: `${Math.max(2, (h.income / top) * 56)}px` }} />
+                      <span className="w-2.5 rounded-t bg-[#057642]" style={{ height: `${Math.max(2, (h.income / top) * 32)}px` }} />
                     </span>
                     <span className="text-[10px] text-slate-500">{monthLabel(h.period)}</span>
                   </button>
@@ -533,11 +533,11 @@ export default function HigoverseExpenses({ t }: { t: T }) {
                 <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-sm bg-[#057642]" /> {t("hvx.income")}</span>
               </p>
               {summary.by_category.length > 0 && (
-                <div className="mt-3 grid gap-1.5 sm:grid-cols-2">
+                <div className="mt-2 grid gap-x-6 gap-y-0.5 sm:grid-cols-2 lg:grid-cols-3">
                   {summary.by_category.map(([c, v]) => (
                     <div key={c} className="flex items-center gap-2 text-xs">
                       <span className="w-24 shrink-0 truncate text-slate-600">{t(`hvx.cat_${c}`)}</span>
-                      <span className="h-2 flex-1 overflow-hidden rounded-full bg-slate-100">
+                      <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-slate-100">
                         <span className={`block h-full rounded-full ${c === "salary" ? "bg-[#0a66c2]" : "bg-amber-300"}`}
                           style={{ width: `${summary.total ? (v / summary.total) * 100 : 0}%` }} />
                       </span>
@@ -560,21 +560,21 @@ export default function HigoverseExpenses({ t }: { t: T }) {
         ) : (
           <ul className="divide-y divide-slate-100">
             {rows.map((x) => (
-              <li key={x.id} className="flex items-center gap-3 px-4 py-2.5">
-                <span className={`hidden w-24 shrink-0 truncate rounded-full px-2 py-0.5 text-center text-[10.5px] font-semibold sm:block ${
+              <li key={x.id} className="flex items-center gap-2 px-3 py-1 hover:bg-slate-50">
+                <span className={`hidden w-24 shrink-0 truncate rounded px-1.5 py-px text-center text-[10.5px] font-semibold sm:block ${
                   x.category === "salary" ? "bg-blue-50 text-[#0a66c2]" : "bg-amber-50 text-amber-800"}`}>{t(`hvx.cat_${x.category}`)}</span>
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm font-medium text-slate-800">{x.employee_name ?? x.description}</span>
-                  <span className="block truncate text-xs text-slate-500">
+                <span className="min-w-0 flex-1 sm:flex sm:items-baseline sm:gap-2">
+                  <span className="block truncate text-xs font-semibold text-slate-800">{x.employee_name ?? x.description}</span>
+                  <span className="block truncate text-xs text-slate-500 sm:shrink-0">
                     <span className="sm:hidden">{t(`hvx.cat_${x.category}`)} · </span>
                     {x.spent_on}{x.method ? ` · ${methodLabel(x.method)}` : ""}{x.reference ? ` · ${x.reference}` : ""}
                   </span>
                 </span>
-                <span className="text-sm font-bold tabular-nums text-slate-900">{money(x.amount)}</span>
+                <span className="text-xs font-bold tabular-nums text-slate-900">{money(x.amount)}</span>
                 <button onClick={() => setExpense(x)} disabled={busy} aria-label={t("common.edit")} title={t("common.edit")}
-                  className="rounded-md p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-700"><Pencil size={13} /></button>
+                  className="rounded p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-700"><Pencil size={13} /></button>
                 <button onClick={() => void remove(x)} disabled={busy} aria-label={t("common.delete")} title={t("common.delete")}
-                  className="rounded-md p-1.5 text-gray-400 hover:bg-red-50 hover:text-red-600"><Trash2 size={13} /></button>
+                  className="rounded p-1 text-gray-400 hover:bg-red-50 hover:text-red-600"><Trash2 size={13} /></button>
               </li>
             ))}
           </ul>
@@ -583,14 +583,14 @@ export default function HigoverseExpenses({ t }: { t: T }) {
 
       {/* Employees and their salaries for the month */}
       <div className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
-        <div className="flex flex-wrap items-center gap-2 border-b border-gray-100 bg-slate-50/60 px-4 py-2.5">
+        <div className="flex flex-wrap items-center gap-2 border-b border-gray-100 bg-slate-50/60 px-3 py-1.5">
           <h2 className="mr-auto flex items-center gap-2 text-sm font-semibold text-gray-800">
             <Users size={14} className="text-ink" /> {t("hvx.employees")}
             <span className="font-normal text-slate-500">· {monthLabel(period)}</span>
           </h2>
           {summary && summary.salaries_left > 0 && (
             <button onClick={() => void payAll()} disabled={paying} title={t("hvx.pay_all_hint")}
-              className="flex items-center gap-1.5 rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-800 hover:bg-emerald-100 disabled:opacity-50">
+              className="flex items-center gap-1.5 rounded-lg border border-emerald-300 bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-800 hover:bg-emerald-100 disabled:opacity-50">
               {paying ? <Spinner size={12} /> : <Banknote size={12} />}
               {t("hvx.pay_all").replace("{total}", money(summary.salaries_left))}
             </button>
@@ -605,10 +605,10 @@ export default function HigoverseExpenses({ t }: { t: T }) {
               const s = summary?.staff.find((x) => x.employee_id === e.id);
               const left = s ? Math.max(0, s.owed - s.paid) : 0;
               return (
-                <li key={e.id} className="flex items-center gap-3 px-4 py-2.5">
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-medium text-slate-800">{e.name}</span>
-                    <span className="block truncate text-xs text-slate-500">
+                <li key={e.id} className="flex items-center gap-2 px-3 py-1 hover:bg-slate-50">
+                  <span className="min-w-0 flex-1 sm:flex sm:items-baseline sm:gap-2">
+                    <span className="block truncate text-xs font-semibold text-slate-800">{e.name}</span>
+                    <span className="block truncate text-xs text-slate-500 sm:shrink-0">
                       {e.position ? `${e.position} · ` : ""}{t("hvx.salary")} {money(e.monthly_salary)}
                       {e.end_date ? ` · ${t("hvx.left_on")} ${e.end_date}` : ""}
                     </span>
@@ -616,12 +616,12 @@ export default function HigoverseExpenses({ t }: { t: T }) {
                   {s ? status(s.status) : <span className="text-[10.5px] text-slate-400">{t("hvx.not_yet")}</span>}
                   {left > 0 && (
                     <button onClick={() => setExpense({ period, category: "salary", employee_id: e.id, amount: left })}
-                      className="rounded-lg border border-[#0a66c2]/30 px-2 py-1 text-[11px] font-semibold text-[#0a66c2] hover:bg-blue-50">
+                      className="rounded-lg border border-[#0a66c2]/30 px-2 py-px text-[11px] font-semibold text-[#0a66c2] hover:bg-blue-50">
                       {t("hvx.pay")}
                     </button>
                   )}
                   <button onClick={() => setEmployee(e)} aria-label={t("common.edit")} title={t("common.edit")}
-                    className="rounded-md p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-700"><Pencil size={13} /></button>
+                    className="rounded p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-700"><Pencil size={13} /></button>
                 </li>
               );
             })}

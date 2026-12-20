@@ -79,12 +79,12 @@ export default function AuditLog({ t, lang }: { t: (k: string) => string; lang: 
 
   return (
     <div className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
-      <div className="flex flex-col gap-2 border-b border-gray-100 bg-slate-50/60 px-4 py-2.5 sm:flex-row sm:items-center">
+      <div className="flex flex-col gap-2 border-b border-gray-100 bg-slate-50/60 px-3 py-1.5 sm:flex-row sm:items-center">
         <h2 className="flex items-center gap-2 text-sm font-semibold text-gray-800"><History size={14} className="text-ink" /> {t("admin.tab_activity")}</h2>
         <div className="flex overflow-hidden rounded-lg border border-gray-200 text-xs sm:ml-3">
           {([["all", t("common.all"), History], ["shop", t("admin.tab_shops"), Store], ["user", t("admin.tab_users"), Users], ["client", t("admin.tab_clients"), Landmark]] as const).map(([k, label, Icon]) => (
             <button key={k} onClick={() => setKind(k)} aria-pressed={kind === k}
-              className={`flex items-center gap-1 border-r border-gray-200 px-2.5 py-1.5 font-medium last:border-r-0 ${kind === k ? "bg-ink text-white" : "bg-white text-gray-600"}`}>
+              className={`flex items-center gap-1 border-r border-gray-200 px-2 py-1 font-medium last:border-r-0 ${kind === k ? "bg-ink text-white" : "bg-white text-gray-600"}`}>
               <Icon size={11} /> {label}
             </button>
           ))}
@@ -92,10 +92,10 @@ export default function AuditLog({ t, lang }: { t: (k: string) => string; lang: 
         <div className="relative sm:ml-auto">
           <Search size={12} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-400" />
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("admin.search_log")}
-            className="w-full rounded-lg border border-gray-200 py-1.5 pl-7 pr-3 text-xs focus:outline-none focus:ring-2 focus:ring-blue-100 sm:w-48" />
+            className="w-full rounded-lg border border-gray-200 py-1 pl-7 pr-3 text-xs focus:outline-none focus:ring-2 focus:ring-blue-100 sm:w-48" />
         </div>
         <button onClick={load} disabled={busy} aria-label={t("common.refresh")}
-          className="flex items-center justify-center gap-1.5 rounded-lg border border-gray-200 px-2.5 py-1.5 text-xs text-gray-600 hover:bg-gray-50 disabled:opacity-40">
+          className="flex items-center justify-center gap-1.5 rounded-lg border border-gray-200 px-2 py-1 text-xs text-gray-600 hover:bg-gray-50 disabled:opacity-40">
           <RefreshCw size={12} className={busy ? "animate-spin" : ""} />
         </button>
       </div>
@@ -113,19 +113,19 @@ export default function AuditLog({ t, lang }: { t: (k: string) => string; lang: 
         <div>
           {days.map((d) => (
             <section key={d.day}>
-              <h3 className="sticky top-0 border-b border-gray-100 bg-slate-50 px-4 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-gray-500">{d.day}</h3>
+              <h3 className="sticky top-0 border-b border-gray-100 bg-slate-50 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-gray-500">{d.day}</h3>
               <ul className="divide-y divide-gray-50">
                 {d.items.map((r) => {
                   const Icon = ICONS[r.action] ?? History;
                   const danger = r.action.endsWith(".delete") || r.action.endsWith(".disable");
                   return (
-                    <li key={r.id} className="flex items-start gap-3 px-4 py-2.5">
-                      <span className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ${danger ? "bg-accent-soft text-accent-dark" : "bg-ink-soft text-ink"}`}>
-                        <Icon size={13} />
+                    <li key={r.id} className="flex items-start gap-2 px-3 py-1 hover:bg-slate-50">
+                      <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded ${danger ? "bg-accent-soft text-accent-dark" : "bg-ink-soft text-ink"}`}>
+                        <Icon size={11} />
                       </span>
-                      <span className="min-w-0 flex-1">
-                        <span className="block text-[13px] text-gray-800">{actionLabel(r, t)}</span>
-                        <span className="block text-[11px] text-gray-400">{r.admin_email ?? "-"} · {fullDate(r.at, lang)}</span>
+                      <span className="min-w-0 flex-1 text-xs !leading-5 sm:flex sm:items-start sm:gap-4">
+                        <span className="block min-w-0 break-words text-gray-800 sm:flex-1">{actionLabel(r, t)}</span>
+                        <span className="block text-gray-400 sm:shrink-0">{r.admin_email ?? "-"} · {fullDate(r.at, lang)}</span>
                       </span>
                     </li>
                   );

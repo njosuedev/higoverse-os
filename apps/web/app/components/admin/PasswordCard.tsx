@@ -34,7 +34,7 @@ export default function PasswordCard() {
     } finally { setBusy(false); }
   }
 
-  const input = "w-full h-10 rounded-lg border border-slate-200 px-3 pr-10 text-sm focus:outline-none focus:border-[#0a66c2]";
+  const input = "w-full h-8 rounded-lg border border-slate-200 px-3 pr-10 text-xs focus:outline-none focus:border-[#0a66c2]";
   const field = (key: keyof typeof EMPTY, label: string, autoComplete: string) => (
     <label className="block">
       <span className="mb-1 block text-xs font-semibold text-slate-600">{label}</span>
@@ -44,13 +44,13 @@ export default function PasswordCard() {
   );
 
   return (
-    <section className="rounded-xl border border-slate-200 bg-white p-4">
-      <div className="flex items-start gap-3">
-        <Lock className="mt-0.5 h-5 w-5 shrink-0 text-slate-500" />
-        <form onSubmit={save} className="min-w-0 flex-1 space-y-3">
+    <section className="rounded-xl border border-slate-200 bg-white p-3">
+      <div className="flex items-start gap-2">
+        <Lock className="mt-0.5 h-4 w-4 shrink-0 text-slate-500" />
+        <form onSubmit={save} className="min-w-0 flex-1 space-y-2">
           <div>
-            <h3 className="text-sm font-bold text-slate-900">{t("settings.change_password")}</h3>
-            <p className="text-sm text-slate-600">{t("settings.security_subtitle")}</p>
+            <h3 className="text-xs font-bold text-slate-900">{t("settings.change_password")}</h3>
+            <p className="text-xs text-slate-600">{t("settings.security_subtitle")}</p>
           </div>
           {error && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
           {done && (
@@ -61,7 +61,7 @@ export default function PasswordCard() {
           <div className="relative">
             {field("current", t("settings.current_password"), "current-password")}
             <button type="button" onClick={() => setShow((v) => !v)} aria-label={show ? t("admin.hide_password") : t("admin.show_password")}
-              className="absolute right-3 top-[30px] text-slate-400 hover:text-slate-600">
+              className="absolute right-3 top-[28px] text-slate-400 hover:text-slate-600">
               {show ? <EyeOff size={15} /> : <Eye size={15} />}
             </button>
           </div>
@@ -71,7 +71,7 @@ export default function PasswordCard() {
             <p className="text-[11px] text-red-500">{t("settings.passwords_mismatch")}</p>
           )}
           <button type="submit" disabled={busy || !form.current || !form.next}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-[#0a66c2] px-3 py-2 text-sm font-semibold text-white hover:bg-[#0958a8] disabled:opacity-50">
+            className="inline-flex items-center gap-1.5 rounded-lg bg-[#0a66c2] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#0958a8] disabled:opacity-50">
             {busy ? <Spinner className="h-4 w-4" /> : <Lock className="h-4 w-4" />}
             {busy ? t("settings.changing") : t("settings.change_password")}
           </button>

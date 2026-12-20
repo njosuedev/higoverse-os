@@ -125,10 +125,10 @@ function AdminNav() {
             const active = current === key;
             return (
               <Link key={key} href={adminTabHref(key)} aria-current={active ? "page" : undefined} title={t(label)}
-                className={`relative flex h-10 items-center gap-3 rounded-press px-3 text-[13.5px] font-semibold transition-colors max-lg:h-14 max-lg:flex-col max-lg:justify-center max-lg:gap-1 max-lg:px-0.5 max-lg:text-[10.5px] ${
+                className={`relative flex h-8 items-center gap-2.5 rounded-press px-3 text-[13px] font-semibold transition-colors max-lg:h-14 max-lg:flex-col max-lg:justify-center max-lg:gap-1 max-lg:px-0.5 max-lg:text-[10.5px] ${
                   active ? "bg-accent-soft text-accent-dark" : "text-text-muted hover:bg-paper-dim hover:text-text"}`}>
                 {active && <span aria-hidden="true" className="absolute -left-2 top-1/2 h-5 w-[3px] -translate-y-1/2 rounded-r-full bg-accent-dark lg:-left-3" />}
-                <Icon size={20} strokeWidth={active ? 2.25 : 1.75} className="shrink-0" />
+                <Icon size={20} strokeWidth={active ? 2.25 : 1.75} className="shrink-0 lg:size-4" />
                 <span className="min-w-0 truncate max-lg:max-w-full max-lg:leading-none">{t(label)}</span>
               </Link>
             );

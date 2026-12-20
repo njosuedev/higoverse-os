@@ -11,7 +11,7 @@ import { normalizePhone, prettyPhone } from "@/lib/company";
 import { Bone, SkeletonRegion } from "@/app/components/ui/Skeleton";
 import Spinner from "@/app/components/ui/Spinner";
 
-const CARD = "rounded-xl border border-slate-200 bg-white p-4 sm:p-5";
+const CARD = "rounded-xl border border-slate-200 bg-white p-3";
 
 /** The picked image cut to a centred square, as a small JPEG. */
 async function squarePhoto(file: File, size = 256): Promise<string> {
@@ -39,10 +39,10 @@ export default function ProfileCard() {
   if (failed) return <section className={`${CARD} text-sm text-red-600`}>{t("admin.err_load")}</section>;
   if (!profile) return (
     <SkeletonRegion className={CARD}>
-      <div className="flex flex-col gap-5 sm:flex-row">
-        <Bone className="h-24 w-24 shrink-0 !rounded-full" />
-        <div className="grid flex-1 gap-4 sm:grid-cols-2">
-          {[0, 1, 2, 3].map((i) => <div key={i}><Bone className="mb-2 h-2.5 w-20" /><Bone className="h-10 rounded-lg" /></div>)}
+      <div className="flex flex-col gap-4 sm:flex-row">
+        <Bone className="h-16 w-16 shrink-0 !rounded-full" />
+        <div className="grid flex-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+          {[0, 1, 2, 3].map((i) => <div key={i}><Bone className="mb-2 h-2.5 w-20" /><Bone className="h-8 rounded-lg" /></div>)}
         </div>
       </div>
     </SkeletonRegion>
@@ -88,21 +88,21 @@ function ProfileForm({ profile }: { profile: HvProfile }) {
     } finally { setBusy(false); }
   }
 
-  const input = "w-full h-10 rounded-lg border border-slate-200 px-3 text-sm focus:outline-none focus:border-[#0a66c2]";
+  const input = "w-full h-8 rounded-lg border border-slate-200 px-2.5 text-xs focus:outline-none focus:border-[#0a66c2]";
   const label = "mb-1 block text-xs font-semibold text-slate-600";
   return (
     <section className={CARD}>
-      <h3 className="text-sm font-bold text-slate-900">{t("prof.title")}</h3>
-      <p className="text-sm text-slate-600">{t("prof.hint")}</p>
-      <form onSubmit={save} noValidate className="mt-4 flex flex-col gap-5 sm:flex-row">
-        <div className="flex shrink-0 items-center gap-4 sm:w-32 sm:flex-col sm:gap-2">
+      <h3 className="text-xs font-bold text-slate-900">{t("prof.title")}</h3>
+      <p className="text-xs text-slate-600">{t("prof.hint")}</p>
+      <form onSubmit={save} noValidate className="mt-2.5 flex flex-col gap-4 sm:flex-row">
+        <div className="flex shrink-0 items-center gap-4 sm:w-24 sm:flex-col sm:gap-2">
           <button type="button" onClick={() => file.current?.click()} aria-label={t(photo ? "prof.photo_change" : "prof.photo_add")}
-            className="relative h-24 w-24 shrink-0 rounded-full">
+            className="relative h-16 w-16 shrink-0 rounded-full">
             {photo
               // eslint-disable-next-line @next/next/no-img-element -- a data URL
-              ? <img src={photo} alt="" className="h-24 w-24 rounded-full object-cover" />
-              : <span className="flex h-24 w-24 items-center justify-center rounded-full bg-ink-soft text-3xl font-bold text-ink">{(name.trim() || profile.email)[0].toUpperCase()}</span>}
-            <span className="absolute bottom-0 right-0 flex h-8 w-8 items-center justify-center rounded-full border-2 border-white bg-[#0a66c2] text-white"><Camera size={14} /></span>
+              ? <img src={photo} alt="" className="h-16 w-16 rounded-full object-cover" />
+              : <span className="flex h-16 w-16 items-center justify-center rounded-full bg-ink-soft text-xl font-bold text-ink">{(name.trim() || profile.email)[0].toUpperCase()}</span>}
+            <span className="absolute bottom-0 right-0 flex h-6 w-6 items-center justify-center rounded-full border-2 border-white bg-[#0a66c2] text-white"><Camera size={11} /></span>
           </button>
           <input ref={file} type="file" accept="image/*" className="hidden" onChange={(e) => { void pick(e.target.files?.[0]); e.target.value = ""; }} />
           {photo && (
@@ -110,8 +110,8 @@ function ProfileForm({ profile }: { profile: HvProfile }) {
               className="inline-flex items-center gap-1 text-xs font-medium text-slate-500 hover:text-red-600"><Trash2 size={12} /> {t("prof.photo_remove")}</button>
           )}
         </div>
-        <div className="min-w-0 flex-1 space-y-4">
-          <div className="grid gap-4 sm:grid-cols-2">
+        <div className="min-w-0 flex-1 space-y-2.5">
+          <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
             <label className="block"><span className={label}>{t("common.name")}</span>
               <input value={name} onChange={(e) => setName(e.target.value)} maxLength={255} autoComplete="name" className={input} /></label>
             <label className="block"><span className={label}>{t("prof.job")}</span>
@@ -125,7 +125,7 @@ function ProfileForm({ profile }: { profile: HvProfile }) {
           {error && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
           {done && <p role="status" className="flex items-center gap-2 rounded-lg bg-green-50 px-3 py-2 text-sm text-green-700"><CheckCircle2 size={14} /> {t("prof.saved")}</p>}
           <button type="submit" disabled={busy}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-[#0a66c2] px-3 py-2 text-sm font-semibold text-white hover:bg-[#0958a8] disabled:opacity-50">
+            className="inline-flex items-center gap-1.5 rounded-lg bg-[#0a66c2] px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-[#0958a8] disabled:opacity-50">
             {busy && <Spinner size={14} />} {t("common.save")}
           </button>
         </div>

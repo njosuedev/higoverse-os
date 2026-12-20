@@ -31,11 +31,11 @@ export default function GrowthPanel({ insights, shops, loading, t, lang, onOpenC
 
   if (loading && !insights) {
     return (
-      <div className="space-y-3">
-        <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
+      <div className="space-y-2">
+        <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
           {Array.from({ length: 4 }).map((_, i) => <StatSkeleton key={i} />)}
         </div>
-        <ChartSkeleton className="h-64 rounded-xl border border-gray-200 bg-white p-4" />
+        <ChartSkeleton className="h-44 rounded-xl border border-gray-200 bg-white p-4" />
       </div>
     );
   }
@@ -54,23 +54,23 @@ export default function GrowthPanel({ insights, shops, loading, t, lang, onOpenC
   const top = known.filter((c) => c.sales_30d > 0).sort((a, b) => b.sales_30d - a.sales_30d).slice(0, 5);
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-2">
       {/* ── Momentum: where every company stands ── */}
-      <section className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
+      <section className="grid grid-cols-2 gap-2 lg:grid-cols-4">
         {(["active", "slowing", "dormant", "new"] as const).map((h) => (
           <button key={h} onClick={() => onFilterHealth(h)}
-            className="hgv-card-hover flex flex-col items-start rounded-xl border border-gray-200 bg-white p-3 text-left shadow-sm">
-            <div className="mb-2 flex w-full items-center justify-between">
+            className="hgv-card-hover flex flex-col items-start rounded-xl border border-gray-200 bg-white px-2.5 py-1.5 text-left shadow-sm">
+            <div className="mb-0.5 flex w-full items-center justify-between">
               <HealthBadge health={h} t={t} />
               <ChevronRight size={14} className="text-gray-300" />
             </div>
-            <p className="text-2xl font-bold tabular-nums text-slate-900">{insights.health[h] ?? 0}</p>
-            <p className="mt-0.5 text-[11px] text-gray-500">{t(`admin.health_${h}_hint`)}</p>
+            <p className="text-sm font-bold tabular-nums text-slate-900">{insights.health[h] ?? 0}</p>
+            <p className="text-[11px] text-gray-500">{t(`admin.health_${h}_hint`)}</p>
           </button>
         ))}
       </section>
 
-      <section className="grid gap-2.5 sm:grid-cols-3">
+      <section className="grid gap-2 sm:grid-cols-3">
         <Tile label={t("admin.sales_30d")} value={insights.totals.sales_30d}
           sub={salesTrend ? `${salesTrend.label === "new" ? t("admin.trend_new") : salesTrend.label} ${t("admin.vs_prev_30d")}` : t("admin.no_sales_yet")}
           up={salesTrend?.up} />
@@ -81,13 +81,13 @@ export default function GrowthPanel({ insights, shops, loading, t, lang, onOpenC
       </section>
 
       {/* ── Growth, month by month ── */}
-      <section className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <h3 className="flex items-center gap-2 text-sm font-semibold text-gray-800">
+      <section className="rounded-xl border border-gray-200 bg-white px-3 py-2 shadow-sm">
+        <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
+          <h3 className="flex items-center gap-2 text-xs font-semibold text-gray-800">
             <TrendingUp size={14} className="text-ink" /> {t("admin.growth_title")}
           </h3>
           <button onClick={() => setAsTable((v) => !v)} aria-pressed={asTable}
-            className="flex items-center gap-1.5 rounded-lg border border-gray-200 px-2.5 py-1 text-xs font-medium text-gray-600 hover:bg-gray-50">
+            className="flex items-center gap-1.5 rounded-lg border border-gray-200 px-2 py-0.5 text-xs font-medium text-gray-600 hover:bg-gray-50">
             <Table2 size={12} /> {asTable ? t("admin.show_charts") : t("admin.show_table")}
           </button>
         </div>
@@ -97,33 +97,33 @@ export default function GrowthPanel({ insights, shops, loading, t, lang, onOpenC
             <table className="w-full text-xs">
               <thead>
                 <tr className="border-b border-gray-100 text-left text-[11px] uppercase tracking-wider text-gray-400">
-                  <th className="py-2 pr-3 font-semibold">{t("admin.month")}</th>
-                  <th className="py-2 pr-3 text-right font-semibold">{t("admin.series_companies")}</th>
-                  <th className="py-2 pr-3 text-right font-semibold">{t("admin.series_selling")}</th>
-                  <th className="py-2 pr-3 text-right font-semibold">{t("admin.series_sales")}</th>
-                  <th className="py-2 pr-3 text-right font-semibold">{t("admin.series_new_companies")}</th>
-                  <th className="py-2 text-right font-semibold">{t("admin.series_new_people")}</th>
+                  <th className="py-1.5 pr-3 font-semibold">{t("admin.month")}</th>
+                  <th className="py-1.5 pr-3 text-right font-semibold">{t("admin.series_companies")}</th>
+                  <th className="py-1.5 pr-3 text-right font-semibold">{t("admin.series_selling")}</th>
+                  <th className="py-1.5 pr-3 text-right font-semibold">{t("admin.series_sales")}</th>
+                  <th className="py-1.5 pr-3 text-right font-semibold">{t("admin.series_new_companies")}</th>
+                  <th className="py-1.5 text-right font-semibold">{t("admin.series_new_people")}</th>
                 </tr>
               </thead>
               <tbody className="tabular-nums">
                 {[...insights.timeline].reverse().map((m) => (
                   <tr key={m.month} className="border-b border-gray-50">
-                    <td className="py-1.5 pr-3 text-gray-700">{monthLong(m.month, lang)}</td>
-                    <td className="py-1.5 pr-3 text-right">{m.total_shops}</td>
-                    <td className="py-1.5 pr-3 text-right">{m.active_shops}</td>
-                    <td className="py-1.5 pr-3 text-right">{m.sales}</td>
-                    <td className="py-1.5 pr-3 text-right">{m.new_shops}</td>
-                    <td className="py-1.5 text-right">{m.new_users}</td>
+                    <td className="py-1 pr-3 text-gray-700">{monthLong(m.month, lang)}</td>
+                    <td className="py-1 pr-3 text-right">{m.total_shops}</td>
+                    <td className="py-1 pr-3 text-right">{m.active_shops}</td>
+                    <td className="py-1 pr-3 text-right">{m.sales}</td>
+                    <td className="py-1 pr-3 text-right">{m.new_shops}</td>
+                    <td className="py-1 text-right">{m.new_users}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
         ) : (
-          <div className="grid gap-5 lg:grid-cols-2">
+          <div className="grid gap-3 lg:grid-cols-2">
             <ChartBlock title={t("admin.chart_companies_title")} hint={t("admin.chart_companies_hint")}
               legend={[{ color: S1, label: t("admin.series_companies") }, { color: S2, label: t("admin.series_selling") }]}>
-              <ResponsiveContainer width="100%" height={200}>
+              <ResponsiveContainer width="100%" height={130}>
                 <LineChart data={rows} margin={{ left: -18, right: 8, top: 8, bottom: 0 }}>
                   <CartesianGrid vertical={false} stroke={GRID} />
                   <XAxis dataKey="label" tick={AXIS} axisLine={false} tickLine={false} />
@@ -138,7 +138,7 @@ export default function GrowthPanel({ insights, shops, loading, t, lang, onOpenC
             </ChartBlock>
 
             <ChartBlock title={t("admin.chart_sales_title")} hint={t("admin.chart_sales_hint")}>
-              <ResponsiveContainer width="100%" height={200}>
+              <ResponsiveContainer width="100%" height={130}>
                 <BarChart data={rows} margin={{ left: -18, right: 8, top: 8, bottom: 0 }}>
                   <CartesianGrid vertical={false} stroke={GRID} />
                   <XAxis dataKey="label" tick={AXIS} axisLine={false} tickLine={false} />
@@ -151,7 +151,7 @@ export default function GrowthPanel({ insights, shops, loading, t, lang, onOpenC
 
             <ChartBlock title={t("admin.chart_signups_title")} hint={t("admin.chart_signups_hint")} wide
               legend={[{ color: S1, label: t("admin.series_new_companies") }, { color: S2, label: t("admin.series_new_people") }]}>
-              <ResponsiveContainer width="100%" height={180}>
+              <ResponsiveContainer width="100%" height={120}>
                 <BarChart data={rows} margin={{ left: -18, right: 8, top: 8, bottom: 0 }} barGap={2}>
                   <CartesianGrid vertical={false} stroke={GRID} />
                   <XAxis dataKey="label" tick={AXIS} axisLine={false} tickLine={false} />
@@ -166,15 +166,15 @@ export default function GrowthPanel({ insights, shops, loading, t, lang, onOpenC
         )}
       </section>
 
-      <div className="grid gap-3 lg:grid-cols-2">
+      <div className="grid gap-2 lg:grid-cols-2">
         {/* ── Needs attention ── */}
         <section className="rounded-xl border border-gray-200 bg-white shadow-sm">
-          <h3 className="flex items-center gap-2 border-b border-gray-100 px-4 py-3 text-sm font-semibold text-gray-800">
+          <h3 className="flex items-center gap-2 border-b border-gray-100 px-3 py-1.5 text-xs font-semibold text-gray-800">
             <AlertTriangle size={14} className="text-warning" /> {t("admin.attention_title")}
             <span className="ml-auto text-xs font-medium text-gray-400">{attention.length}</span>
           </h3>
           {attention.length === 0 ? (
-            <p className="px-4 py-8 text-center text-xs text-gray-400">{t("admin.attention_none")}</p>
+            <p className="px-3 py-5 text-center text-xs text-gray-400">{t("admin.attention_none")}</p>
           ) : (
             <ul className="divide-y divide-gray-50">
               {attention.map((c) => (
@@ -189,11 +189,11 @@ export default function GrowthPanel({ insights, shops, loading, t, lang, onOpenC
 
         {/* ── Most active ── */}
         <section className="rounded-xl border border-gray-200 bg-white shadow-sm">
-          <h3 className="flex items-center gap-2 border-b border-gray-100 px-4 py-3 text-sm font-semibold text-gray-800">
+          <h3 className="flex items-center gap-2 border-b border-gray-100 px-3 py-1.5 text-xs font-semibold text-gray-800">
             <Trophy size={14} className="text-ink" /> {t("admin.top_title")}
           </h3>
           {top.length === 0 ? (
-            <p className="px-4 py-8 text-center text-xs text-gray-400">{t("admin.no_sales_yet")}</p>
+            <p className="px-3 py-5 text-center text-xs text-gray-400">{t("admin.no_sales_yet")}</p>
           ) : (
             <ul className="divide-y divide-gray-50">
               {top.map((c) => {
@@ -223,10 +223,10 @@ function rank(c: CompanyInsight): number {
 
 function Tile({ label, value, sub, up }: { label: string; value: number | string; sub: string; up?: boolean }) {
   return (
-    <div className="rounded-xl border border-gray-200 bg-white p-3 shadow-sm">
+    <div className="rounded-xl border border-gray-200 bg-white px-2.5 py-1.5 shadow-sm">
       <p className="text-[11px] font-medium text-gray-500">{label}</p>
-      <p className="mt-1 text-2xl font-bold tabular-nums text-slate-900">{value}</p>
-      <p className={`mt-0.5 flex items-center gap-1 text-[11px] ${up === undefined ? "text-gray-500" : up ? "text-success" : "text-accent-dark"}`}>
+      <p className="text-sm font-bold tabular-nums text-slate-900">{value}</p>
+      <p className={`flex items-center gap-1 text-[11px] ${up === undefined ? "text-gray-500" : up ? "text-success" : "text-accent-dark"}`}>
         {up !== undefined && (up ? <ArrowUpRight size={11} /> : <ArrowDownRight size={11} />)}
         {sub}
       </p>
@@ -239,11 +239,11 @@ function ChartBlock({ title, hint, legend, wide, children }: {
 }) {
   return (
     <figure className={wide ? "lg:col-span-2" : ""}>
-      <figcaption className="mb-2">
+      <figcaption className="mb-1">
         <p className="text-xs font-semibold text-gray-800">{title}</p>
         <p className="text-[11px] text-gray-500">{hint}</p>
         {legend && (
-          <div className="mt-1.5 flex flex-wrap gap-3">
+          <div className="mt-0.5 flex flex-wrap gap-3">
             {legend.map((l) => (
               <span key={l.label} className="flex items-center gap-1.5 text-[11px] text-gray-600">
                 <span className="inline-block h-[3px] w-3 rounded-full" style={{ background: l.color }} /> {l.label}
@@ -262,11 +262,11 @@ function CompanyRow({ c, name, detail, extra, onOpen, t }: {
 }) {
   return (
     <li>
-      <button onClick={() => onOpen(c.shop_id)} className="flex w-full items-center gap-3 px-4 py-2.5 text-left hover:bg-slate-50">
+      <button onClick={() => onOpen(c.shop_id)} className="flex w-full items-center gap-2 px-3 py-1 text-left hover:bg-slate-50">
         <HealthIcon health={c.health} />
-        <span className="min-w-0 flex-1">
-          <span className="block truncate text-[13px] font-semibold text-gray-900">{name}</span>
-          <span className="block truncate text-[11px] text-gray-500">{detail}</span>
+        <span className="min-w-0 flex-1 sm:flex sm:items-baseline sm:gap-2">
+          <span className="block truncate text-xs font-semibold text-gray-900">{name}</span>
+          <span className="block truncate text-[11px] text-gray-500 sm:shrink-0">{detail}</span>
         </span>
         {extra}
         <HealthBadge health={c.health} t={t} />

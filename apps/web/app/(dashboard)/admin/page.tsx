@@ -94,17 +94,17 @@ function joinedThisWeek(s: string | null) {
 // ── Donut chart ───────────────────────────────────────────────────────────────
 function DonutChart({ data, total, label }: { data: { name: string; value: number; fill: string }[]; total: number; label: string }) {
   return (
-    <div className="relative shrink-0" style={{ width: 132, height: 132 }}>
-      <ResponsiveContainer width={132} height={132} debounce={50}>
-        <PieChart width={132} height={132}>
-          <Pie data={data} cx="50%" cy="50%" innerRadius={38} outerRadius={53}
+    <div className="relative shrink-0" style={{ width: 96, height: 96 }}>
+      <ResponsiveContainer width={96} height={96} debounce={50}>
+        <PieChart width={96} height={96}>
+          <Pie data={data} cx="50%" cy="50%" innerRadius={30} outerRadius={42}
             dataKey="value" paddingAngle={2} startAngle={90} endAngle={-270}>
             {data.map((d, i) => <Cell key={i} fill={d.fill} />)}
           </Pie>
         </PieChart>
       </ResponsiveContainer>
       <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-        <p className="text-xl font-bold text-gray-900 leading-none">{total}</p>
+        <p className="text-sm font-bold text-gray-900 leading-none">{total}</p>
         <p className="text-[11px] text-gray-400 mt-0.5">{label}</p>
       </div>
     </div>
@@ -589,7 +589,7 @@ function AdminPanel() {
   // ── Render ────────────────────────────────────────────────────────────────
   return (
     <div className="min-h-screen bg-slate-50">
-      <main className={`${tab === "clients" ? "max-w-[1480px]" : "max-w-6xl"} mx-auto px-3 sm:px-4 py-2.5 sm:py-3 space-y-3`}>
+      <main className="max-w-[1480px] mx-auto px-3 sm:px-4 py-2 space-y-2">
         {editingUser && (
           <EditUserDialog user={editingUser} t={t} onClose={() => setEditingUser(null)}
             onSaved={(u) => { setUsers((p) => p.map((x) => x.id === u.id ? { ...x, ...u, last_active_at: x.last_active_at } : x)); setEditingUser(null); }} />
@@ -611,21 +611,20 @@ function AdminPanel() {
         {pwFor && <SetPasswordDialog name={pwFor.name} onClose={() => setPwFor(null)} onSave={(pw) => setUserPassword(pwFor.id, pw)} />}
 
         {/* ── Hero header ─────────────────────────────────────────────────── */}
-        <div className="hgv-header-in relative overflow-hidden rounded-2xl hgv-surface px-4 sm:px-5 py-3.5">
-
+        <div className="hgv-header-in relative overflow-hidden rounded-xl hgv-surface px-3 py-1.5">
           <div className="relative flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2.5">
-              <div className="w-9 h-9 rounded-xl flex items-center justify-center bg-white/10 backdrop-blur-sm border border-white/10 shrink-0">
-                <ShieldCheck size={16} className="text-white" />
+              <div className="w-6 h-6 rounded-md flex items-center justify-center bg-white/10 backdrop-blur-sm border border-white/10 shrink-0">
+                <ShieldCheck size={13} className="text-white" />
               </div>
-              <div>
+              <div className="sm:flex sm:items-center sm:gap-2">
                 <div className="flex items-center gap-2">
-                  <h1 className="font-bold text-white text-sm leading-tight tracking-tight">{t("admin.panel_title")}</h1>
-                  <span className="hidden sm:inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-white/10 border border-white/15 text-white/80">
+                  <h1 className="font-bold text-white text-xs leading-tight tracking-tight">{t("admin.panel_title")}</h1>
+                  <span className="hidden sm:inline-flex items-center gap-1 text-[11px] font-semibold px-1.5 rounded-full bg-white/10 border border-white/15 text-white/80">
                     {t("admin.platform_badge")}
                   </span>
                 </div>
-                <p className="text-[11px] text-white/50 mt-0.5">{user.email}</p>
+                <p className="text-[11px] text-white/50">{user.email}</p>
               </div>
             </div>
             <div className="flex items-center gap-2.5">
@@ -634,7 +633,7 @@ function AdminPanel() {
                 {lastUpdated && !refreshing && <span className="text-white/30">· {timeAgo(lastUpdated.toISOString(), t)}</span>}
               </div>
               <button onClick={() => loadAll(true)} disabled={loading || refreshing}
-                className="flex items-center gap-1.5 text-[11px] px-3 py-1 rounded-full bg-white/10 border border-white/15 text-white hover:bg-white/20 transition disabled:opacity-40 font-medium backdrop-blur-sm">
+                className="flex items-center gap-1.5 text-[11px] px-2.5 py-0.5 rounded-full bg-white/10 border border-white/15 text-white hover:bg-white/20 transition disabled:opacity-40 font-medium backdrop-blur-sm">
                 <RefreshCw size={11} className={refreshing ? "animate-spin" : ""} />
                 {t("common.refresh")}
               </button>
@@ -653,13 +652,13 @@ function AdminPanel() {
 
         {/* ══ OVERVIEW ════════════════════════════════════════════════════════ */}
         {tab === "overview" && (
-          <div className="space-y-3">
+          <div className="space-y-2">
             <GrowthPanel insights={insights} shops={visibleShops} loading={loading} t={t} lang={lang}
               onOpenCompany={setDetailId}
               onFilterHealth={(h) => { setShopFilter(h); router.replace("/admin?tab=shops", { scroll: false }); }} />
-            <h2 className="pt-2 text-[11px] font-semibold uppercase tracking-wider text-gray-400">{t("admin.platform_section")}</h2>
+            <h2 className="pt-1 text-[11px] font-semibold uppercase tracking-wider text-gray-400">{t("admin.platform_section")}</h2>
             {loading ? (
-              <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-2">
                 {Array.from({ length: 8 }).map((_, i) => (
                   <StatSkeleton key={i} />
                 ))}
@@ -667,30 +666,30 @@ function AdminPanel() {
             ) : stats ? (
               <>
                 {/* KPI row */}
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                   {[
                     { label: t("admin.series_companies"), value: stats.total_shops, sub: `${stats.inactive_shops} ${t("admin.inactive_suffix")}`, icon: Store    },
                     { label: t("admin.total_users"),    value: stats.total_users,    sub: `${stats.active_users} ${t("common.active")}`, icon: Users    },
                     { label: t("admin.online_now"),     value: onlineNow,            sub: t("admin.shops_live_sub"), icon: Activity },
                     { label: t("admin.new_this_week"),  value: newThisWeek,          sub: t("admin.new_shops_joined_sub"), icon: UserPlus },
                   ].map((k) => (
-                    <div key={k.label} className="hgv-card-hover bg-white rounded-xl shadow-sm border border-gray-200 p-3">
-                      <div className="flex items-center justify-between mb-2">
+                    <div key={k.label} className="hgv-card-hover bg-white rounded-xl shadow-sm border border-gray-200 px-2.5 py-1.5">
+                      <div className="flex items-center justify-between">
                         <p className="text-[11px] text-gray-500 font-medium">{k.label}</p>
-                        <div className="w-6 h-6 rounded-lg flex items-center justify-center shrink-0 bg-slate-100 text-slate-500">
+                        <div className="w-5 h-5 rounded-md flex items-center justify-center shrink-0 bg-slate-100 text-slate-500">
                           <k.icon size={12} />
                         </div>
                       </div>
-                      <p className="text-2xl font-bold tabular-nums text-slate-900">{k.value}</p>
-                      <p className="text-[11px] text-gray-500 mt-0.5">{k.sub}</p>
+                      <p className="text-sm font-bold tabular-nums text-slate-900">{k.value}</p>
+                      <p className="text-[11px] text-gray-500">{k.sub}</p>
                     </div>
                   ))}
                 </div>
 
                 {/* Charts row 1 */}
-                <div className="grid md:grid-cols-2 gap-3">
-                  <div className="hgv-card-hover bg-white rounded-xl shadow-sm border border-gray-200 p-4">
-                    <h3 className="font-semibold text-gray-800 text-xs mb-3 flex items-center gap-2">
+                <div className="grid md:grid-cols-2 gap-2">
+                  <div className="hgv-card-hover bg-white rounded-xl shadow-sm border border-gray-200 px-3 py-2">
+                    <h3 className="font-semibold text-gray-800 text-xs mb-1.5 flex items-center gap-2">
                       <span className="w-5 h-5 rounded-lg flex items-center justify-center" style={{ background: "#EBF2FD" }}>
                         <Store size={10} style={{ color: LI_BLUE }} />
                       </span>
@@ -698,17 +697,17 @@ function AdminPanel() {
                     </h3>
                     <div className="flex items-center gap-4">
                       <DonutChart data={shopStatusData} total={stats.total_shops} label={t("admin.donut_total")} />
-                      <div className="space-y-3 flex-1">
+                      <div className="space-y-1.5 flex-1">
                         {shopStatusData.map((d) => (
                           <div key={d.name}>
-                            <div className="flex justify-between text-xs mb-1">
+                            <div className="flex justify-between text-xs mb-0.5">
                               <span className="flex items-center gap-1.5 text-gray-600 font-medium">
                                 <span className="w-2.5 h-2.5 rounded-sm inline-block" style={{ background: d.fill }} />
                                 {d.name}
                               </span>
                               <span className="font-bold text-gray-900">{d.value}</span>
                             </div>
-                            <div className="h-1.5 rounded-full" style={{ background: "#F3F2EE" }}>
+                            <div className="h-1 rounded-full" style={{ background: "#F3F2EE" }}>
                               <div className="h-full rounded-full transition-all"
                                 style={{ width: `${stats.total_shops ? (d.value / stats.total_shops) * 100 : 0}%`, background: d.fill }} />
                             </div>
@@ -721,8 +720,8 @@ function AdminPanel() {
                     </div>
                   </div>
 
-                  <div className="hgv-card-hover bg-white rounded-xl shadow-sm border border-gray-200 p-4">
-                    <h3 className="font-semibold text-gray-800 text-xs mb-3 flex items-center gap-2">
+                  <div className="hgv-card-hover bg-white rounded-xl shadow-sm border border-gray-200 px-3 py-2">
+                    <h3 className="font-semibold text-gray-800 text-xs mb-1.5 flex items-center gap-2">
                       <span className="w-5 h-5 rounded-lg flex items-center justify-center" style={{ background: "#EBF2FD" }}>
                         <Users size={10} style={{ color: LI_BLUE }} />
                       </span>
@@ -730,17 +729,17 @@ function AdminPanel() {
                     </h3>
                     <div className="flex items-center gap-4">
                       <DonutChart data={userRoleData} total={stats.total_users} label={t("admin.donut_users")} />
-                      <div className="space-y-3 flex-1">
+                      <div className="space-y-1.5 flex-1">
                         {userRoleData.map((d) => (
                           <div key={d.name}>
-                            <div className="flex justify-between text-xs mb-1">
+                            <div className="flex justify-between text-xs mb-0.5">
                               <span className="flex items-center gap-1.5 text-gray-600 font-medium">
                                 <span className="w-2.5 h-2.5 rounded-sm inline-block" style={{ background: d.fill }} />
                                 {d.name}
                               </span>
                               <span className="font-bold text-gray-900">{d.value}</span>
                             </div>
-                            <div className="h-1.5 rounded-full" style={{ background: "#F3F2EE" }}>
+                            <div className="h-1 rounded-full" style={{ background: "#F3F2EE" }}>
                               <div className="h-full rounded-full transition-all"
                                 style={{ width: `${stats.total_users ? (d.value / stats.total_users) * 100 : 0}%`, background: d.fill }} />
                             </div>
@@ -752,9 +751,9 @@ function AdminPanel() {
                 </div>
 
                 {/* Charts row 2 */}
-                <div className="grid md:grid-cols-2 gap-3">
-                  <div className="hgv-card-hover bg-white rounded-xl shadow-sm border border-gray-200 p-4">
-                    <h3 className="font-semibold text-gray-800 text-xs mb-3 flex items-center gap-2">
+                <div className="grid md:grid-cols-2 gap-2">
+                  <div className="hgv-card-hover bg-white rounded-xl shadow-sm border border-gray-200 px-3 py-2">
+                    <h3 className="font-semibold text-gray-800 text-xs mb-1.5 flex items-center gap-2">
                       <span className="w-5 h-5 rounded-lg flex items-center justify-center" style={{ background: "#EBF2FD" }}>
                         <UserCog size={10} style={{ color: LI_BLUE }} />
                       </span>
@@ -763,10 +762,10 @@ function AdminPanel() {
                     {topShopsData.length === 0 ? (
                       <p className="text-gray-400 text-xs py-8 text-center">{t("admin.no_active_shops")}</p>
                     ) : (
-                      <ResponsiveContainer width="100%" height={170}>
+                      <ResponsiveContainer width="100%" height={160}>
                         <BarChart data={topShopsData} layout="vertical" margin={{ left: 0, right: 16, top: 0, bottom: 0 }}>
                           <XAxis type="number" tick={{ fontSize: 11, fill: "#767676" }} axisLine={false} tickLine={false} />
-                          <YAxis type="category" dataKey="name" tick={{ fontSize: 11, fill: "#444" }} axisLine={false} tickLine={false} width={90} />
+                          <YAxis type="category" dataKey="name" tick={{ fontSize: 11, fill: "#444" }} axisLine={false} tickLine={false} width={125} interval={0} />
                           <Tooltip contentStyle={{ fontSize: 12, border: "1px solid #e5e7eb", borderRadius: 8 }} formatter={(v: unknown) => [String(v), t("admin.users_label")]} />
                           <Bar dataKey="users" radius={[0, 4, 4, 0]} fill={LI_BLUE} />
                         </BarChart>
@@ -774,14 +773,14 @@ function AdminPanel() {
                     )}
                   </div>
 
-                  <div className="hgv-card-hover bg-white rounded-xl shadow-sm border border-gray-200 p-4">
-                    <h3 className="font-semibold text-gray-800 text-xs mb-3 flex items-center gap-2">
+                  <div className="hgv-card-hover bg-white rounded-xl shadow-sm border border-gray-200 px-3 py-2">
+                    <h3 className="font-semibold text-gray-800 text-xs mb-1.5 flex items-center gap-2">
                       <span className="w-5 h-5 rounded-lg flex items-center justify-center" style={{ background: "#E7F7EF" }}>
                         <Activity size={10} style={{ color: "#057642" }} />
                       </span>
                       {t("admin.chart_shop_presence")}
                     </h3>
-                    <ResponsiveContainer width="100%" height={170}>
+                    <ResponsiveContainer width="100%" height={160}>
                       <BarChart data={presenceData} margin={{ left: 0, right: 16, top: 0, bottom: 0 }}>
                         <XAxis dataKey="name" tick={{ fontSize: 11, fill: "#767676" }} axisLine={false} tickLine={false} />
                         <YAxis tick={{ fontSize: 11, fill: "#767676" }} axisLine={false} tickLine={false} />
@@ -795,8 +794,8 @@ function AdminPanel() {
                 </div>
 
                 {/* Platform health */}
-                <div className="hgv-card-hover bg-white rounded-xl shadow-sm border border-gray-200 p-4">
-                  <h3 className="font-semibold text-gray-800 text-xs mb-3 flex items-center gap-2">
+                <div className="hgv-card-hover bg-white rounded-xl shadow-sm border border-gray-200 px-3 py-2">
+                  <h3 className="font-semibold text-gray-800 text-xs mb-1.5 flex items-center gap-2">
                     <span className="w-5 h-5 rounded-lg flex items-center justify-center" style={{ background: "#FEF3E2" }}>
                       <TrendingUp size={10} style={{ color: "#915907" }} />
                     </span>
@@ -809,14 +808,14 @@ function AdminPanel() {
                       { label: t("admin.daily_engagement"), pct: activeShops.length ? Math.round(onlineToday / activeShops.length * 100) : 0, sub: `${onlineToday} ${t("admin.shops_active_today_suffix")}` },
                     ].map((m) => (
                       <div key={m.label}>
-                        <div className="flex justify-between text-xs mb-1.5">
+                        <div className="flex justify-between text-xs mb-0.5">
                           <span className="text-gray-500 font-medium">{m.label}</span>
                           <span className="font-bold text-gray-900">{m.pct}%</span>
                         </div>
-                        <div className="h-2 rounded-full overflow-hidden" style={{ background: "#F1F0EC" }}>
+                        <div className="h-1.5 rounded-full overflow-hidden" style={{ background: "#F1F0EC" }}>
                           <div className="h-full rounded-full transition-all" style={{ width: `${m.pct}%`, background: LI_BLUE }} />
                         </div>
-                        <p className="text-xs text-gray-400 mt-1">{m.sub}</p>
+                        <p className="text-xs text-gray-400">{m.sub}</p>
                       </div>
                     ))}
                   </div>
@@ -830,11 +829,11 @@ function AdminPanel() {
         {tab === "shops" && (
           <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
             {/* Toolbar */}
-            <div className="flex flex-col sm:flex-row sm:items-center gap-2 px-4 py-2.5 border-b border-gray-100 bg-slate-50/60">
+            <div className="flex flex-col sm:flex-row sm:items-center gap-2 px-3 py-1.5 border-b border-gray-100 bg-slate-50/60">
               <div className="flex items-center gap-2 flex-wrap">
                 <div className="relative">
                   <select value={shopSort} onChange={(e) => setShopSort(e.target.value as ShopSort)}
-                    className="text-xs border border-gray-200 rounded-lg pl-2.5 pr-6 py-1.5 bg-white text-gray-600 appearance-none focus:outline-none focus:ring-2 focus:ring-blue-100 cursor-pointer">
+                    className="text-xs border border-gray-200 rounded-lg pl-2.5 pr-6 py-1 bg-white text-gray-600 appearance-none focus:outline-none focus:ring-2 focus:ring-blue-100 cursor-pointer">
                     <option value="newest">{t("admin.sort_newest")}</option>
                     <option value="mostActive">{t("admin.sort_most_active")}</option>
                     <option value="lastActive">{t("admin.sort_last_active")}</option>
@@ -846,8 +845,8 @@ function AdminPanel() {
                 <div className="flex text-xs rounded-lg overflow-x-auto border border-gray-200 max-w-full">
                   {(["all", ...COMPANY_HEALTH] as const).map((f) => (
                     <button key={f} onClick={() => setShopFilter(f)} aria-pressed={shopFilter === f}
-                      className="px-2.5 py-1.5 whitespace-nowrap border-r last:border-r-0 border-gray-200 transition font-medium"
-                      style={shopFilter === f ? { background: LI_BLUE, color: "#fff" } : { background: "#fff", color: "#666" }}>
+                      className="px-2.5 py-1 whitespace-nowrap border-r last:border-r-0 border-gray-200 bg-white text-gray-600 transition font-medium"
+                      style={shopFilter === f ? { background: LI_BLUE, color: "#fff" } : undefined}>
                       {f === "all" ? t("common.all") : t(`admin.health_${f}`)}
                       <span className="ml-1 opacity-70 tabular-nums">{f === "all" ? visibleShops.length : (insights?.health[f] ?? 0)}</span>
                     </button>
@@ -858,15 +857,15 @@ function AdminPanel() {
                 <Search size={12} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-400" />
                 <input value={shopSearch} onChange={(e) => setShopSearch(e.target.value)}
                   placeholder={t("admin.search_shops_placeholder")}
-                  className="pl-7 pr-3 py-1.5 text-xs border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-100 w-44" />
+                  className="pl-7 pr-3 py-1 text-xs border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-100 w-44" />
               </div>
               <span className="text-xs text-gray-400 shrink-0 font-medium">{filteredShops.length} / {visibleShops.length}</span>
               <button onClick={() => exportCompaniesCsv(filteredShops)} disabled={filteredShops.length === 0}
-                className="flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-lg border border-gray-200 bg-white text-gray-600 font-semibold transition shrink-0 hover:bg-gray-50 disabled:opacity-40">
+                className="flex items-center gap-1.5 text-xs px-3 py-1 rounded-lg border border-gray-200 bg-white text-gray-600 font-semibold transition shrink-0 hover:bg-gray-50 disabled:opacity-40">
                 <Download size={12} /> {t("admin.export_csv")}
               </button>
               <button onClick={openCreateShop}
-                className="flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-lg text-white font-semibold transition shrink-0 shadow-sm hover:opacity-90"
+                className="flex items-center gap-1.5 text-xs px-3 py-1 rounded-lg text-white font-semibold transition shrink-0 shadow-sm hover:opacity-90"
                 style={{ background: LI_BLUE }}>
                 <Plus size={12} /> {t("admin.add_shop")}
               </button>
@@ -880,129 +879,107 @@ function AdminPanel() {
                 <p className="text-sm font-semibold text-gray-400">{t("admin.no_shops_found")}</p>
               </div>
             ) : (
-              <div className="divide-y divide-gray-50">
+              <div className="overflow-x-auto">
+                <table className="w-full text-xs text-slate-700">
+                  <thead className="border-b border-slate-200 bg-slate-50 text-left text-[11px] uppercase text-slate-500">
+                    <tr className="[&>th]:whitespace-nowrap [&>th]:px-1.5 [&>th]:py-1.5 [&>th]:font-bold">
+                      <th data-primary>{t("admin.shop_label")}</th>
+                      <th>{t("common.email")}</th>
+                      <th>{t("common.phone")}</th>
+                      <th>{t("clients.tin")}</th>
+                      <th className="text-right">{t("admin.sales_30d_short")}</th>
+                      <th className="text-right">{t("admin.products_short")}</th>
+                      <th className="text-right">{t("admin.users_label")}</th>
+                      <th>{t("admin.last_activity")}</th>
+                      <th>{t("admin.joined")}</th>
+                      <th className="w-px bg-slate-50 sm:sticky sm:right-0" />
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
                 {filteredShops.map((shop) => {
                   const online   = isOnline(shop.last_seen_at);
                   const busy     = actionId === shop.id;
                   const info     = insightOf.get(shop.id);
+                  const address  = formatPublicAddress(shop.address);
                   return (
-                    <div key={shop.id}>
-                      <div className="flex items-center gap-2.5 px-4 py-2.5 hover:bg-slate-50/70 transition-colors">
-                        {/* Avatar */}
-                        <div className="relative shrink-0">
-                          <div className="w-8 h-8 rounded-full overflow-hidden flex items-center justify-center text-xs font-bold text-white ring-2 ring-white shadow-sm"
-                            style={{ background: shop.logo_url ? "transparent" : online ? "#057642" : LI_BLUE }}>
-                            {shop.logo_url
-                              // eslint-disable-next-line @next/next/no-img-element
-                              ? <img src={shop.logo_url} alt={shop.name} className="w-8 h-8 object-cover" />
-                              : (shop.name ?? "?")[0].toUpperCase()}
-                          </div>
-                          {online && (
-                            <span className="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-emerald-500 ring-2 ring-white" />
+                    <tr key={shop.id} className="group hover:bg-slate-50 [&>td]:px-1.5 [&>td]:py-1">
+                      <td>
+                        <span className="flex items-center gap-1.5 pl-1 max-sm:flex-wrap">
+                          <span className="relative shrink-0">
+                            <span className="w-5 h-5 rounded-full overflow-hidden flex items-center justify-center text-[11px] font-bold text-white"
+                              style={{ background: shop.logo_url ? "transparent" : online ? "#057642" : LI_BLUE }}>
+                              {shop.logo_url
+                                // eslint-disable-next-line @next/next/no-img-element
+                                ? <img src={shop.logo_url} alt="" className="w-5 h-5 object-cover" />
+                                : (shop.name ?? "?")[0].toUpperCase()}
+                            </span>
+                            {online && <span title={t("admin.live")} className="absolute -bottom-0.5 -right-0.5 w-2 h-2 rounded-full bg-emerald-500 ring-1 ring-white" />}
+                          </span>
+                          <button onClick={() => setDetailId(shop.id)} title={address ? `${shop.name} · ${address}` : shop.name}
+                            className="font-semibold text-slate-900 hover:text-[#0a66c2] hover:underline text-left sm:max-w-[12rem] sm:truncate 2xl:max-w-[17rem]">{shop.name}</button>
+                          {info && <HealthBadge health={info.health} t={t} />}
+                          {joinedThisWeek(shop.created_at) && (
+                            <span className="text-[11px] font-bold px-1.5 rounded text-white whitespace-nowrap" style={{ background: LI_BLUE }}>{t("admin.new_badge")}</span>
                           )}
-                        </div>
-
-                        {/* Info */}
-                        <div className="min-w-0 flex-1">
-                          <div className="flex items-center gap-2 flex-wrap">
-                            <button onClick={() => setDetailId(shop.id)} className="text-[13px] font-semibold text-gray-900 hover:text-[#0a66c2] hover:underline text-left">{shop.name}</button>
-                            {info && <HealthBadge health={info.health} t={t} />}
-                            {taxTins.has(shopTin(shop)) && (
-                              <Link href={`/admin?tab=clients&tin=${shopTin(shop)}`} title={t("clients.tax_client_hint")}
-                                className="flex items-center gap-1 text-[11px] font-semibold px-1.5 py-0.5 rounded-full bg-amber-50 text-amber-800 hover:underline">
-                                <Landmark size={10} /> {t("clients.tax_client")}
-                              </Link>
-                            )}
-                            {online && (
-                              <span className="flex items-center gap-1 text-[11px] font-bold px-1.5 py-0.5 rounded-full text-white" style={{ background: "#057642" }}>
-                                <span className="w-1 h-1 rounded-full bg-white animate-pulse" /> {t("admin.live")}
-                              </span>
-                            )}
-                            {joinedThisWeek(shop.created_at) && (
-                              <span className="text-[11px] font-bold px-1.5 py-0.5 rounded-full text-white" style={{ background: LI_BLUE }}>{t("admin.new_badge")}</span>
-                            )}
-                            {normalizeLayout(shop.layout) === "car" && (
-                              <span className="flex items-center gap-1 text-[11px] font-semibold px-1.5 py-0.5 rounded-full bg-slate-100 text-slate-600 border border-slate-200">
-                                <Car size={9} /> {t("layout.car")}
-                              </span>
-                            )}
-                            {shop.owner_email ? (
-                              shop.email_verified ? (
-                                <span className="flex items-center gap-1 text-[11px] font-bold px-1.5 py-0.5 rounded-full bg-slate-50 text-slate-700 border border-slate-200">
-                                  <CheckCircle size={9} /> {t("admin.verified")}
-                                </span>
-                              ) : (
-                                <button onClick={() => handleVerifyEmail(shop.id)} disabled={busy}
-                                  title={t("admin.confirm_email_title")}
-                                  className="flex items-center gap-1 text-[11px] font-bold px-1.5 py-0.5 rounded-full bg-amber-50 text-amber-600 border border-amber-200 hover:bg-amber-100 transition disabled:opacity-40">
-                                  <AlertTriangle size={9} /> {t("admin.unverified_verify")}
+                          {taxTins.has(shopTin(shop)) && (
+                            <Link href={`/admin?tab=clients&tin=${shopTin(shop)}`} title={t("clients.tax_client_hint")} aria-label={t("clients.tax_client")}
+                              className="shrink-0 rounded bg-amber-50 p-0.5 text-amber-800 hover:bg-amber-100"><Landmark size={12} /></Link>
+                          )}
+                          {normalizeLayout(shop.layout) === "car" && (
+                            <span title={t("layout.car")} className="shrink-0 rounded bg-slate-100 p-0.5 text-slate-600"><Car size={12} aria-label={t("layout.car")} /></span>
+                          )}
+                        </span>
+                      </td>
+                      <td>
+                        {shop.owner_email ? (
+                          <span className="inline-flex max-w-full items-center gap-1">
+                            <span className="truncate sm:max-w-[11.5rem] 2xl:max-w-[16rem]" title={shop.owner_email}>{shop.owner_email}</span>
+                            {shop.email_verified
+                              ? <span title={t("admin.verified")} className="shrink-0 text-emerald-700"><CheckCircle size={11} aria-label={t("admin.verified")} /></span>
+                              : (
+                                <button onClick={() => handleVerifyEmail(shop.id)} disabled={busy} title={t("admin.confirm_email_title")}
+                                  className="flex shrink-0 items-center gap-1 whitespace-nowrap rounded bg-amber-50 px-1.5 text-[11px] font-semibold text-amber-700 hover:bg-amber-100 disabled:opacity-40">
+                                  <AlertTriangle size={11} /> <span className="sm:max-2xl:sr-only">{t("admin.unverified_verify")}</span>
                                 </button>
-                              )
-                            ) : (
-                              <span className="text-[11px] font-medium px-1.5 py-0.5 rounded-full bg-gray-50 text-gray-400 border border-gray-200">{t("admin.no_account")}</span>
-                            )}
-                          </div>
-                          <div className="flex items-center gap-3 mt-0.5 flex-wrap">
-                            {shop.owner_email && <span className="text-[11px] text-gray-400">{shop.owner_email}</span>}
-                            {shop.phone && <span className="flex items-center gap-1 text-[11px] text-gray-400"><Phone size={9} />{prettyPhone(shop.phone)}</span>}
-                            {shopTin(shop)
-                              ? <span className="flex items-center gap-1 text-[11px] text-gray-500 tabular-nums"><Hash size={9} />TIN {shopTin(shop)}</span>
-                              : <span className="flex items-center gap-1 text-[11px] font-semibold text-amber-600"><AlertTriangle size={9} />{t("company.no_tin")}</span>}
-                            {formatPublicAddress(shop.address) && <span className="flex items-center gap-1 text-[11px] text-gray-400 truncate max-w-[260px]"><MapPin size={9} />{formatPublicAddress(shop.address)}</span>}
-                          </div>
-                        </div>
-
-                        {/* Stats */}
-                        <div className="hidden md:flex items-center gap-4 shrink-0 text-xs text-gray-500">
-                          <div className="text-center">
-                            <p className="text-gray-400 text-[11px]">{t("admin.sales_30d_short")}</p>
-                            <p className="font-bold text-gray-800 text-xs tabular-nums">{info?.sales_30d ?? "-"}</p>
-                          </div>
-                          <div className="text-center">
-                            <p className="text-gray-400 text-[11px]">{t("admin.products_short")}</p>
-                            <p className="font-bold text-gray-800 text-xs tabular-nums">{info?.products ?? "-"}</p>
-                          </div>
-                          <div className="text-center">
-                            <p className="text-gray-400 text-[11px]">{t("admin.users_label")}</p>
-                            <p className="font-bold text-gray-800 text-xs">{shop.user_count}</p>
-                          </div>
-                          <div className="text-center">
-                            <p className="text-gray-400 text-[11px]">{t("admin.last_activity")}</p>
-                            <p className="font-semibold text-gray-800">{online ? t("common.online") : ago(info?.last_activity_at ?? shop.last_seen_at, t)}</p>
-                          </div>
-                          <div className="text-center">
-                            <p className="text-gray-400 text-[11px]">{t("admin.joined")}</p>
-                            <p className="font-semibold text-gray-800">{fmtDate(shop.created_at)}</p>
-                          </div>
-                        </div>
-
-                        {/* Actions */}
-                        <div className="flex items-center gap-1 shrink-0">
+                              )}
+                          </span>
+                        ) : <span className="text-slate-400">{t("admin.no_account")}</span>}
+                      </td>
+                      <td className="whitespace-nowrap tabular-nums">{shop.phone ? prettyPhone(shop.phone) : "-"}</td>
+                      <td className="whitespace-nowrap tabular-nums">{shopTin(shop) || <span className="font-semibold text-amber-600">{t("company.no_tin")}</span>}</td>
+                      <td className="text-right font-semibold tabular-nums">{info?.sales_30d ?? "-"}</td>
+                      <td className="text-right tabular-nums">{info?.products ?? "-"}</td>
+                      <td className="text-right tabular-nums">{shop.user_count}</td>
+                      <td className="whitespace-nowrap">{online ? t("common.online") : ago(info?.last_activity_at ?? shop.last_seen_at, t)}</td>
+                      <td className="whitespace-nowrap">{fmtDate(shop.created_at)}</td>
+                      <td className="whitespace-nowrap bg-white group-hover:bg-slate-50 sm:sticky sm:right-0">
+                        <span className="flex items-center justify-end gap-0.5">
                           <button onClick={() => setDetailId(shop.id)} title={t("admin.open_company")} aria-label={t("admin.open_company")}
-                            className="p-1.5 rounded-lg transition text-gray-400 hover:text-gray-700 hover:bg-gray-100">
-                            <Eye size={14} />
+                            className="p-1 rounded text-gray-400 hover:text-gray-700 hover:bg-gray-100">
+                            <Eye size={13} />
                           </button>
-                          <button onClick={() => openEditShop(shop)}
-                            title={t("admin.edit_shop_title")}
-                            className="p-1.5 rounded-lg transition text-gray-400 hover:text-blue-600 hover:bg-blue-50">
+                          <button onClick={() => openEditShop(shop)} title={t("admin.edit_shop_title")} aria-label={t("admin.edit_shop_title")}
+                            className="p-1 rounded text-gray-400 hover:text-blue-600 hover:bg-blue-50">
                             <Pencil size={13} />
                           </button>
                           <button onClick={() => handleToggleShop(shop.id)} disabled={busy}
-                            className="flex items-center gap-1 text-xs px-2.5 py-1 rounded-full border border-gray-300 text-gray-600 hover:border-gray-400 hover:bg-gray-50 transition disabled:opacity-40 font-medium">
+                            className="flex items-center gap-1 px-1.5 py-px rounded border border-gray-200 text-[11px] text-gray-600 hover:bg-gray-50 disabled:opacity-40 font-medium">
                             {shop.is_active ? <><ToggleRight size={12} />{t("admin.disable")}</> : <><ToggleLeft size={12} />{t("admin.enable")}</>}
                           </button>
                           <button
                             onClick={() => setConfirm({ type: "delete-shop", id: shop.id, label: shop.name ?? t("admin.this_shop"), extra: shop.owner_email ?? undefined })}
-                            disabled={busy || shop.is_active}
+                            disabled={busy || shop.is_active} aria-label={t("admin.delete_shop_title")}
                             title={shop.is_active ? t("admin.delete_needs_off") : t("admin.delete_shop_title")}
-                            className="p-1.5 rounded-lg text-gray-300 hover:text-red-500 hover:bg-red-50 transition disabled:opacity-40">
+                            className="p-1 rounded text-gray-400 hover:text-red-500 hover:bg-red-50 disabled:opacity-40">
                             <Trash2 size={13} />
                           </button>
-                        </div>
-                      </div>
-                    </div>
+                        </span>
+                      </td>
+                    </tr>
                   );
                 })}
+                  </tbody>
+                </table>
               </div>
             )}
           </div>
@@ -1011,12 +988,12 @@ function AdminPanel() {
         {/* ══ USERS ═══════════════════════════════════════════════════════════ */}
         {tab === "users" && (
           <div className="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
-            <div className="flex flex-col sm:flex-row sm:items-center gap-2 px-4 py-2.5 border-b border-gray-100 bg-slate-50/60">
+            <div className="flex flex-col sm:flex-row sm:items-center gap-2 px-3 py-1.5 border-b border-gray-100 bg-slate-50/60">
               <div className="flex text-xs rounded-lg overflow-hidden border border-gray-200">
                 {(["all", "admin", "hv_staff", "owner", "staff"] as const).map((r) => (
                   <button key={r} onClick={() => setUserRoleFilter(r)}
-                    className="px-2.5 py-1.5 capitalize border-r last:border-r-0 border-gray-200 transition font-medium"
-                    style={userRoleFilter === r ? { background: LI_BLUE, color: "#fff" } : { background: "#fff", color: "#666" }}>
+                    className="px-2.5 py-1 capitalize border-r last:border-r-0 border-gray-200 bg-white text-gray-600 transition font-medium"
+                    style={userRoleFilter === r ? { background: LI_BLUE, color: "#fff" } : undefined}>
                     {r === "all" ? t("common.all") : r === "admin" ? t("nav.admin") : r === "hv_staff" ? t("role.hv_staff") : r === "owner" ? t("admin.role_owner") : t("admin.role_staff")}
                   </button>
                 ))}
@@ -1025,26 +1002,19 @@ function AdminPanel() {
                 <Search size={12} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-400" />
                 <input value={userSearch} onChange={(e) => setUserSearch(e.target.value)}
                   placeholder={t("admin.search_users_placeholder")}
-                  className="pl-7 pr-3 py-1.5 text-xs border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-100 w-44" />
+                  className="pl-7 pr-3 py-1 text-xs border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-100 w-44" />
               </div>
               <span className="text-xs text-gray-400 shrink-0 font-medium">{filteredUsers.length} / {users.length}</span>
               {isAdmin && <button onClick={() => setAddingStaff(true)}
-                className="flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-lg border border-[#0a66c2] text-[#0a66c2] bg-white font-semibold transition shrink-0 hover:bg-blue-50">
+                className="flex items-center gap-1.5 text-xs px-3 py-1 rounded-lg border border-[#0a66c2] text-[#0a66c2] bg-white font-semibold transition shrink-0 hover:bg-blue-50">
                 <UserPlus size={12} /> {t("admin.add_staff")}
               </button>}
               {isAdmin && <button onClick={() => openCreateUser()} disabled={activeShops.length === 0}
                 title={activeShops.length === 0 ? t("admin.no_shops_available_title") : t("admin.register_new_shop_user_title")}
-                className="flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-lg text-white font-semibold transition disabled:opacity-40 shrink-0 shadow-sm hover:opacity-90"
+                className="flex items-center gap-1.5 text-xs px-3 py-1 rounded-lg text-white font-semibold transition disabled:opacity-40 shrink-0 shadow-sm hover:opacity-90"
                 style={{ background: LI_BLUE }}>
                 <UserPlus size={12} /> {t("admin.register_user")}
               </button>}
-            </div>
-
-            {/* Header */}
-            <div className="hidden sm:grid grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_6.5rem_7.5rem_15rem] gap-4 px-4 py-1.5 border-b border-gray-100" style={{ background: "#F9F8F6" }}>
-              {[t("common.user"), t("admin.shop_label"), t("admin.role_label"), t("admin.last_activity"), isAdmin ? t("common.actions") : ""].map((h) => (
-                <span key={h} className="text-[11px] font-semibold text-gray-400 uppercase tracking-wider">{h}</span>
-              ))}
             </div>
 
             {loading ? (
@@ -1055,108 +1025,127 @@ function AdminPanel() {
                 <p className="text-sm font-semibold text-gray-400">{t("admin.no_users_found")}</p>
               </div>
             ) : (
-              <div className="divide-y divide-gray-50">
+              <div className="overflow-x-auto">
+                <table className="w-full text-xs text-slate-700">
+                  <thead className="border-b border-slate-200 bg-slate-50 text-left text-[11px] uppercase text-slate-500">
+                    <tr className="[&>th]:whitespace-nowrap [&>th]:px-2 [&>th]:py-1.5 [&>th]:font-bold">
+                      <th data-primary>{t("common.user")}</th>
+                      <th>{t("common.email")}</th>
+                      <th>{t("admin.shop_label")}</th>
+                      <th>{t("admin.role_label")}</th>
+                      <th>{t("admin.last_activity")}</th>
+                      <th>{t("admin.joined")}</th>
+                      <th className="w-px bg-slate-50 sm:sticky sm:right-0" />
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
                 {filteredUsers.map((u) => {
                   const isMe = u.id === user?.id;
                   const busy = actionId === u.id;
                   return (
-                    <div key={u.id}
-                      className={`grid grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_6.5rem_7.5rem_15rem] gap-4 items-center px-4 py-2 hover:bg-slate-50/70 transition ${!u.is_active ? "opacity-50" : ""}`}>
+                    <tr key={u.id} className={`group hover:bg-slate-50 [&>td]:px-2 [&>td]:py-1 ${!u.is_active ? "text-slate-400" : ""}`}>
+                      <td>
                       <PersonCell onOpen={isPlatformRole(u.role) ? () => setProfileId(u.id) : undefined} title={t("prof.view")}>
                         {u.photo
                           // eslint-disable-next-line @next/next/no-img-element -- a data URL
-                          ? <img src={u.photo} alt="" className="h-7 w-7 shrink-0 rounded-full object-cover" />
+                          ? <img src={u.photo} alt="" className="h-5 w-5 shrink-0 rounded-full object-cover" />
                           : (
-                            <div className="w-7 h-7 rounded-full flex items-center justify-center text-[11px] font-bold text-white shrink-0 ring-2 ring-white shadow-sm"
+                            <div className="w-5 h-5 rounded-full flex items-center justify-center text-[11px] font-bold text-white shrink-0"
                               style={{ background: LI_BLUE }}>
                               {u.email[0].toUpperCase()}
                             </div>
                           )}
-                        <div className="min-w-0">
-                          <p className="text-xs font-medium text-gray-900 truncate">{u.name || u.email}</p>
-                          <p className="text-[11px] text-gray-400 truncate">{u.name ? u.email : fmtDate(u.created_at)}</p>
-                        </div>
+                        <span className="font-semibold sm:max-w-[16rem] sm:truncate" title={u.name || u.email}>{u.name || u.email}</span>
                       </PersonCell>
-                      <div className="min-w-0">
+                      </td>
+                      <td><span className="block truncate sm:max-w-[16rem]" title={u.email}>{u.email}</span></td>
+                      <td>
                         {u.shop_name && !isAdmin
-                          ? <p className="text-xs text-gray-600 truncate">{u.shop_name}</p>
+                          ? <span className="block truncate sm:max-w-[18rem]">{u.shop_name}</span>
                           : isPlatformRole(u.role)
-                          ? <>
-                              <p className="text-xs text-gray-600 truncate">Higoverse{u.job_title ? ` · ${u.job_title}` : ""}</p>
-                              {u.phone && <a href={`tel:${u.phone}`} className="text-[11px] text-gray-400 hover:text-[#0a66c2]">{prettyPhone(u.phone)}</a>}
-                              {isAdmin && u.role !== "admin" && canEditClients(u) && <p className="flex items-center gap-1 text-[11px] text-gray-500"><Pencil size={9} /> {t("perm.edit_clients")}</p>}
-                            </>
+                          ? <span className="inline-flex flex-wrap items-center gap-x-1.5 max-sm:justify-end">
+                              Higoverse{u.job_title ? ` · ${u.job_title}` : ""}
+                              {u.phone && <a href={`tel:${u.phone}`} className="tabular-nums text-gray-500 hover:text-[#0a66c2]">{prettyPhone(u.phone)}</a>}
+                              {isAdmin && u.role !== "admin" && canEditClients(u) && <span className="flex items-center gap-1 text-gray-500"><Pencil size={10} /> {t("perm.edit_clients")}</span>}
+                            </span>
                           : u.shop_name
-                          ? <button onClick={() => u.shop_id && setDetailId(u.shop_id)} className="text-xs text-gray-600 truncate hover:text-[#0a66c2] hover:underline text-left max-w-full">{u.shop_name}</button>
-                          : <p className="text-xs text-gray-300 italic">{t("admin.no_shop")}</p>}
-                      </div>
-                      <div className="shrink-0">
+                          ? <button onClick={() => u.shop_id && setDetailId(u.shop_id)} className="block truncate hover:text-[#0a66c2] hover:underline text-left max-w-full sm:max-w-[18rem] max-sm:ml-auto">{u.shop_name}</button>
+                          : <span className="text-gray-400 italic">{t("admin.no_shop")}</span>}
+                      </td>
+                      <td className="whitespace-nowrap">
                         {roleEdit?.id === u.id ? (
-                          <div className="flex items-center gap-1">
+                          <div className="flex items-center gap-1 max-sm:justify-end">
                             <div className="relative">
                               <select value={roleEdit.role} onChange={(e) => setRoleEdit({ id: u.id, role: e.target.value })}
-                                className="text-xs border border-gray-300 rounded-lg px-2 py-1 pr-5 appearance-none focus:outline-none bg-white">
+                                className="text-xs border border-gray-300 rounded px-1.5 py-px pr-5 appearance-none focus:outline-none bg-white">
                                 {STAFF_ROLES.map((r) => <option key={r} value={r}>{t(`role.${r}`)}</option>)}
                               </select>
                               <ChevronDown size={9} className="absolute right-1 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" />
                             </div>
                             <button onClick={handleRoleChange} disabled={busy}
-                              className="text-xs px-2 py-1 rounded-lg text-white font-medium transition disabled:opacity-40"
+                              className="text-xs px-2 py-px rounded text-white font-medium transition disabled:opacity-40"
                               style={{ background: LI_BLUE }}>{t("admin.save")}</button>
                             <button onClick={() => setRoleEdit(null)} aria-label={t("common.close")} className="text-gray-400 hover:text-gray-600 px-1"><X size={14} /></button>
                           </div>
                         ) : (
-                          <span className="text-xs font-semibold capitalize px-2 py-0.5 rounded-full"
+                          <span className="text-[11px] font-semibold capitalize px-1.5 py-px rounded"
                             style={{ background: "#EBF2FD", color: LI_BLUE }}>
                             {u.role === "admin" ? t("nav.admin") : t(`role.${u.role}`)}
                           </span>
                         )}
-                      </div>
-                      <div className="flex items-center gap-1.5 shrink-0 w-28">
+                      </td>
+                      <td className="whitespace-nowrap">
+                        <span className="inline-flex items-center gap-1.5">
                         {u.is_active
-                          ? <CheckCircle size={13} className="text-slate-700" aria-label={t("admin.status_active")} />
-                          : <XCircle size={13} className="text-gray-300" aria-label={t("admin.status_inactive")} />}
-                        <span className="text-xs text-gray-500 truncate">{u.is_active ? ago(u.last_active_at, t) : t("admin.status_inactive")}</span>
-                      </div>
-                      <div className="flex items-center gap-1 shrink-0">
+                          ? <CheckCircle size={12} className="text-slate-700" aria-label={t("admin.status_active")} />
+                          : <XCircle size={12} className="text-gray-300" aria-label={t("admin.status_inactive")} />}
+                        {u.is_active ? ago(u.last_active_at, t) : t("admin.status_inactive")}
+                        </span>
+                      </td>
+                      <td className="whitespace-nowrap">{fmtDate(u.created_at)}</td>
+                      <td className="whitespace-nowrap bg-white group-hover:bg-slate-50 sm:sticky sm:right-0">
+                        <span className="flex items-center justify-end gap-0.5">
                         {!isAdmin ? null : !isMe ? (
                           <>
                             <button onClick={() => handleToggleUser(u.id)} disabled={busy}
-                              className="flex items-center gap-0.5 text-xs px-2.5 py-1 rounded-full border border-gray-300 text-gray-600 hover:border-gray-400 font-medium transition disabled:opacity-40">
+                              className="flex items-center gap-1 text-[11px] px-1.5 py-px rounded border border-gray-200 text-gray-600 hover:bg-gray-50 font-medium transition disabled:opacity-40">
                               {u.is_active ? <><ToggleRight size={11} />{t("admin.disable")}</> : <><ToggleLeft size={11} />{t("admin.enable")}</>}
                             </button>
                             <button onClick={() => setPwFor({ id: u.id, name: u.name || u.email })} disabled={busy}
-                              className="p-1.5 rounded-lg text-gray-300 hover:text-gray-600 hover:bg-gray-100 transition disabled:opacity-40"
+                              className="p-1 rounded text-gray-400 hover:text-gray-600 hover:bg-gray-100 transition disabled:opacity-40"
                               title={t("setpw.title")} aria-label={t("setpw.title")}>
-                              <KeyRound size={12} />
+                              <KeyRound size={13} />
                             </button>
                             <button onClick={() => setEditingUser(u)} disabled={busy}
-                              className="p-1.5 rounded-lg text-gray-300 hover:text-gray-600 hover:bg-gray-100 transition disabled:opacity-40"
+                              className="p-1 rounded text-gray-400 hover:text-gray-600 hover:bg-gray-100 transition disabled:opacity-40"
                               title={t("admin.edit_user")} aria-label={t("admin.edit_user")}>
-                              <Pencil size={12} />
+                              <Pencil size={13} />
                             </button>
                             {u.shop_id && u.role !== "admin" && (
                               <button onClick={() => setRoleEdit({ id: u.id, role: u.role })} disabled={busy || roleEdit?.id === u.id}
-                                className="p-1.5 rounded-lg text-gray-300 hover:text-gray-600 hover:bg-gray-100 transition disabled:opacity-40"
+                                className="p-1 rounded text-gray-400 hover:text-gray-600 hover:bg-gray-100 transition disabled:opacity-40"
                                 title={t("admin.change_role_title")} aria-label={t("admin.change_role_title")}>
-                                <UserCog size={12} />
+                                <UserCog size={13} />
                               </button>
                             )}
                             <button
                               onClick={() => setConfirm({ type: "delete-user", id: u.id, label: u.email, extra: u.shop_name ?? undefined })}
                               disabled={busy}
                               title={t("admin.delete_user_title")}
-                              className="flex items-center gap-1 text-xs px-2 py-1 rounded-lg text-slate-600 hover:bg-red-50 hover:text-red-600 font-medium border border-slate-200 hover:border-red-200 transition disabled:opacity-40">
+                              className="flex items-center gap-1 text-[11px] px-1.5 py-px rounded text-slate-600 hover:bg-red-50 hover:text-red-600 font-medium border border-slate-200 hover:border-red-200 transition disabled:opacity-40">
                               <UserX size={11} /> {t("common.delete")}
                             </button>
                           </>
                         ) : (
-                          <span className="text-xs text-gray-300 italic">{t("admin.you")}</span>
+                          <span className="text-gray-400 italic">{t("admin.you")}</span>
                         )}
-                      </div>
-                    </div>
+                        </span>
+                      </td>
+                    </tr>
                   );
                 })}
+                  </tbody>
+                </table>
               </div>
             )}
           </div>
@@ -1179,7 +1168,7 @@ function AdminPanel() {
 
         {/* ══ ACCOUNT: the admin's own sign-in ═══════════════════════════════ */}
         {tab === "account" && (
-          <div className="grid gap-3 lg:grid-cols-2 lg:items-start">
+          <div className="grid gap-2 lg:grid-cols-2 lg:items-start">
             <div className="lg:col-span-2"><ProfileCard /></div>
             <PasswordCard />
             <TwoStepCard />

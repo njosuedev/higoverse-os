@@ -16,15 +16,15 @@ export function HealthBadge({ health, t, size = "sm" }: { health: CompanyHealth;
   const { icon: Icon, cls } = HEALTH_STYLE[health];
   return (
     <span title={t(`admin.health_${health}_hint`)}
-      className={`inline-flex items-center gap-1 rounded-full border font-semibold ${cls} ${size === "md" ? "px-2.5 py-1 text-xs" : "px-1.5 py-0.5 text-[11px]"}`}>
+      className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full border font-semibold ${cls} ${size === "md" ? "px-2.5 py-1 text-xs" : "px-1.5 text-[11px]"}`}>
       <Icon size={size === "md" ? 13 : 10} /> {t(`admin.health_${health}`)}
     </span>
   );
 }
 
-export function HealthIcon({ health, size = 14 }: { health: CompanyHealth; size?: number }) {
+export function HealthIcon({ health, size = 12 }: { health: CompanyHealth; size?: number }) {
   const { icon: Icon, cls } = HEALTH_STYLE[health];
-  return <span className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border ${cls}`}><Icon size={size} /></span>;
+  return <span className={`inline-flex h-5 w-5 shrink-0 items-center justify-center rounded border ${cls}`}><Icon size={size} /></span>;
 }
 
 /** "Oct" for 2026-10, in the reader's language. */
