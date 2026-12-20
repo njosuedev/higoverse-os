@@ -120,18 +120,19 @@ export function TaxTypesGrid({ taxes, registered, dates }: { taxes: string[]; re
 }
 
 /** Declarations in the same grid, for the other cards. */
-export function DeclarationsGrid({ rows }: { rows: Declaration[] }) {
+export function DeclarationsGrid({ rows, reference = false }: { rows: Declaration[]; reference?: boolean }) {
   const { t, lang } = useLanguage();
   const { currency } = useShopSettings();
   return (
     <Paged rows={rows}>{(page) => (
-      <Grid head={[t("decl.type"), t("decl.period"), t("decl.due"), t("decl.declared_on"), `${t("decl.amount")} (${currency})`, t("decl.paid"), t("decl.left"), t("decl.status")]}>
+      <Grid head={[t("decl.type"), t("decl.period"), t("decl.due"), t("decl.declared_on"), `${t("decl.amount")} (${currency})`, t("decl.paid"), t("decl.left"), t("decl.status"), ...(reference ? [t("decl.reference")] : [])]}>
         {page.map((d) => (
           <tr key={d.id} className="hover:bg-paper-dim/50">
             <td className={CELL} title={d.notes ?? undefined}>{taxName(d.tax_type, t)}</td><td className={`${CELL} capitalize`}>{periodLabel(d.period, lang)}</td>
             <td className={`${CELL} tabular-nums`}>{dmy(d.due_date)}</td><td className={`${CELL} tabular-nums`}>{dmy(d.declared_on)}</td>
             <td className={`${CELL} tabular-nums`}>{num(d.amount)}</td><td className={`${CELL} tabular-nums`}>{num(d.paid)}</td>
             <td className={`${CELL} tabular-nums`}>{num(leftOf(d))}</td><td className={CELL}>{t(`decl.card_${statusOf(d)}`)}</td>
+            {reference && <td className={CELL}>{d.reference ?? "-"}</td>}
           </tr>
         ))}
       </Grid>

@@ -12,6 +12,7 @@ import { type Lang } from "@/lib/i18n";
 import { parseShopAddress, decodeShopHumanInfo, formatPublicAddress } from "@/lib/product-meta";
 import { cleanTin, normalizePhone, phoneError, prettyPhone, shopTin, splitAddress, tinError, bankErrors, RWANDA_BANKS, type BankAccount } from "@/lib/company";
 import { useExpensesOnly } from "@/lib/permissions";
+import { FADE, toneStyle } from "@/app/components/dashboard/SmartCard";
 import { useAuth } from "@/lib/auth-context";
 import { playChime, setSoundOn, useSoundOn } from "@/lib/notifications";
 import { CAR_TYPES, carTypeLabel } from "@/lib/business-layout";
@@ -175,7 +176,7 @@ export default function SettingsPage() {
   const [loading, setLoading]   = useState(true);
   const [lastSaved, setLastSaved] = useState<Date | null>(null);
   const [showPw, setShowPw]     = useState(false);
-  const [pwOpen, setPwOpen]     = useState(false);
+  const [pwOpen, setPwOpen]     = useState(viewOnly);
   const [showCurrent, setShowCurrent] = useState(false);
   const [showNext, setShowNext]       = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
@@ -533,21 +534,21 @@ export default function SettingsPage() {
       <div className="max-w-3xl mx-auto px-3 sm:px-5 py-3 sm:py-4 space-y-4">
 
         {/* ── HEADER ─────────────────────────────── */}
-        <div className="bg-linear-to-r from-slate-700 to-slate-900 text-white rounded-2xl p-5">
+        <div className={viewOnly ? `rounded-lg p-5 text-white ${FADE}` : "bg-linear-to-r from-slate-700 to-slate-900 text-white rounded-2xl p-5"} style={viewOnly ? toneStyle("blue") : undefined}>
           <div className="flex flex-wrap justify-between items-center gap-2">
             <div className="flex items-center gap-3">
               {logoUrl ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img src={logoUrl} alt={t("settings.shop_logo")} className="w-10 h-10 rounded-xl object-cover border-2 border-white/20" />
               ) : (
-                <div className="w-10 h-10 rounded-xl bg-white/10 flex items-center justify-center">
+                <div className="w-10 h-10 rounded-xl bg-white/10 text-white flex items-center justify-center">
                   <Settings size={19} />
                 </div>
               )}
               <div>
-                <h1 className="text-base font-semibold">{t("settings.title")}</h1>
-                <p className="text-slate-400 text-xs mt-0.5">
-                  {lastSaved
+                <h1 className="text-base font-semibold text-white">{t("settings.title")}</h1>
+                <p className={`text-xs mt-0.5 ${viewOnly ? "text-white" : "text-slate-400"}`}>
+                  {viewOnly ? [user?.name, user?.email].filter(Boolean).join(" · ") : lastSaved
                     ? `${t("settings.last_saved")} ${lastSaved.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`
                     : t("settings.configure_subtitle")}
                 </p>
@@ -559,9 +560,9 @@ export default function SettingsPage() {
                   <Pencil size={10} /> {t("settings.unsaved_changes")}
                 </span>
               )}
-              <button onClick={load} className="p-2 rounded-lg bg-white/10 hover:bg-white/20 transition">
+              {!viewOnly && <button onClick={load} className="p-2 rounded-lg bg-white/10 hover:bg-white/20 transition">
                 <RefreshCw size={14} />
-              </button>
+              </button>}
             </div>
           </div>
         </div>

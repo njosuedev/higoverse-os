@@ -658,6 +658,18 @@ select:-webkit-autofill {
   html[data-compact] .hgv-aside a svg { width: 16px; height: 16px; }
 }
 
+/* ── THE ACCOUNTANT'S TABLES ────────────────────────────────────
+   Lines all around and centred, like the lists on their Home (phones show
+   each row as a block instead). */
+@media (min-width: 640px) {
+  .hgv-grid table { border-collapse: collapse; }
+  .hgv-grid table :is(th, td) { border: 1px solid var(--color-border); text-align: center; }
+  .hgv-grid td > button { margin-inline: auto; }
+  .hgv-grid th[data-primary] { min-width: 11rem; }
+  /* No column of buttons here, so the last heading isn't pinned. */
+  .hgv-grid .overflow-x-auto > table thead tr > th:last-child { position: static; box-shadow: none; }
+}
+
 /* ── NO ZOOM ON TAP (iPhone) ────────────────────────────────────
    iOS Safari zooms the whole page into any field whose text is under
    16px and leaves it zoomed. On touch screens fields use 16px. */

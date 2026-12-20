@@ -1,13 +1,16 @@
 "use client";
 
 // Tax declarations of a car company. The owner and the manager enter them
-// here; the accountant only reads it.
+// here; the accountant only reads it, laid out like their Home: the cards
+// choose what the list below shows.
 
 import { useCallback, useEffect, useState } from "react";
-import { AlertTriangle, FileText, Pencil, Plus, Trash2 } from "lucide-react";
-import DeclarationsTable from "@/app/components/dashboard/DeclarationsTable";
+import { AlertTriangle, FileText, Files, Pencil, Plus, Trash2 } from "lucide-react";
+import { CARD_ICON, CARD_TONE } from "@/app/components/dashboard/declaration-cards";
+import DeclarationsTable, { DeclarationsGrid } from "@/app/components/dashboard/DeclarationsTable";
+import SmartCard, { SMART_GRID, SMART_PAGE, SMART_PANEL, SMART_TITLE, SmartCardBones } from "@/app/components/dashboard/SmartCard";
 import Modal from "@/app/components/ui/Modal";
-import { SlimTableSkeleton } from "@/app/components/ui/Skeleton";
+import { SkeletonRegion, SlimTableSkeleton } from "@/app/components/ui/Skeleton";
 import { isListedTax, TAX_TYPES, taxName } from "@/lib/admin-api";
 import { useAuth } from "@/lib/auth-context";
 import {
@@ -17,6 +20,7 @@ import {
 import { askConfirm, notify } from "@/lib/dialogs";
 import { apiError } from "@/lib/income";
 import { useLanguage } from "@/lib/language-context";
+import { useExpensesOnly } from "@/lib/permissions";
 import { useShop } from "@/lib/shop-context";
 import { useShopSettings } from "@/lib/shop-settings-context";
 
@@ -27,6 +31,7 @@ export default function DeclarationsPage() {
   const { t, lang } = useLanguage();
   const { user } = useAuth();
   const { currency } = useShopSettings();
+  const smart = useExpensesOnly();
   const canEdit = DECLARATION_WRITERS.has(user?.role ?? "");
   const thisYear = new Date().getFullYear();
   const [rows, setRows] = useState<Declaration[] | null>(null);
@@ -49,6 +54,47 @@ export default function DeclarationsPage() {
   const mine = ofYear(rows ?? [], year);
   const shown = mine.filter((d) => !tab || inCard(d, tab));
   const years = [...new Set([thisYear, ...(rows ?? []).map((d) => Number(d.period.slice(0, 4)))])].sort((a, b) => b - a);
+  const yearPicker = (
+    <select value={year} onChange={(e) => setYear(Number(e.target.value))} aria-label={t("decl.year")}
+      className="h-7 rounded-lg border border-border bg-white px-2 text-xs text-text">
+      {years.map((y) => <option key={y} value={y}>{y}</option>)}
+    </select>
+  );
+  const problem = failed && (
+    <div role="alert" className="mb-3 flex items-center gap-2 rounded-lg border border-accent/30 bg-accent-soft px-3 py-2 text-xs text-accent-dark">
+      <AlertTriangle size={14} className="shrink-0" /><span className="flex-1">{t("decl.load_failed")}</span>
+      <button type="button" onClick={() => void load()} className="font-semibold underline">{t("common.retry")}</button>
+    </div>
+  );
+
+  if (smart) {
+    const title = tab ? t(`decl.card_${tab}`) : t("decl.title");
+    return (
+      <div className="min-h-screen">
+        <main className={SMART_PAGE}>
+          {problem}
+          {!rows ? (!failed && <SkeletonRegion><SmartCardBones n={6} /></SkeletonRegion>) : (<>
+            <div className={`hgv-fade-in ${SMART_GRID}`}>
+              <SmartCard title={t("common.all")} value={mine.length.toLocaleString()} icon={Files} pressed={!tab} onClick={() => setTab("")} />
+              {TABS.map((k) => (
+                <SmartCard key={k} title={t(`decl.card_${k}`)} value={countOf(mine, k).toLocaleString()} icon={CARD_ICON[k]} tone={CARD_TONE[k]}
+                  pressed={tab === k} onClick={() => setTab(tab === k ? "" : k)} />
+              ))}
+            </div>
+            <section aria-labelledby="decl-list" className={`mt-3 md:mt-4 ${SMART_PANEL}`}>
+              <div className="mb-2 flex flex-wrap items-center justify-center gap-2 sm:relative">
+                <h1 id="decl-list" className={SMART_TITLE}>{title}</h1>
+                <span className="sm:absolute sm:right-0">{yearPicker}</span>
+              </div>
+              {shown.length === 0 ? <p className="px-4 py-8 text-center text-xs text-text-muted">{t(mine.length ? "decl.none_here" : "decl.empty")}</p>
+                : <DeclarationsGrid key={`${tab}${year}`} rows={shown} reference />}
+            </section>
+          </>)}
+        </main>
+      </div>
+    );
+  }
+
   const chip = (on: boolean) => `rounded-full border px-2.5 py-1 text-xs font-semibold transition-colors ${on ? "border-ink bg-ink text-white" : "border-border bg-white text-text-muted hover:text-text"}`;
 
   return (
@@ -56,10 +102,7 @@ export default function DeclarationsPage() {
       <main className="mx-auto max-w-7xl space-y-2 px-3 py-3 sm:px-5 sm:py-4 compact:max-w-[1480px] compact:py-2">
         <div className="flex flex-wrap items-center gap-2">
           <h1 className="mr-auto flex items-center gap-2 text-base font-bold text-text"><FileText size={16} className="text-ink" /> {t("decl.title")}</h1>
-          <select value={year} onChange={(e) => setYear(Number(e.target.value))} aria-label={t("decl.year")}
-            className="h-7 rounded-lg border border-border bg-white px-2 text-xs text-text">
-            {years.map((y) => <option key={y} value={y}>{y}</option>)}
-          </select>
+          {yearPicker}
           {canEdit && (
             <button type="button" onClick={() => setEditing("new")} className="flex h-7 items-center gap-1.5 rounded-lg bg-ink px-3 text-xs font-semibold text-white hover:bg-ink-dark">
               <Plus size={13} /> {t("decl.add")}
@@ -76,12 +119,7 @@ export default function DeclarationsPage() {
           ))}
         </div>
 
-        {failed && (
-          <div role="alert" className="flex items-center gap-2 rounded-lg border border-accent/30 bg-accent-soft px-3 py-2 text-xs text-accent-dark">
-            <AlertTriangle size={14} className="shrink-0" /><span className="flex-1">{t("decl.load_failed")}</span>
-            <button type="button" onClick={() => void load()} className="font-semibold underline">{t("common.retry")}</button>
-          </div>
-        )}
+        {problem}
 
         {!rows ? (!failed && <div className="overflow-hidden rounded-xl border border-border bg-white"><SlimTableSkeleton cols={[3, 2, 2, 2, 2, 2, 2, 2]} rows={10} /></div>) : (
           <div className="overflow-hidden rounded-xl border border-border bg-white">

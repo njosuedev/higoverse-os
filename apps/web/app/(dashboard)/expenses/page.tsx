@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import { isZero } from "@/lib/format";
 import { expenseRequest, expenseUploadProof } from "@/lib/expense-api";
 import { useLanguage } from "@/lib/language-context";
+import SmartCard, { SMART_PAGE, SMART_PANEL, SMART_TITLE } from "@/app/components/dashboard/SmartCard";
 import { pdfDate, pdfDateTime, pdfInLanguage, pt } from "@/lib/pdf-i18n";
 import { useShopSettings } from "@/lib/shop-settings-context";
 import Pagination from "@/app/components/ui/Pagination";
@@ -22,7 +23,7 @@ import CorrectionHistory from "@/app/components/finance/CorrectionHistory";
 import RraLedgerDialog from "@/app/components/finance/RraLedgerDialog";
 import { NO_EBM_REASONS, SUPPORTS, type NoEbmReason, type Support } from "@/lib/rra-ledger";
 import type { DataValidation as ExcelDataValidation } from "exceljs";
-import {
+import { Wallet, TrendingUp, List,
   Plus, Pencil, Trash2, X, Calendar, BarChart3, AlertCircle, Download, Upload, FileSpreadsheet, FileText, Paperclip, ImageIcon, FileIcon, Receipt, RefreshCw, Search, Filter, ChevronDown, ArrowRightLeft, History, Globe2, Landmark } from "lucide-react";
 import { ExpensesSkeleton } from "@/app/components/dashboard/PageSkeletons";
 import Spinner from "@/app/components/ui/Spinner";
@@ -1145,10 +1146,10 @@ export default function ExpenseManagementPage() {
           </div>
         </div>
       )}
-      <div className="max-w-7xl mx-auto px-3 sm:px-5 py-3 sm:py-4 compact:max-w-[1480px] compact:py-2">
+      <div className={viewOnly ? SMART_PAGE : "max-w-7xl mx-auto px-3 sm:px-5 py-3 sm:py-4 compact:max-w-[1480px] compact:py-2"}>
 
         {/* ── HEADER ─────────────────────────────────────────── */}
-        <div className="hgv-surface relative rounded-xl mb-2 overflow-hidden">
+        <div className={`hgv-surface relative overflow-hidden ${viewOnly ? "mb-3 rounded-lg !border-0 !shadow-none md:mb-4" : "mb-2 rounded-xl"}`}>
 
           {/* Single title row */}
           <div className="relative flex items-center gap-2 px-4 pt-2.5 pb-2">
@@ -1224,7 +1225,7 @@ export default function ExpenseManagementPage() {
         </div>
 
         {/* ── STAT CARDS ─────────────────────────────────────── */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 mb-2">
+        <div className={viewOnly ? "mb-3 grid grid-cols-2 gap-3 md:mb-4 md:gap-4 xl:grid-cols-4" : "grid grid-cols-2 sm:grid-cols-4 gap-1.5 mb-2"}>
           {[
             {
               label: `${t("common.total")} · ${periodLabelLocalized}`,
@@ -1253,7 +1254,12 @@ export default function ExpenseManagementPage() {
               sub: `${shownCategories.length} ${t("expenses.available")}`,
               color: "text-slate-900",
             },
-          ].map((card) => (
+          ].map((card, i) => viewOnly ? (
+            // The accountant's cards; the top category's one filters the list by it.
+            <SmartCard key={i} title={card.label} value={card.value} note={card.sub} icon={[Wallet, Receipt, TrendingUp, List][i]} tone={i === 2 ? "orange" : "blue"}
+              pressed={i === 2 ? !!catFilter : undefined}
+              onClick={i === 2 && topCategory ? () => { setCatFilter(catFilter ? "" : topCategory.category as Category); setPage(1); } : undefined} />
+          ) : (
             <div key={card.label} className="bg-white rounded-lg border border-slate-200 px-2.5 py-2">
               <div className="flex items-center gap-1 mb-1">
                 <p className="text-[11px] font-medium text-slate-500 leading-none truncate">{card.label}</p>
@@ -1265,10 +1271,11 @@ export default function ExpenseManagementPage() {
         </div>
 
         {/* ── EXPENSES TABLE ─────────────────────────────────── */}
-        <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+        <div className={viewOnly ? SMART_PANEL : "bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden"}>
+          {viewOnly && <h2 className={`mb-1 ${SMART_TITLE}`}>{catFilter ? t(`expenses.cat.${catFilter}`) : t("nav.expenses")}</h2>}
 
           {/* toolbar */}
-          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 px-3 py-1.5 border-b border-slate-100 bg-slate-50/60">
+          <div className={`flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 ${viewOnly ? "pb-2" : "border-b border-slate-100 bg-slate-50/60 px-3 py-1.5"}`}>
             <p className="text-[11px] text-slate-500">
               {t("common.showing")} <span className="font-semibold text-slate-700">{filteredExpenses.length.toLocaleString()}</span> {t("common.of")} <span className="font-semibold text-slate-700">{total.toLocaleString()}</span> {t("expenses.records")}
             </p>
@@ -1311,7 +1318,7 @@ export default function ExpenseManagementPage() {
           </div>
           <input ref={fileInputRef} type="file" accept=".csv,.xlsx,.xls" className="hidden" onChange={handleImport} />
 
-          {hasDateFilter && (
+          {hasDateFilter && !viewOnly && (
             <div className="flex items-center gap-2 px-4 py-1.5 border-b border-slate-100 text-xs bg-[#EBF2FD]" style={{ color: "#0a66c2" }}>
               <Calendar size={13} />
               <span>
@@ -1374,7 +1381,7 @@ export default function ExpenseManagementPage() {
                     t("expenses.account_ref"),
                     t("expenses.receiver_phone"),
                     t("expenses.col_notes"),
-                    "",
+                    ...(viewOnly ? [] : [""]),
                   ].map((h) => (
                     <th key={h} data-primary={h === t("expenses.col_title") || undefined} className="px-2.5 py-1.5 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-500 whitespace-nowrap">{h}</th>
                   ))}
@@ -1467,8 +1474,8 @@ export default function ExpenseManagementPage() {
                       <td className="px-2.5 py-1 text-slate-500 text-[11px] max-w-[160px] truncate" title={e.notes || undefined}>
                         {e.notes || <span className="text-slate-300 italic">-</span>}
                       </td>
-                      <td className="px-2.5 py-1">
-                        {!viewOnly && <div className="flex items-center gap-1">
+                      {!viewOnly && <td className="px-2.5 py-1">
+                        <div className="flex items-center gap-1">
                           {canMoveScope && (() => {
                             const to = e.scope === "abroad" ? "rwanda" : "abroad";
                             const label = t(to === "abroad" ? "scope.move_to_abroad" : "scope.move_to_rwanda");
@@ -1495,8 +1502,8 @@ export default function ExpenseManagementPage() {
                             className="p-0.5 rounded text-slate-500 hover:bg-red-50 hover:text-red-600 transition disabled:opacity-40">
                             <Trash2 size={10} />
                           </button>
-                        </div>}
-                      </td>
+                        </div>
+                      </td>}
                     </tr>
                   );
                 })}
@@ -1527,7 +1534,7 @@ export default function ExpenseManagementPage() {
 
         {/* ── BY-CATEGORY BREAKDOWN ───────────────────────────── */}
         {byCategory.length > 0 && (
-          <div className="mt-2 bg-white rounded-xl border border-slate-200 px-3 py-2">
+          <div className={viewOnly ? `mt-3 md:mt-4 ${SMART_PANEL}` : "mt-2 bg-white rounded-xl border border-slate-200 px-3 py-2"}>
             <h2 className="text-xs font-semibold text-slate-700 mb-1.5 flex items-center gap-1.5">
               <BarChart3 size={13} style={{ color: "#0a66c2" }} />
               {t("expenses.breakdown_title")}

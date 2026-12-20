@@ -7,6 +7,7 @@
 import { Bone, SkeletonRegion, SkeletonRows } from "@/app/components/ui/Skeleton";
 import { ListSkeleton } from "@/app/components/mobile/kit";
 import { useExpensesOnly } from "@/lib/permissions";
+import { SMART_PAGE, SmartCardBones } from "@/app/components/dashboard/SmartCard";
 import HomeSkeleton from "./HomeSkeleton";
 
 const CARD = "overflow-hidden rounded-xl border border-slate-200 bg-white";
@@ -216,7 +217,7 @@ export function ExpensesSkeleton() {
         </div>
         <Dates />
       </div>
-      <Figures n={4} cols="grid-cols-2 sm:grid-cols-4" note />
+      {viewOnly ? <SmartCardBones n={4} className="mb-3 grid grid-cols-2 gap-3 md:mb-4 md:gap-4 xl:grid-cols-4" /> : <Figures n={4} cols="grid-cols-2 sm:grid-cols-4" note />}
       <TableSkeleton cols={[3, 6, 3, 3, 2, 3, 3, 3]} main={1} rows={9} />
     </Page>
   );
@@ -316,6 +317,8 @@ export function LedgerSkeleton() {
 }
 
 function DeclarationsSkeleton() {
+  const viewOnly = useExpensesOnly();
+  if (viewOnly) return <div className={SMART_PAGE}><SkeletonRegion><SmartCardBones n={6} /></SkeletonRegion></div>;
   return (
     <Page>
       <div className="mb-2 flex items-center gap-2"><Bone className="mr-auto h-4 w-36" /><Bone className="h-7 w-16 !rounded-lg" /></div>
