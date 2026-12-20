@@ -13,6 +13,7 @@ import '../updates/update_controller.dart';
 import '../widgets.dart';
 import 'activity_screen.dart';
 import 'attendance_screen.dart';
+import 'business_profile_screen.dart';
 import 'expenses_screen.dart';
 import 'partners_screen.dart';
 import 'payroll_screen.dart';
@@ -98,9 +99,11 @@ class MoreScreen extends StatelessWidget {
         Card(
           child: Column(children: [
             ListTile(
-              leading: const Icon(Icons.storefront_outlined),
+              leading: ShopLogo(name: s.shop?.name ?? '?', url: s.shop?.logoUrl, size: 44),
               title: Text(s.shop?.name ?? t('acc.no_business'), style: const TextStyle(fontWeight: FontWeight.w700)),
-              subtitle: Text(s.isCar ? t('acc.car_dealer') : t('acc.shop')),
+              subtitle: Text(s.shop == null ? t('acc.shop') : '${t('bp.title')} · ${s.isCar ? t('acc.car_dealer') : t('acc.shop')}'),
+              trailing: s.shop == null ? null : const Icon(Icons.chevron_right),
+              onTap: s.shop == null ? null : () => openBusinessProfile(context),
             ),
             const Divider(indent: 16, endIndent: 16),
             ListTile(leading: const Icon(Icons.payments_outlined), title: Text(t('acc.currency')), trailing: Text(s.currency)),

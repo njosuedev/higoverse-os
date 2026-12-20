@@ -50,14 +50,61 @@ String? _thumbOf(String photo) {
   }
 }
 
+/// A business logo like the website makes it: 256 px JPEG, on white so a
+/// transparent PNG doesn't turn black.
+String? _prepareLogo(Uint8List bytes) {
+  final decoded = img.decodeImage(bytes);
+  if (decoded == null) return null;
+  final small = _fit(img.bakeOrientation(decoded).convert(format: img.Format.uint8, numChannels: 4), 256);
+  final page = img.Image(width: small.width, height: small.height)..clear(img.ColorRgb8(255, 255, 255));
+  return _dataUrl(img.encodeJpg(img.compositeImage(page, small), quality: 85));
+}
+
+@visibleForTesting
+String? prepareLogo(Uint8List bytes) => _prepareLogo(bytes);
+
+/// Asks camera or gallery for the business's logo. Null when cancelled;
+/// throws [FormatException] when the picture can't be read.
+Future<String?> pickLogo(BuildContext context) async {
+  final source = await _askSource(context);
+  if (source == null) return null;
+  final one = await ImagePicker().pickImage(source: source, maxWidth: 1024, maxHeight: 1024);
+  if (one == null) return null;
+  final logo = await compute(_prepareLogo, await one.readAsBytes());
+  if (logo == null) throw const FormatException('unreadable photo');
+  return logo;
+}
+
 /// Asks camera or gallery, then prepares the pictures: one from the
 /// camera, or up to [room] at once from the gallery (cars and shop products
 /// alike, at most [maxCarPhotos] each). Empty when cancelled; throws
 /// [FormatException] when none of the pictures can be read (e.g. HEIC).
 Future<List<CarPhoto>> pickPhotos(BuildContext context, {required int room}) async {
   if (room <= 0) return const [];
+  final source = await _askSource(context);
+  if (source == null) return const [];
+  // A first downscale on the device keeps memory low; the exact sizes come after.
+  final picker = ImagePicker();
+  final List<XFile> files;
+  if (source == ImageSource.gallery && room > 1) {
+    files = await picker.pickMultiImage(limit: room, maxWidth: 2560, maxHeight: 2560, imageQuality: 92);
+  } else {
+    final one = await picker.pickImage(source: source, maxWidth: 2560, maxHeight: 2560, imageQuality: 92);
+    files = one == null ? const [] : [one];
+  }
+  final out = <CarPhoto>[];
+  for (final f in files.take(room)) {
+    final prepared = await compute(_prepare, await f.readAsBytes());
+    if (prepared != null) out.add(prepared);
+  }
+  if (files.isNotEmpty && out.isEmpty) throw const FormatException('unreadable photo');
+  return out;
+}
+
+/// Camera or gallery? Null when dismissed.
+Future<ImageSource?> _askSource(BuildContext context) {
   final t = T.of(context);
-  final source = await showModalBottomSheet<ImageSource>(
+  return showModalBottomSheet<ImageSource>(
     context: context,
     showDragHandle: true,
     useSafeArea: true,
@@ -78,23 +125,6 @@ Future<List<CarPhoto>> pickPhotos(BuildContext context, {required int room}) asy
       ]),
     ),
   );
-  if (source == null) return const [];
-  // A first downscale on the device keeps memory low; the exact sizes come after.
-  final picker = ImagePicker();
-  final List<XFile> files;
-  if (source == ImageSource.gallery && room > 1) {
-    files = await picker.pickMultiImage(limit: room, maxWidth: 2560, maxHeight: 2560, imageQuality: 92);
-  } else {
-    final one = await picker.pickImage(source: source, maxWidth: 2560, maxHeight: 2560, imageQuality: 92);
-    files = one == null ? const [] : [one];
-  }
-  final out = <CarPhoto>[];
-  for (final f in files.take(room)) {
-    final prepared = await compute(_prepare, await f.readAsBytes());
-    if (prepared != null) out.add(prepared);
-  }
-  if (files.isNotEmpty && out.isEmpty) throw const FormatException('unreadable photo');
-  return out;
 }
 
 String? _tinyOf(String photo) {

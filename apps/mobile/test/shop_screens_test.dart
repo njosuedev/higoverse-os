@@ -5,9 +5,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:package_info_plus/package_info_plus.dart';
+import 'package:image/image.dart' as img;
 import 'package:higoverse_inventory_mobile/src/app_settings.dart';
+import 'package:higoverse_inventory_mobile/src/car_photos.dart';
 import 'package:higoverse_inventory_mobile/src/i18n.dart';
 import 'package:higoverse_inventory_mobile/src/screens/attendance_screen.dart';
+import 'package:higoverse_inventory_mobile/src/screens/business_profile_screen.dart';
 import 'package:higoverse_inventory_mobile/src/screens/more_screen.dart';
 import 'package:higoverse_inventory_mobile/src/screens/partners_screen.dart';
 import 'package:higoverse_inventory_mobile/src/screens/purchases_screen.dart';
@@ -244,6 +247,23 @@ void main() {
     expect(find.text('Change Password'), findsOneWidget);
   });
 
+  testWidgets('business profile: details, then editing them', (tester) async {
+    await _open(tester, const BusinessProfileScreen());
+    expect(find.text('Duka rya Kalisa'), findsOneWidget);
+    expect(find.text('KK 15 Ave'), findsOneWidget);
+    await tester.tap(find.text('Edit'));
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(TextFormField, 'KK 15 Ave'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  test('logo: a transparent picture gets a white background, 256 px', () {
+    final out = prepareLogo(img.encodePng(img.Image(width: 600, height: 300, numChannels: 4)))!;
+    final logo = img.decodeImage(base64Decode(out.split(',').last))!;
+    expect((logo.width, logo.height), (256, 128));
+    expect(logo.getPixel(10, 10).r, greaterThan(250));
+  });
+
   testWidgets('business tab: the website\'s sections for a shop', (tester) async {
     PackageInfo.setMockInitialValues(appName: 'Higoverse', packageName: 'com.higoverse', version: '1.0.0', buildNumber: '1', buildSignature: '');
     await _open(tester, const MoreScreen());
@@ -255,7 +275,7 @@ void main() {
 
   testWidgets('a small phone: nothing overflows', (tester) async {
     PackageInfo.setMockInitialValues(appName: 'Higoverse', packageName: 'com.higoverse', version: '1.0.0', buildNumber: '1', buildSignature: '');
-    for (final screen in const [PurchasesScreen(), PartnersScreen(), ReportsScreen(), AttendanceScreen(), SettingsScreen(), MoreScreen()]) {
+    for (final screen in const [PurchasesScreen(), PartnersScreen(), ReportsScreen(), AttendanceScreen(), SettingsScreen(), BusinessProfileScreen(), MoreScreen()]) {
       await _open(tester, screen, width: 840);
       expect(tester.takeException(), isNull, reason: '${screen.runtimeType}');
     }

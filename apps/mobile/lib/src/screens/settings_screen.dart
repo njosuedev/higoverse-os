@@ -37,7 +37,7 @@ String? normalizePhone(String value) {
 }
 
 /// "TIN:…|KN 5 Ave|Lat:…|Lng:…" → what people read, and the map pin kept aside.
-({String text, String pin}) _splitAddress(String address) {
+({String text, String pin}) splitAddress(String address) {
   var a = address;
   var pin = '';
   final m = RegExp(r'(\|Lat:[^|]*(\|Lng:[^|]*)?)$').firstMatch(a);
@@ -62,6 +62,34 @@ String? normalizePhone(String value) {
         .join(', ');
   }
   return (text: a, pin: pin);
+}
+
+/// The human text of a shop description ({"_d": "…", …} or "type|text").
+String describeShop(String raw) {
+  if (raw.isEmpty) return '';
+  try {
+    final v = jsonDecode(raw);
+    if (v is Map) return '${v['_d'] ?? ''}';
+  } catch (_) {}
+  final i = raw.indexOf('|');
+  return i == -1 ? raw : raw.substring(i + 1);
+}
+
+/// Editing the business's details on their own (from its profile). Pops true
+/// once saved.
+class BusinessEditScreen extends StatelessWidget {
+  const BusinessEditScreen({super.key, required this.shop});
+
+  /// The shop as the server sent it (`GET /shop`).
+  final Map<String, dynamic> shop;
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        appBar: AppBar(title: Text(T.of(context)('bp.title'))),
+        body: ListView(padding: const EdgeInsets.fromLTRB(8, 4, 8, 32), children: [
+          _ShopCard(shop: shop, settings: const {}, canEdit: true, onSaved: () => Navigator.pop(context, true)),
+        ]),
+      );
 }
 
 /// The business's settings (the website's Settings page): its details,
@@ -173,24 +201,13 @@ class _ShopCard extends StatefulWidget {
 class _ShopCardState extends State<_ShopCard> {
   final _form = GlobalKey<FormState>();
   late final String _rawDescription = '${widget.shop['description'] ?? ''}';
-  late final _address = _splitAddress('${widget.shop['address'] ?? widget.settings['address'] ?? ''}');
+  late final _address = splitAddress('${widget.shop['address'] ?? widget.settings['address'] ?? ''}');
   late final _name = TextEditingController(text: '${widget.shop['name'] ?? widget.settings['shop_name'] ?? ''}');
   late final _phone = TextEditingController(text: '${widget.shop['phone'] ?? widget.settings['phone'] ?? ''}');
   late final _tin = TextEditingController(text: Shop.fromJson(widget.shop).tin);
   late final _addr = TextEditingController(text: _address.text);
-  late final _about = TextEditingController(text: _describe(_rawDescription));
+  late final _about = TextEditingController(text: describeShop(_rawDescription));
   bool _saving = false;
-
-  /// The human text of a shop description ({"_d": "…", …} or "type|text").
-  static String _describe(String raw) {
-    if (raw.isEmpty) return '';
-    try {
-      final v = jsonDecode(raw);
-      if (v is Map) return '${v['_d'] ?? ''}';
-    } catch (_) {}
-    final i = raw.indexOf('|');
-    return i == -1 ? raw : raw.substring(i + 1);
-  }
 
   @override
   void dispose() {
