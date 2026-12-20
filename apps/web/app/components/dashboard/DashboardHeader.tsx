@@ -351,9 +351,9 @@ export default function DashboardHeader({ loading = false }: { loading?: boolean
                 {/* A car accountant: a short list, Home first, without section names */}
                 {expensesOnly && (
                   <div className="flex flex-col gap-0.5">
-                    <SideLink menu={{ key: "nav.home", href: "/", icon: Home }} pathname={pathname} t={t} />
+                    <SideLink menu={{ key: "nav.home", href: "/", icon: Home }} pathname={pathname} t={t} strong />
                     {sideMenus.map((menu) => (
-                      <SideLink key={menu.href} menu={menu} pathname={pathname} t={t} badge={menu.href === "/messages" ? unread : 0} />
+                      <SideLink key={menu.href} menu={menu} pathname={pathname} t={t} strong badge={menu.href === "/messages" ? unread : 0} />
                     ))}
                   </div>
                 )}
@@ -397,7 +397,7 @@ export default function DashboardHeader({ loading = false }: { loading?: boolean
             </div>
           )}
           {!expensesOnly && <SideLink menu={{ key: "team.title", href: "/team", icon: UsersRound }} pathname={pathname} t={t} />}
-          <SideLink menu={{ key: "nav.settings", href: "/settings", icon: Settings }} pathname={pathname} t={t} />
+          <SideLink menu={{ key: "nav.settings", href: "/settings", icon: Settings }} pathname={pathname} t={t} strong={expensesOnly} />
         </div>
       </aside>
 
@@ -518,15 +518,16 @@ function roleName(role: string | undefined, t: (key: string) => string): string 
 }
 
 /** One sidebar entry: icon and name in a row on computers, the name under
- *  the icon on tablets; the open page tinted, as on LinkedIn and Facebook. */
-function SideLink({ menu, pathname, t, badge = 0 }: { menu: NavItem; pathname: string; t: (key: string) => string; badge?: number }) {
+ *  the icon on tablets; the open page tinted, as on LinkedIn and Facebook. `strong`: full-strength
+ *  text instead of grey, to match the titles on the accountant's cards. */
+function SideLink({ menu, pathname, t, badge = 0, strong = false }: { menu: NavItem; pathname: string; t: (key: string) => string; badge?: number; strong?: boolean }) {
   const Icon = menu.icon;
   const active = isActiveHref(pathname, menu.href);
   const admin = menu.href === "/admin";
   return (
     <Link href={menu.href} aria-current={active ? "page" : undefined} title={t(menu.key)}
       className={`relative flex h-10 items-center gap-3 rounded-press px-3 text-[13.5px] font-semibold transition-colors duration-200 max-lg:h-14 max-lg:flex-col max-lg:justify-center max-lg:gap-1 max-lg:px-0.5 max-lg:text-[10.5px] max-lg:tracking-[-0.1px] ${
-        active ? (admin ? "bg-accent-soft text-accent-dark" : "bg-ink-soft text-ink") : "text-text-muted hover:bg-paper-dim hover:text-text"}`}>
+        active ? (admin ? "bg-accent-soft text-accent-dark" : "bg-ink-soft text-ink") : `${strong ? "text-text" : "text-text-muted"} hover:bg-paper-dim hover:text-text`}`}>
       {active && <span aria-hidden="true" className={`absolute -left-2 top-1/2 h-5 w-[3px] -translate-y-1/2 rounded-r-full lg:-left-3 ${admin ? "bg-accent-dark" : "bg-ink"}`} />}
       <span className="relative shrink-0">
         <Icon size={20} strokeWidth={active ? 2.25 : 1.75} />
