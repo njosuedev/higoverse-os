@@ -236,12 +236,12 @@ def get_daily(
 # ─────────────────────────────────────────
 
 def growth_candles(by_day: dict, today: date, weeks: int) -> list[dict]:
-    """One candle a week. What moves is the sales of the last 30 days, worked
-    out for every day: where it stood when the week began and ended, and its
-    highest and lowest. Sent as a share of the highest point, so the chart
-    gives the shape of the growth and never an amount."""
+    """One candle a week. What moves is everything sold so far, refunds taken
+    off: where it stood when the week began and ended, and its highest and
+    lowest. Sent as a share of the highest point, so the chart gives the shape
+    of the growth and never an amount."""
     def level(day: date) -> float:
-        return sum(by_day.get(day - timedelta(days=i), 0.0) for i in range(30))
+        return sum(v for d, v in by_day.items() if d <= day)
     monday = today - timedelta(days=today.weekday())
     out = []
     for w in range(weeks - 1, -1, -1):
@@ -267,11 +267,9 @@ def get_growth(
     if not user["shop_id"]:
         return {"success": True, "data": []}
     today = datetime.now(_KIGALI).date()
-    since = datetime.combine(today - timedelta(weeks=weeks, days=38), datetime.min.time(), tzinfo=_KIGALI)
     day = func.date(func.timezone("Africa/Kigali", Sale.created_at)).label("day")
     rows = (db.query(day, func.coalesce(func.sum(Sale.total_amount), 0).label("total"))
-            .filter(Sale.shop_id == user["shop_id"], Sale.created_at >= since)
-            .group_by("day").all())
+            .filter(Sale.shop_id == user["shop_id"]).group_by("day").all())
     return {"success": True, "data": growth_candles({r.day: float(r.total) for r in rows}, today, weeks)}
 
 

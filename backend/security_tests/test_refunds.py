@@ -251,15 +251,15 @@ def test_refunded_car_with_deposits_is_free_again(client):
 
 
 def test_growth_chart_gives_the_shape_not_the_amounts(client):
-    """Weekly candles of the last 30 days' sales, as a share of the highest.
+    """Weekly candles of all sales so far, as a share of the highest point.
     A car company's accountant gets them and nothing else about the sales."""
     from datetime import date
     from app.api.routes.sales import growth_candles
-    # A Wednesday. 300 sold six weeks ago (out of the 30 days since), 600 last Friday, 100 refunded on Monday.
-    c = growth_candles({date(2026, 11, 4): 300.0, date(2026, 12, 11): 600.0, date(2026, 12, 14): -100.0}, date(2026, 12, 16), 8)
-    assert len(c) == 8 and c[-1] == {"week": "2026-12-14", "open": 100.0, "close": 83.3, "high": 100.0, "low": 83.3}
-    assert c[-2] == {"week": "2026-12-07", "open": 0.0, "close": 100.0, "high": 100.0, "low": 0.0}
-    assert c[-3]["open"] == 50.0 and c[-3]["close"] == 0.0      # the 300 left the 30 days
+    # Seen on a Wednesday: 300 sold long before, 600 last Friday, then 100 refunded on Monday.
+    c = growth_candles({date(2026, 3, 4): 300.0, date(2026, 12, 11): 600.0, date(2026, 12, 14): -100.0}, date(2026, 12, 16), 8)
+    assert len(c) == 8 and c[0]["open"] == c[0]["close"] == 33.3
+    assert c[-2] == {"week": "2026-12-07", "open": 33.3, "close": 100.0, "high": 100.0, "low": 33.3}
+    assert c[-1] == {"week": "2026-12-14", "open": 100.0, "close": 88.9, "high": 100.0, "low": 88.9}
     assert all(a["close"] == b["open"] for a, b in zip(c, c[1:]))
 
     as_ = shop("car")
