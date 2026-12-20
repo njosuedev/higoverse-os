@@ -458,62 +458,60 @@ export default function TaxClients({ t, shops, onOpenCompany, onRows, initialQue
         </div>
       ) : (
         <div className="overflow-x-auto">
-          <table className="w-full text-sm sm:min-w-[720px]">
-            <thead className="border-b border-gray-100 text-left text-[11px] uppercase tracking-wider text-gray-500">
-              <tr>
-                <th className="w-10 px-4 py-2 font-semibold">#</th>
-                <th data-primary className="px-2 py-2 font-semibold">{t("clients.name")}</th>
-                <th className="px-2 py-2 font-semibold">{t("clients.delegate")}</th>
-                <th className="px-2 py-2 font-semibold">{t("common.phone")}</th>
-                <th className="px-2 py-2 font-semibold">{t("clients.tin")}</th>
-                <th className="px-2 py-2 font-semibold">{t("clients.taxes")}</th>
-                <th className="px-2 py-2 font-semibold">{t("done.title")}</th>
+          <table className="w-full text-sm">
+            <thead className="border-b border-gray-200 bg-slate-50 text-left text-[11px] uppercase tracking-wider text-gray-500">
+              <tr className="[&>th]:whitespace-nowrap [&>th]:py-2.5 [&>th]:font-semibold">
+                <th className="w-10 pl-4 pr-2 text-right">#</th>
+                <th data-primary className="px-3">{t("clients.name")} / {t("clients.tin")}</th>
+                <th className="px-3">{t("clients.delegate")}</th>
+                <th className="px-3">{t("clients.taxes")}</th>
+                <th className="px-3">{t("done.title")}</th>
                 {isAdmin && <>
-                  <th className="px-2 py-2 font-semibold text-right">{t("clients.fee_short")}</th>
-                  <th className="px-2 py-2 font-semibold">{t("contract.title_short")}</th>
-                  <th className="px-2 py-2 font-semibold">{t("tinc.this_month")}</th>
+                  <th className="px-3">{t("clients.fee_short")}</th>
+                  <th className="px-3">{t("contract.title_short")}</th>
                 </>}
-                <th className="w-28 px-4 py-2" />
+                <th className="w-px bg-slate-50 px-3 sm:sticky sm:right-0" />
               </tr>
             </thead>
-            <tbody className="divide-y divide-gray-50">
+            <tbody className="divide-y divide-gray-100">
               {shown.map((r, i) => (
-                <tr key={r.id} className="group hover:bg-slate-50/70">
-                  <td className="px-4 py-2 tabular-nums text-gray-400">{i + 1}</td>
-                  <td className="px-2 py-2">
-                    <span className="font-medium text-gray-800">{r.name}</span>
+                <tr key={r.id} className="group align-middle hover:bg-slate-50">
+                  <td className="py-3 pl-4 pr-2 text-right text-xs tabular-nums text-gray-400">{i + 1}</td>
+                  <td className="px-3 py-3 sm:min-w-[13rem]">
+                    <span className="block font-semibold leading-snug text-gray-900">{r.name}</span>
+                    {r.tin && <span className="mr-2 text-xs tabular-nums text-gray-500">{r.tin}</span>}
                     {(() => {
                       const co = r.tin ? companyByTin.get(r.tin) : undefined;
                       if (!co) return null;
                       return (
                         <button onClick={() => onOpenCompany(co.id)} title={`${t("clients.on_higoverse_hint")}: ${co.name}`}
-                          className="ml-2 inline-flex max-w-[14rem] items-center gap-1 rounded-full bg-emerald-50 px-1.5 py-0.5 align-middle text-[10px] font-semibold text-emerald-700 hover:underline">
+                          className="mt-1 inline-flex max-w-[16rem] items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 align-middle text-[11px] font-semibold text-emerald-700 hover:underline">
                           <Store size={10} className="shrink-0" />
                           <span className="truncate">{t("clients.on_higoverse")}{co.name.trim().toLowerCase() !== r.name.trim().toLowerCase() ? ` · ${co.name}` : ""}</span>
                         </button>
                       );
                     })()}
-                    {r.notes && <span className="block max-w-xs truncate text-[11px] text-gray-400" title={r.notes}>{r.notes}</span>}
+                    {r.notes && <span className="mt-0.5 block max-w-xs truncate text-[11px] text-gray-400" title={r.notes}>{r.notes}</span>}
                   </td>
-                  <td className="px-2 py-2 text-gray-600">{r.delegate ?? "-"}</td>
-                  <td className="px-2 py-2 tabular-nums">
-                    {r.phone ? (
-                      <a href={`tel:${r.phone}`} className="inline-flex items-center gap-1 text-gray-700 hover:text-[#0a66c2]">
-                        <Phone size={11} className="text-gray-400" /> {prettyPhone(r.phone)}
+                  <td className="px-3 py-3">
+                    {r.delegate && <span className="block leading-snug text-gray-800 sm:whitespace-nowrap">{r.delegate}</span>}
+                    {r.phone && (
+                      <a href={`tel:${r.phone}`} className="inline-flex items-center gap-1.5 whitespace-nowrap text-xs tabular-nums text-gray-500 hover:text-[#0a66c2] hover:underline">
+                        <Phone size={11} className="shrink-0" /> {prettyPhone(r.phone)}
                       </a>
-                    ) : <span className="text-gray-400">-</span>}
+                    )}
+                    {!r.delegate && !r.phone && <span className="text-gray-400">-</span>}
                   </td>
-                  <td className="px-2 py-2 font-mono text-[13px] text-gray-700">{r.tin ?? "-"}</td>
-                  <td className="px-2 py-2">
+                  <td className="px-3 py-3">
                     {r.tax_types?.length ? (
-                      <span className="flex max-w-[15rem] flex-wrap gap-1">
+                      <span className="flex flex-wrap gap-1 max-sm:justify-end sm:min-w-[9.5rem] sm:max-w-[24rem]">
                         {r.tax_types.map((c) => {
                           const on = !!doneOf?.get(r.id)?.taxes.includes(c);
                           return (
                             <button key={c} onClick={() => void mark(r, !on, c)} disabled={!doneOf || marking === r.id} aria-pressed={on}
                               title={t(on ? "done.undo" : "done.mark")}
-                              className={`inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] font-medium hover:underline ${on ? "bg-emerald-50 text-emerald-700" : "bg-blue-50 text-blue-700"}`}>
-                              {on && <Check size={10} />}{taxName(c, t)}
+                              className={`inline-flex items-center gap-1 whitespace-nowrap rounded-md px-2 py-0.5 text-[11px] font-medium hover:underline ${on ? "bg-emerald-50 text-emerald-700" : "bg-blue-50 text-blue-700"}`}>
+                              {on && <Check size={11} className="shrink-0" />}{taxName(c, t)}
                             </button>
                           );
                         })}
@@ -522,7 +520,7 @@ export default function TaxClients({ t, shops, onOpenCompany, onRows, initialQue
                       <button onClick={() => setEditing(r)} className="whitespace-nowrap text-[11px] font-semibold text-[#0a66c2] hover:underline">+ {t("clients.add_taxes")}</button>
                     )}
                   </td>
-                  <td className="px-2 py-2">
+                  <td className="px-3 py-3">
                     {(() => {
                       const d = doneOf?.get(r.id);
                       const on = !!d?.complete;
@@ -530,42 +528,47 @@ export default function TaxClients({ t, shops, onOpenCompany, onRows, initialQue
                         <>
                           <button onClick={() => void mark(r, !on)} disabled={!doneOf || marking === r.id} aria-pressed={on}
                             aria-label={`${t(on ? "done.undo" : "done.mark")}: ${r.name}`} title={t(on ? "done.undo" : "done.mark")}
-                            className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-1 text-[11px] font-semibold hover:underline ${on ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-600"}`}>
+                            className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-semibold hover:underline ${on ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-600"}`}>
                             {marking === r.id ? <Spinner size={12} /> : on ? <CheckCircle2 size={12} /> : <Circle size={12} />}
                             {t(on ? "done.done" : "done.mark")}
                           </button>
-                          {on && d?.by && <span className="mt-0.5 block max-w-[9rem] truncate text-[11px] text-gray-400">{d.by}{d.at ? ` · ${new Date(d.at).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}` : ""}</span>}
+                          {on && d?.by && (
+                            <span className="mt-0.5 flex gap-1 text-[11px] text-gray-400 max-sm:justify-end sm:max-w-[10rem]" title={d.by}>
+                              <span className="truncate">{d.by}</span>
+                              {d.at && <span className="shrink-0">· {new Date(d.at).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}</span>}
+                            </span>
+                          )}
                         </>
                       );
                     })()}
                   </td>
                   {isAdmin && <>
-                  <td className="px-2 py-2 text-right tabular-nums text-gray-700">{r.monthly_fee != null ? Math.round(r.monthly_fee).toLocaleString() : <span className="text-amber-600">—</span>}</td>
-                  <td className="px-2 py-2">
-                    <button onClick={() => setContractsOf(r)}
-                      className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold ${r.contracts ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-700"} hover:underline`}>
-                      {r.contracts ? <CheckCircle2 size={11} /> : <AlertTriangle size={11} />}
-                      {r.contracts ? t("clients.has_contract") : t("clients.no_contract")}
-                    </button>
-                  </td>
-                  <td className="px-2 py-2">
+                  <td className="px-3 py-3">
+                    <span className="mb-1 block font-semibold tabular-nums text-gray-900">{r.monthly_fee != null ? Math.round(r.monthly_fee).toLocaleString() : <span className="text-amber-600">—</span>}</span>
                     {(() => {
                       const inc = incomeOf.get(r.id);
                       const st = inc?.status ?? "none";
                       const tone = st === "paid" ? "bg-emerald-50 text-emerald-700" : st === "partial" ? "bg-amber-50 text-amber-700"
                         : st === "unpaid" ? "bg-red-50 text-red-700" : "bg-slate-100 text-slate-500";
                       return (
-                        <button onClick={() => setPayingFor(r)} title={t("tinc.record")}
-                          className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold hover:underline ${tone}`}>
-                          <Wallet size={11} />
+                        <button onClick={() => setPayingFor(r)} title={`${t("tinc.this_month")}: ${t("tinc.record")}`}
+                          className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-semibold tabular-nums hover:underline ${tone}`}>
+                          <Wallet size={11} className="shrink-0" />
                           {st === "none" ? t("tinc.st_none") : st === "paid" ? t("tinc.st_paid")
                             : `${Math.round(inc!.received).toLocaleString("en-US")} / ${Math.round(inc!.expected).toLocaleString("en-US")}`}
                         </button>
                       );
                     })()}
                   </td>
+                  <td className="px-3 py-3">
+                    <button onClick={() => setContractsOf(r)}
+                      className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-semibold tabular-nums ${r.contracts ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-700"} hover:underline`}>
+                      {r.contracts ? <CheckCircle2 size={11} /> : <AlertTriangle size={11} />}
+                      {r.contracts ? t("clients.has_contract") : t("clients.no_contract")}
+                    </button>
+                  </td>
                   </>}
-                  <td className="px-4 py-2">
+                  <td className="whitespace-nowrap bg-white px-3 py-3 group-hover:bg-slate-50 sm:sticky sm:right-0">
                     {confirmId === r.id ? (
                       <span className="flex items-center justify-end gap-1">
                         <button onClick={() => { setConfirmId(null); void remove(r); }} disabled={deleting === r.id}
@@ -578,13 +581,11 @@ export default function TaxClients({ t, shops, onOpenCompany, onRows, initialQue
                       </span>
                     ) : (
                       <span className="flex items-center justify-end gap-1">
-                        {isAdmin && <button onClick={() => setContractsOf(r)} title={t("contract.title")} aria-label={`${t("contract.title")} ${r.name}`}
-                          className="rounded-md p-1.5 text-gray-400 hover:bg-blue-50 hover:text-[#0a66c2]"><FileSignature size={13} /></button>}
                         {canEdit && <button onClick={() => setEditing(r)} aria-label={`${t("common.edit")} ${r.name}`}
-                          className="rounded-md p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-700"><Pencil size={13} /></button>}
+                          className="rounded-md p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-700"><Pencil size={15} /></button>}
                         {isAdmin && <button onClick={() => setConfirmId(r.id)} aria-label={`${t("common.delete")} ${r.name}`}
                           className="rounded-md p-1.5 text-gray-400 hover:bg-red-50 hover:text-red-600">
-                          {deleting === r.id ? <Spinner size={13} /> : <Trash2 size={13} />}
+                          {deleting === r.id ? <Spinner size={15} /> : <Trash2 size={15} />}
                         </button>}
                       </span>
                     )}
