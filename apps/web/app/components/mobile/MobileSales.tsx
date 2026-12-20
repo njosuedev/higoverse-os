@@ -24,6 +24,7 @@ import type { SaleRow } from "@/lib/checkout";
 import { leftToRefund, REFUND_ROLES, refundBadge } from "@/lib/refund";
 import { useAuth } from "@/lib/auth-context";
 import Spinner from "@/app/components/ui/Spinner";
+import { usePageLoading } from "@/lib/page-load";
 
 type Row = Record<string, unknown>;
 const PAGE = 25;
@@ -49,6 +50,7 @@ export default function MobileSales({ proforma: startProforma = false }: { profo
   const [open, setOpen] = useState<Row | null>(null);
   const [refund, setRefund] = useState<SaleRow | null>(null);
   const gen = useRef(0);
+  usePageLoading(!proforma && !error && (page === 0 || summary == null));
 
   const loadPage = useCallback(async (p: number, g: number, d: number) => {
     setLoading(true); setError(false);

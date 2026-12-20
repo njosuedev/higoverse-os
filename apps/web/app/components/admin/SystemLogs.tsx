@@ -13,6 +13,7 @@ import {
 } from "@/lib/admin-api";
 import { describeActivity, deviceName, isAccess } from "@/app/components/team/activity-format";
 import { SkeletonRows } from "@/app/components/ui/Skeleton";
+import { usePageLoading } from "@/lib/page-load";
 
 const ROLES = ["accountant", "", "owner", "manager", "cashier", "storekeeper", "admin"] as const;
 const ACTIONS: [string, string][] = [
@@ -46,6 +47,7 @@ export default function SystemLogs({ t, lang, shops }: { t: (k: string) => strin
   const [people, setPeople] = useState<SystemLogPerson[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  usePageLoading(items === null && people === null && !error);
 
   // Typing in the search box: look once they pause.
   useEffect(() => { const id = setTimeout(() => setQ(text.trim()), 350); return () => clearTimeout(id); }, [text]);

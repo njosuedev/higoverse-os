@@ -49,6 +49,7 @@ import { useKnownLayout } from "@/lib/layout-hint";
 import { askConfirm, notify } from "@/lib/dialogs";
 import { pageZoom } from "@/lib/page-zoom";
 import Spinner from "@/app/components/ui/Spinner";
+import { usePageLoading } from "@/lib/page-load";
 
 type Sale = SaleRow;
 interface Product { id: string; name: string; selling_price: number; cost_price: number; quantity: number; }
@@ -780,6 +781,7 @@ function SaleManagementPage() {
 
   const pendingDebts = debts.filter((d) => !d.is_paid);
 
+  usePageLoading(loading);
   if (loading) return <SalesSkeleton isCar={knownLayout === "car"} />;
 
   return (

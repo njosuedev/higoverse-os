@@ -10,6 +10,7 @@ import { getToken } from "@/lib/auth";
 import { normalizePhone, prettyPhone } from "@/lib/company";
 import { Bone, SkeletonRegion } from "@/app/components/ui/Skeleton";
 import Spinner from "@/app/components/ui/Spinner";
+import { usePageLoading } from "@/lib/page-load";
 
 const CARD = "rounded-xl border border-slate-200 bg-white p-3";
 
@@ -36,6 +37,7 @@ async function squarePhoto(file: File, size = 256): Promise<string> {
 export default function ProfileCard() {
   const { t } = useLanguage();
   const { profile, failed } = useMyProfile();
+  usePageLoading(!profile && !failed);
   if (failed) return <section className={`${CARD} text-sm text-red-600`}>{t("admin.err_load")}</section>;
   if (!profile) return (
     <SkeletonRegion className={CARD}>

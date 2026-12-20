@@ -23,6 +23,7 @@ import {
   Chip, EmptyState, Fab, ListSkeleton, Photo, attributesOf, groupDigits, money, num, tf, useEndOfList,
 } from "./kit";
 import Spinner from "@/app/components/ui/Spinner";
+import { usePageLoading } from "@/lib/page-load";
 
 type Row = Record<string, unknown>;
 const PAGE = 20;
@@ -50,6 +51,7 @@ export default function MobileStock() {
   const [car, setCar] = useState<Row | null>(null);
   const [sharing, setSharing] = useState(false);
   const gen = useRef(0);
+  usePageLoading(!(isCar && byName) && page === 0 && !error);
 
   const loadPage = useCallback(async (p: number, g: number) => {
     setLoading(true); setError(false);

@@ -9,6 +9,7 @@ import { itemRequest } from "@/lib/product-api";
 import { useLanguage } from "@/lib/language-context";
 import { parseAttributes } from "@/lib/business-layout";
 import { ChartSkeleton } from "@/app/components/ui/Skeleton";
+import { usePageLoading } from "@/lib/page-load";
 
 const WEEKS = 8;
 
@@ -72,6 +73,7 @@ export default function WeeklyPerformance({ isCar, currency, fmt }: { isCar: boo
     return () => { alive = false; };
   }, [isCar]);
 
+  usePageLoading(weeks === null);
   const cards = useMemo(() => {
     const list: { key: Metric; label: string; color: string; money: boolean; goodUp: boolean }[] = [
       { key: "sales",    label: t("dash.chart_sales"),    color: "#0a66c2", money: true,  goodUp: true },

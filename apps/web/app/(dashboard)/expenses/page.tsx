@@ -26,6 +26,7 @@ import { Wallet, TrendingUp, List,
   Plus, Pencil, Trash2, X, BarChart3, AlertCircle, Download, Upload, FileSpreadsheet, FileText, Paperclip, ImageIcon, FileIcon, Receipt, RefreshCw, Search, Filter, ChevronDown, ArrowRightLeft, History, Globe2, Landmark } from "lucide-react";
 import { ExpensesSkeleton } from "@/app/components/dashboard/PageSkeletons";
 import Spinner from "@/app/components/ui/Spinner";
+import { usePageLoading } from "@/lib/page-load";
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -1115,6 +1116,7 @@ export default function ExpenseManagementPage() {
 
   const inputCls = "border border-slate-200 text-gray-800 placeholder:text-gray-400 rounded-md px-2 py-1 w-full text-[11px] focus:outline-none focus:ring-1 focus:ring-[#0a66c2]/30 focus:border-[#0a66c2] transition";
 
+  usePageLoading(loading);
   if (loading) return <ExpensesSkeleton />;
 
   return (

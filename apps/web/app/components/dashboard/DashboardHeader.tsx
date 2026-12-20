@@ -156,8 +156,12 @@ export default function DashboardHeader({ loading = false }: { loading?: boolean
     ? [...sideMenus, { key: "nav.attendance", href: "/attendance", icon: CalendarCheck }, { key: "nav.payroll", href: "/payroll", icon: HandCoins }]
     : sideMenus;
 
+  // The menu's length, for the next time it has to be drawn before it is known.
+  const menuLength = isResolving ? 0 : asideMenus.length + (expensesOnly ? 1 : 0);
+
   return (
     <>
+      <RememberMenu length={menuLength} />
       {/* Room for the bar below, the phone's notch / status bar included. */}
       <div className="hgv-no-print h-[calc(52px+env(safe-area-inset-top))]" />
 
@@ -365,8 +369,7 @@ export default function DashboardHeader({ loading = false }: { loading?: boolean
         </nav>
         {/* The account: the business, then its team and settings */}
         <div className="border-t border-border px-2 py-3 lg:px-3">
-          {!shop && shopLoading && <AccountSkeleton />}
-          {shop && (
+          {isResolving ? <AccountSkeleton /> : shop && (
             <div className="mb-2 flex items-center gap-3 rounded-press px-2 py-1.5 max-lg:justify-center max-lg:px-0">
               {shop.logo_url
                 ? <img src={shop.logo_url} alt="" className="h-9 w-9 shrink-0 rounded-press border border-border object-cover" />
@@ -510,4 +513,12 @@ function SideLink({ menu, pathname, t, badge = 0 }: { menu: NavItem; pathname: s
       <span className="min-w-0 truncate max-lg:max-w-full max-lg:leading-none">{t(menu.key)}</span>
     </Link>
   );
+}
+
+/** Keeps the menu's length for the loading frame (lib/theme-boot.ts, .hgv-frame-menu). */
+function RememberMenu({ length }: { length: number }) {
+  useEffect(() => {
+    if (length) try { localStorage.setItem("hgv_menu", String(length)); } catch { /* private mode */ }
+  }, [length]);
+  return null;
 }

@@ -17,6 +17,7 @@ import {
   EmptyState, Fab, IconAvatar, InfoRow, ListSkeleton, Meter, Segmented, Sheet,
   hhmm, money, num, parseTimestamp, shortDate, tf,
 } from "./kit";
+import { usePageLoading } from "@/lib/page-load";
 
 type Row = Record<string, unknown>;
 
@@ -27,6 +28,7 @@ export default function MobileDebts() {
   const { currency } = useShopSettings();
   const [paid, setPaid] = useState(false);
   const [items, setItems] = useState<Row[] | null>(null);
+  usePageLoading(items == null);
   const [outstanding, setOutstanding] = useState(0);
   const [error, setError] = useState(false);
   const [open, setOpen] = useState<Row | null>(null);

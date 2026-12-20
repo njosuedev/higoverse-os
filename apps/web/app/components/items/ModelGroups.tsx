@@ -12,6 +12,7 @@ import {
 } from "@/lib/business-layout";
 import { notify } from "@/lib/dialogs";
 import { EMPTY_RENTALS, type RentalsByCar } from "@/lib/rentals-now";
+import { usePageLoading } from "@/lib/page-load";
 
 /** A vehicle as GET /products lists it. */
 export interface ModelCar {
@@ -49,6 +50,7 @@ export default function ModelGroups({ q, status, extra = {}, rentals = EMPTY_REN
   const [error, setError] = useState<string | null>(null);
   const [open, setOpen] = useState<Set<string>>(new Set());
   const skeleton = useSkeleton(models === null);
+  usePageLoading(models === null);
   const extraKey = JSON.stringify(extra);
 
   useEffect(() => {

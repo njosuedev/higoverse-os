@@ -6,6 +6,7 @@ import { useLanguage } from "@/lib/language-context";
 import { qrSvg } from "@/lib/doc-qr";
 import { mfaDisable, mfaEnable, mfaSetup, mfaStatus } from "@/lib/mfa-api";
 import Spinner from "@/app/components/ui/Spinner";
+import { usePageLoading } from "@/lib/page-load";
 
 type Stage = "loading" | "off" | "setup" | "codes" | "on" | "disable";
 
@@ -14,6 +15,7 @@ type Stage = "loading" | "off" | "setup" | "codes" | "on" | "disable";
 export default function TwoStepCard() {
   const { t } = useLanguage();
   const [stage, setStage] = useState<Stage>("loading");
+  usePageLoading(stage === "loading");
   const [left, setLeft] = useState(0);
   const [setup, setSetup] = useState<{ secret: string; otpauth_uri: string } | null>(null);
   const [codes, setCodes] = useState<string[]>([]);

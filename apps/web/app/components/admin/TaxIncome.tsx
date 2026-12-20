@@ -14,6 +14,7 @@ import {
 import AmountInput from "@/app/components/ui/AmountInput";
 import Spinner from "@/app/components/ui/Spinner";
 import { SkeletonRows, StatSkeleton } from "@/app/components/ui/Skeleton";
+import { usePageLoading } from "@/lib/page-load";
 
 type T = (k: string) => string;
 const money = (n: number) => Math.round(n || 0).toLocaleString("en-US");
@@ -221,6 +222,8 @@ export function TaxPaymentsDialog({ client, period, expected, received, t, onClo
  *  back into view, and every minute (another admin's changes). */
 export function useTaxIncome(period: string, version: number, clientsKey = "", enabled = true) {
   const [data, setData] = useState<Income | null>(null);
+  const [answered, setAnswered] = useState(false);   // a failure counts too
+  usePageLoading(enabled && !answered);
   const [tick, setTick] = useState(0);
   useEffect(() => {
     const again = () => { if (document.visibilityState === "visible") setTick((n) => n + 1); };
@@ -233,7 +236,7 @@ export function useTaxIncome(period: string, version: number, clientsKey = "", e
     if (!enabled) return;
     let alive = true;
     // The figures on screen stay while the new ones load (no flicker).
-    getTaxIncome(period).then((d) => { if (alive) setData(d); }).catch(() => {});
+    getTaxIncome(period).then((d) => { if (alive) setData(d); }).catch(() => {}).finally(() => { if (alive) setAnswered(true); });
     return () => { alive = false; };
   }, [period, version, tick, clientsKey, enabled]);
   return data;

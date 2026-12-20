@@ -30,6 +30,7 @@ import {
   ShoppingBag, Search, ChevronLeft, Lock, AlertCircle, Pencil, RefreshCw, BookmarkCheck,
 } from "lucide-react";
 import { askConfirm, notify } from "@/lib/dialogs";
+import { usePageLoading } from "@/lib/page-load";
 
 type Stage = "draft" | "approved" | "sold" | "expired";
 type Line = ProformaLine & { key: string };
@@ -183,6 +184,7 @@ export default function ProformaPanel({ onSold, startNew = false }: {
   const [view, setView] = useState<"list" | "editor">("list");
   const [items, setItems] = useState<Proforma[]>([]);
   const [listLoading, setListLoading] = useState(true);
+  usePageLoading(listLoading);
   const [stageFilter, setStageFilter] = useState<"all" | Stage>("all");
   const [search, setSearch] = useState("");
 

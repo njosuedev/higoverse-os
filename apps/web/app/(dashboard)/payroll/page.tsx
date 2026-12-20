@@ -19,6 +19,7 @@ import { advanceReceiptHtml, monthLabel, payrollSheetHtml, salaryLettersHtml } f
 import { printHtml } from "@/lib/print-frame";
 import { useShopSettings } from "@/lib/shop-settings-context";
 import { Bone, SkeletonRegion, useSkeleton } from "@/app/components/ui/Skeleton";
+import { usePageLoading } from "@/lib/page-load";
 
 const fmt = (n: number) => Math.round(n || 0).toLocaleString("en-US");
 const today = () => new Date().toISOString().slice(0, 10);
@@ -44,6 +45,8 @@ export default function PayrollPage() {
   // Narrows the month's list by name or position.
   const [query, setQuery] = useState("");
   const skeleton = useSkeleton((tab === "month" ? month : employees) === null && !failed);
+
+  usePageLoading(allowed && (tab === "month" ? month : employees) === null && !failed);
 
   // Loads the month and the list; bumping `reloads` loads them again.
   const [reloads, setReloads] = useState(0);

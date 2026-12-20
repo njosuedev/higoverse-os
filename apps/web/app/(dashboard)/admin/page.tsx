@@ -48,6 +48,8 @@ import SetPasswordDialog from "@/app/components/ui/SetPasswordDialog";
 import { normalizeLayout, type BusinessLayout } from "@/lib/business-layout";
 import Spinner from "@/app/components/ui/Spinner";
 import { Bone, ChartSkeleton, SlimTableSkeleton, StatSkeleton } from "@/app/components/ui/Skeleton";
+import { LoadGate } from "@/lib/page-load";
+import { AdminBodySkeleton } from "@/app/components/dashboard/FrameSkeleton";
 
 type ShopSort = "newest" | "mostActive" | "lastActive" | "name" | "users";
 
@@ -655,6 +657,8 @@ function AdminPanel() {
           </div>
         )}
 
+        {/* One skeleton per section, until everything in it has loaded. */}
+        <LoadGate id={tab} skeleton={<AdminBodySkeleton />} loading={loading && ["overview", "shops", "users"].includes(tab)}>
         {/* ══ OVERVIEW ════════════════════════════════════════════════════════ */}
         {tab === "overview" && (
           <div className="space-y-2">
@@ -1186,6 +1190,7 @@ function AdminPanel() {
             <TwoStepCard />
           </div>
         )}
+        </LoadGate>
 
       </main>
 

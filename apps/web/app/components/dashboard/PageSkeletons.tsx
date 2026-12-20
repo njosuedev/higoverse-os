@@ -6,7 +6,8 @@
 
 import { Bone, SkeletonRegion, SkeletonRows } from "@/app/components/ui/Skeleton";
 import { ListSkeleton } from "@/app/components/mobile/kit";
-import { useExpensesOnly } from "@/lib/permissions";
+import { AccountantHomeSkeleton } from "./AccountantHome";
+import { MobileHomeSkeleton } from "@/app/components/mobile/MobileHome";
 import { SMART_PAGE, SmartCardBones } from "@/app/components/dashboard/SmartCard";
 import HomeSkeleton from "./HomeSkeleton";
 
@@ -64,7 +65,7 @@ function Banner({ chips = 0, tabs = false, search = true, filter = true, dates =
 /** The row of figures under the banner. */
 function Figures({ n, cols }: { n: number; cols: string }) {
   return (
-    <div className={`mb-2 grid gap-1.5 ${cols}`}>
+    <div className={`mb-2 grid gap-2.5 ${cols}`}>
       {Array.from({ length: n }, (_, i) => (
         <div key={i} className="hgv-card-bone rounded-lg border border-slate-200 bg-white px-2.5 py-2">
           <Bone className="h-2.5" style={{ width: [72, 56, 84, 64][i % 4] }} />
@@ -197,8 +198,7 @@ export function PurchasesSkeleton() {
   );
 }
 
-export function ExpensesSkeleton() {
-  const viewOnly = useExpensesOnly();
+export function ExpensesSkeleton({ viewOnly = false }: { viewOnly?: boolean }) {
   return (
     <Page>
       <div className="hgv-surface mb-2 space-y-2 overflow-hidden rounded-xl px-3 py-3">
@@ -245,7 +245,7 @@ export function IncomeRows() {
 export function IncomeFigures() {
   return (
     <SkeletonRegion className="mb-2">
-      <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
         {[0, 1, 2, 3].map((i) => (
           <div key={i} className={`hgv-card-bone rounded-xl border px-3.5 py-3 compact:px-2.5 compact:py-1.5 ${i ? "border-slate-200 bg-white" : "border-[#0a66c2]/25 bg-[#EBF2FD]"}`}>
             <Bone className="my-[3px] h-2.5 w-24 max-w-full" />
@@ -435,7 +435,7 @@ function TeamSkeleton() {
 /** Messages: the people, and the place for the conversation. */
 export function MessagesSkeleton() {
   return (
-    <SkeletonRegion className="mx-auto h-[calc(var(--hgv-dvh,100dvh)-52px-env(safe-area-inset-top)-var(--hgv-tabbar,0px))] max-w-7xl overflow-hidden border-x border-border bg-white [&>div]:flex [&>div]:h-full">
+    <SkeletonRegion className="mx-auto h-[calc(var(--hgv-dvh,100dvh)-52px-env(safe-area-inset-top)-var(--hgv-tabbar,0px))] max-w-7xl overflow-hidden border-x border-border bg-white md:my-4 md:!h-[calc(var(--hgv-dvh,100dvh)-84px-env(safe-area-inset-top)-var(--hgv-tabbar,0px))] md:w-[calc(100%-2.5rem)] md:rounded-lg md:border-x-0 compact:max-w-[1440px] [&>div]:flex [&>div]:h-full">
       <div className="w-full border-r border-border md:w-[360px] md:flex-none">
         <div className="px-4 pb-2 pt-4"><Bone className="my-1 h-5 w-28 compact:my-0 compact:h-3.5" /><Bone className="mt-3 h-2.5 w-56" /></div>
         <div className="px-3 pb-2"><Bone className="h-9 !rounded-lg" /></div>
@@ -454,10 +454,8 @@ export function MessagesSkeleton() {
   );
 }
 
-/** Settings: the banner, then its sections of fields. */
-export function SettingsSkeleton() {
-  // Someone who only views expenses has one section here: their password.
-  const viewOnly = useExpensesOnly();
+/** Settings: the banner, then its sections of fields. `viewOnly`: someone who only views expenses has one section, their password. */
+export function SettingsSkeleton({ viewOnly = false }: { viewOnly?: boolean }) {
   return (
     <Page width="max-w-3xl">
       <div className="space-y-4">
@@ -488,18 +486,18 @@ export function SettingsSkeleton() {
   );
 }
 
-/** The skeleton of the page at this address, for when the page itself can't
- *  draw yet. */
-export function RouteSkeleton({ pathname, isCar }: { pathname: string; isCar: boolean }) {
+/** The skeleton of the page at this address. `viewOnly`: for a car company's
+ *  accountant. */
+export function RouteSkeleton({ pathname, isCar, viewOnly = false }: { pathname: string; isCar: boolean; viewOnly?: boolean }) {
   const section = pathname.split("/")[1];
   const page = (() => {
     switch (section) {
-      case "":           return <HomeSkeleton isCar={isCar} fin prof={!isCar} />;
+      case "":           return viewOnly ? <AccountantHomeSkeleton /> : <HomeSkeleton isCar={isCar} fin prof={!isCar} />;
       case "items":      return <ItemsSkeleton isCar={isCar} />;
       case "sales":      return <SalesSkeleton isCar={isCar} />;
       case "partners":   return <PartnersSkeleton isCar={isCar} />;
       case "purchases":  return <PurchasesSkeleton />;
-      case "expenses":   return <ExpensesSkeleton />;
+      case "expenses":   return <ExpensesSkeleton viewOnly={viewOnly} />;
       case "income":     return <IncomeSkeleton />;
       case "declarations": return <DeclarationsSkeleton />;
       case "ledger":     return <LedgerSkeleton />;
@@ -508,19 +506,20 @@ export function RouteSkeleton({ pathname, isCar }: { pathname: string; isCar: bo
       case "payroll":    return <StaffSkeleton payroll />;
       case "team":       return <TeamSkeleton />;
       case "messages":   return <MessagesSkeleton />;
-      case "settings":   return <SettingsSkeleton />;
+      case "settings":   return <SettingsSkeleton viewOnly={viewOnly} />;
       default:           return null;
     }
   })();
-  // Phones draw these as the app does: a list.
+  if (viewOnly && section === "") return page;
+  // Phones draw these as the app does: Home's cards, else a list.
   if (!["", "items", "sales", "business"].includes(section)) return page;
   return (
     <>
       <div className="hidden md:block">{page}</div>
-      <SkeletonRegion className="py-3 md:hidden">
+      {section === "" ? <div className="px-2 pb-5 pt-2 md:hidden"><MobileHomeSkeleton isCar={isCar} /></div> : <SkeletonRegion className="py-3 md:hidden">
         <Bone className="mx-4 mb-3 h-10 !rounded-full" />
         <ListSkeleton thumb={section === "items"} />
-      </SkeletonRegion>
+      </SkeletonRegion>}
     </>
   );
 }

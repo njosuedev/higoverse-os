@@ -7,6 +7,7 @@ import {
 import { getAdminAudit, type AuditEntry } from "@/lib/admin-api";
 import { fullDate } from "./insight-ui";
 import { SkeletonRows } from "@/app/components/ui/Skeleton";
+import { usePageLoading } from "@/lib/page-load";
 
 const ICONS: Record<string, typeof History> = {
   "shop.create": Plus, "shop.edit": Pencil, "shop.enable": ToggleRight, "shop.disable": ToggleLeft,
@@ -47,6 +48,7 @@ const CELL = "sm:min-w-0 sm:border-l sm:border-slate-200 sm:px-2 sm:py-1 sm:text
 export default function AuditLog({ t, lang }: { t: (k: string) => string; lang: string }) {
   const [rows, setRows] = useState<AuditEntry[] | null>(null);
   const [error, setError] = useState<string | null>(null);
+  usePageLoading(rows === null && !error);
   const [kind, setKind] = useState<"all" | "shop" | "user" | "client">("all");
   const [q, setQ] = useState("");
   const [busy, setBusy] = useState(false);

@@ -8,7 +8,6 @@ import { ShoppingCart } from "lucide-react";
 import { Bone, SkeletonRows } from "@/app/components/ui/Skeleton";
 import { useLanguage } from "@/lib/language-context";
 import { PAYROLL_ROLES } from "@/lib/payroll-api";
-import { AccountantHomeSkeleton } from "./AccountantHome";
 import { RouteSkeleton } from "./PageSkeletons";
 
 /** The four pages across the top. */
@@ -81,6 +80,18 @@ export function PosSkeleton() {
   );
 }
 
+/** A section of the admin panel while it loads. */
+export function AdminBodySkeleton() {
+  return (
+    <div className="overflow-hidden rounded-xl border border-gray-200 bg-white">
+      <div aria-hidden="true" className="flex h-10 items-center gap-2 border-b border-gray-100 bg-slate-50/60 px-3">
+        <Bone className="mr-auto h-6 w-40 !rounded-lg" /><Bone className="h-6 w-24 !rounded-lg" />
+      </div>
+      <SkeletonRows rows={16} slim />
+    </div>
+  );
+}
+
 /** The admin panel before sign-in has been read: its dark bar and menu, and a
  *  slim list, as most of its sections are (the section itself isn't known). */
 export function AdminFrameSkeleton() {
@@ -110,12 +121,7 @@ export function AdminFrameSkeleton() {
         <div aria-hidden="true" className="hgv-surface flex h-[38px] items-center gap-2.5 rounded-xl px-3">
           <Bone className="h-6 w-6" /><Bone className="mr-auto h-2.5 w-28" /><Bone className="h-5 w-20 !rounded-full" />
         </div>
-        <div className="overflow-hidden rounded-xl border border-gray-200 bg-white">
-          <div aria-hidden="true" className="flex h-10 items-center gap-2 border-b border-gray-100 bg-slate-50/60 px-3">
-            <Bone className="mr-auto h-6 w-40 !rounded-lg" /><Bone className="h-6 w-24 !rounded-lg" />
-          </div>
-          <SkeletonRows rows={16} slim />
-        </div>
+        <AdminBodySkeleton />
       </div>
     </div>
   );
@@ -143,8 +149,7 @@ export default function FrameSkeleton({ pathname }: { pathname: string }) {
       </header>
       <aside className="hgv-aside" aria-hidden="true">
         <div className="flex-1 overflow-hidden px-2 py-3 lg:px-3">
-          <div className="hgv-frame-staff"><SideMenuSkeleton isCar={null} /></div>
-          <div className="hgv-frame-accountant"><SideMenuSkeleton role="accountant" isCar /></div>
+          <div className="hgv-frame-menu">{Array.from({ length: 10 }, (_, i) => <SideRow key={i} w={WIDTHS[i % 6]} />)}</div>
         </div>
         <div className="border-t border-border px-2 py-3 lg:px-3"><AccountSkeleton /><SideRow w={44} /><SideRow w={60} /></div>
       </aside>
@@ -153,11 +158,9 @@ export default function FrameSkeleton({ pathname }: { pathname: string }) {
       </div>
       {/* Both kinds of business, one of them shown. */}
       <div className="hgv-frame-car">
-        {pathname === "/" ? (<>
-          {/* No point of sale at a car company: its accountant. */}
-          <div className="hgv-frame-accountant"><AccountantHomeSkeleton /></div>
-          <div className="hgv-frame-staff"><RouteSkeleton pathname={pathname} isCar /></div>
-        </>) : <RouteSkeleton pathname={pathname} isCar />}
+        {/* No point of sale at a car company: its accountant. */}
+        <div className="hgv-frame-accountant"><RouteSkeleton pathname={pathname} isCar viewOnly /></div>
+        <div className="hgv-frame-staff"><RouteSkeleton pathname={pathname} isCar /></div>
       </div>
       <div className="hgv-frame-shop"><RouteSkeleton pathname={pathname} isCar={false} /></div>
       <PosSkeleton />

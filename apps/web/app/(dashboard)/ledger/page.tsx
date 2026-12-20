@@ -21,6 +21,7 @@ import {
   type AccountType, type LedgerLine,
 } from "@/lib/ledger";
 import { SMART_PANEL, SMART_TITLE } from "@/app/components/dashboard/SmartCard";
+import { usePageLoading } from "@/lib/page-load";
 
 const pad = (n: number) => String(n).padStart(2, "0");
 const ymd = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -69,6 +70,7 @@ export default function LedgerPage() {
     try { await f(); } catch (e) { notify(e instanceof Error ? e.message : String(e)); } finally { setBusy(false); }
   }
 
+  usePageLoading(shopLoading || (allowed && loading));
   if (shopLoading) return <LedgerSkeleton />;
   if (!allowed) return <p className="mx-auto max-w-3xl px-4 py-10 text-sm text-slate-500">{t("ledger.no_access")}</p>;
 

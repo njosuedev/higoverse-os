@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useBehindSkeleton } from "@/lib/page-load";
 import { useLanguage } from "@/lib/language-context";
 
 type Rounded = "md" | "lg" | "xl" | "2xl" | "full";
@@ -149,9 +150,11 @@ export function ChartSkeleton({ className = "h-48" }: { className?: string }) {
  * While loading and this is false, show nothing (or what was there before).
  */
 export function useSkeleton(loading: boolean, { delay = 180, minShown = 450 } = {}): boolean {
+  const behind = useBehindSkeleton(); // the page's own skeleton is up
   const [show, setShow] = useState(false);
   const shownAt = useRef(0);
   useEffect(() => {
+    if (behind) return;
     if (loading && !show) {
       const t = setTimeout(() => { shownAt.current = Date.now(); setShow(true); }, delay);
       return () => clearTimeout(t);
@@ -160,6 +163,6 @@ export function useSkeleton(loading: boolean, { delay = 180, minShown = 450 } = 
       const t = setTimeout(() => setShow(false), Math.max(0, minShown - (Date.now() - shownAt.current)));
       return () => clearTimeout(t);
     }
-  }, [loading, show, delay, minShown]);
+  }, [behind, loading, show, delay, minShown]);
   return show;
 }

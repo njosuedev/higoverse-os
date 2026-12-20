@@ -49,18 +49,9 @@ export function isExpensesOnly(role: string | undefined, layout: string | undefi
   return role === "accountant" && normalizeLayout(layout) === "car";
 }
 
-/** Who gets the look of the car accountant's Home (colour cards, white boxes,
- *  centred tables): a business's owner, managers and accountant, and Higoverse's own
- *  admins and staff. The rest of
- *  it is in globals.css ("SMART PAGES"), switched on by CompactView. */
-export const SMART_ROLES = ["owner", "manager", "accountant", "admin", "hv_staff"];
-export function useSmartLook(): boolean {
-  const { user } = useAuth();
-  return SMART_ROLES.includes(user?.role ?? "");
-}
-
 /** The pages a car company's accountant may open (view only). */
 export const EXPENSES_ONLY_ROUTES = ["/", "/declarations", "/expenses", "/messages", "/settings"];
+export const opensForExpensesOnly = (path: string) => EXPENSES_ONLY_ROUTES.some((r) => path === r || (r !== "/" && path.startsWith(`${r}/`)));
 
 /** Whether the signed-in user may only view expenses. Accountants count as
  *  restricted until the shop's layout has loaded (fails closed). */

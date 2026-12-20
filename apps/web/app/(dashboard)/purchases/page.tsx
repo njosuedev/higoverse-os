@@ -23,6 +23,7 @@ import {
 } from "lucide-react";
 import { PurchasesSkeleton } from "@/app/components/dashboard/PageSkeletons";
 import { askConfirm, notify } from "@/lib/dialogs";
+import { usePageLoading } from "@/lib/page-load";
 
 interface Product {
   id: string; name: string; description?: string;
@@ -355,6 +356,7 @@ export default function PurchaseManagementPage() {
 
   const inputCls = "border border-slate-200 text-gray-800 placeholder:text-gray-400 rounded-lg px-3 py-2 w-full text-sm focus:outline-none focus:ring-2 focus:ring-[#0a66c2]/30 focus:border-[#0a66c2] transition";
 
+  usePageLoading(loading);
   if (loading) return <PurchasesSkeleton />;
 
   return (

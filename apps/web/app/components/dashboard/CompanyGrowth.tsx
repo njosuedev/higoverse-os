@@ -12,6 +12,7 @@ import { Bone, SkeletonRegion } from "@/app/components/ui/Skeleton";
 import { useAutoRefresh } from "@/lib/hooks";
 import { useLanguage } from "@/lib/language-context";
 import { saleRequest } from "@/lib/sale-api";
+import { usePageLoading } from "@/lib/page-load";
 
 const WEEKS = 26;
 /** A young company's chart still shows this many weeks. */
@@ -26,6 +27,7 @@ export default function CompanyGrowth() {
   const { t, lang } = useLanguage();
   const [candles, setCandles] = useState<Candle[] | null>(null);
   const [failed, setFailed] = useState(false);
+  usePageLoading(!candles && !failed);
 
   const load = useCallback(async () => {
     try {

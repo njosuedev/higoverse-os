@@ -15,6 +15,7 @@ import { SkeletonRegion } from "@/app/components/ui/Skeleton";
 import { CARDS, countOf, getDeclarations, inCard, ofYear, taxesOf, type CardKey, type Declaration } from "@/lib/declarations";
 import { useLanguage } from "@/lib/language-context";
 import { useShop } from "@/lib/shop-context";
+import { usePageLoading } from "@/lib/page-load";
 
 const REFRESH_MS = 60_000;
 /** The spinner shows at least this long, so it never just flickers. */
@@ -35,6 +36,7 @@ export default function AccountantHome() {
     return () => { clearTimeout(first); clearInterval(every); };
   }, [load]);
 
+  usePageLoading(!rows && !failed);
   // The card whose records are listed below, and the one being read.
   const [open, setOpen] = useState<CardKey | null>(null);
   const [busy, setBusy] = useState<CardKey | null>(null);

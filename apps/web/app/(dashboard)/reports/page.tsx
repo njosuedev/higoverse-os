@@ -17,6 +17,7 @@ import DateRangeFilter from "@/app/components/ui/DateRangeFilter";
 import { BarChart3, AlertCircle, Download, CheckCircle, RefreshCw } from "lucide-react";
 import { ReportsSkeleton } from "@/app/components/dashboard/PageSkeletons";
 import { useKnownLayout } from "@/lib/layout-hint";
+import { usePageLoading } from "@/lib/page-load";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 interface Summary {
@@ -95,6 +96,7 @@ export default function ReportsPage() {
         ...(dateTo   && { to_date: dateTo }),
       });
 
+      const otherIncomeDone = incomeTotals(dateFrom || undefined, dateTo || undefined, isCar).then(setOtherIncome).catch(() => setOtherIncome(null));
       // Fetch from reports service, products service, purchases service, and expenses in parallel
       const [sumRes, topRes, alertRes, productsRes, purchasesRes, expenseRes] = await Promise.allSettled([
         reportRequest(`/reports/summary?${dateParams}`),
@@ -104,7 +106,7 @@ export default function ReportsPage() {
         purchaseRequest(`/purchases?${purchaseParams}`),
         expenseRequest(`/expenses/summary?${dateParams}`),
       ]);
-      incomeTotals(dateFrom || undefined, dateTo || undefined, isCar).then(setOtherIncome).catch(() => setOtherIncome(null));
+      await otherIncomeDone;
 
       // Products from inventory service — compute stock metrics locally
       const products: Product[] = productsRes.status === "fulfilled"
@@ -199,6 +201,7 @@ export default function ReportsPage() {
   const topMax = Math.max(1, ...topItems.map((i) => i.revenue || 0));
 
   // ── Loading skeleton ────────────────────────────────────────────────────────
+  usePageLoading(loading);
   if (loading) return <ReportsSkeleton isCar={knownLayout === "car"} />;
 
   return (

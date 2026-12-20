@@ -6,6 +6,7 @@ import DashboardHeader from "@/app/components/dashboard/DashboardHeader";
 import CompactView from "@/app/components/dashboard/CompactView";
 import TableCards from "@/app/components/dashboard/TableCards";
 import PosDock from "@/app/components/dashboard/PosPanel";
+import PageLoad from "@/app/components/dashboard/PageLoad";
 import ExpensesOnlyGuard from "@/app/components/dashboard/ExpensesOnlyGuard";
 import ActivityTracker from "@/app/components/dashboard/ActivityTracker";
 import NoAutofill from "@/app/components/NoAutofill";
@@ -32,7 +33,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
         <TableCards />
         <CompactView />
         <DashboardHeader />
-        <ExpensesOnlyGuard>{children}</ExpensesOnlyGuard>
+        <PageLoad><ExpensesOnlyGuard>{children}</ExpensesOnlyGuard></PageLoad>
         <PosDock />
       </ClientProviders>
     </AuthGuard>

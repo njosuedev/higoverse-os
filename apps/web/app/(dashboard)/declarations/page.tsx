@@ -21,6 +21,7 @@ import { apiError } from "@/lib/income";
 import { useLanguage } from "@/lib/language-context";
 import { useShop } from "@/lib/shop-context";
 import { useShopSettings } from "@/lib/shop-settings-context";
+import { usePageLoading } from "@/lib/page-load";
 
 type Tab = Exclude<CardKey, "types">;
 const TABS = CARDS.filter((k): k is Tab => k !== "types");
@@ -36,6 +37,8 @@ export default function DeclarationsPage() {
   const [tab, setTab] = useState<Tab | "">("");
   const [year, setYear] = useState(thisYear);
   const [editing, setEditing] = useState<Declaration | "new" | null>(null);
+
+  usePageLoading(!rows && !failed);
 
   const load = useCallback(async () => {
     try { setRows(await getDeclarations()); setFailed(false); } catch { setFailed(true); }

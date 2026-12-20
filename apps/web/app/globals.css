@@ -240,6 +240,9 @@ html:not([data-business="car"]) .hgv-frame-car,
 [data-pos="off"] .hgv-frame .hgv-pos,
 [data-pos="off"] .hgv-frame-staff,
 html:not([data-pos="off"]) .hgv-frame-accountant { display: none; }
+/* As many menu entries as last time (DashboardHeader keeps the number). */
+.hgv-frame-menu { --row: 58px; display: flex; flex-direction: column; gap: 2px; max-height: calc(var(--hgv-menu, 8) * var(--row) - 2px); overflow: hidden; }
+@media (min-width: 1024px) { .hgv-frame-menu { --row: 42px; } html[data-compact] .hgv-frame-menu { --row: 34px; } }
 [data-signed-out] body:has(.hgv-frame) { padding: 0; }
 @media (min-width: 1536px) {
   [data-pos="off"] body:has(.hgv-frame .hgv-pos) { --hgv-pos: 0px; padding-right: 0; }
@@ -659,8 +662,8 @@ select:-webkit-autofill {
 }
 
 /* ── SMART PAGES ────────────────────────────────────────────────
-   The look of the car accountant's Home, for owners, managers,
-   accountants and the admin panel (html[data-smart], set by CompactView). Rows of figures marked
+   The look of the car accountant's Home, for everyone signed in,
+   the admin panel too (html[data-smart], set by CompactView). Rows of figures marked
    .hgv-stat-row become cards in the logo's blue, orange (.hgv-warn) for what
    needs attention; the boxes lose their border; tables have lines all around
    and are centred (phones show each row as a block instead). */

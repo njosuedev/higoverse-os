@@ -18,6 +18,7 @@ import {
 import { PartnersSkeleton } from "@/app/components/dashboard/PageSkeletons";
 import { useKnownLayout } from "@/lib/layout-hint";
 import { askConfirm, notify } from "@/lib/dialogs";
+import { usePageLoading } from "@/lib/page-load";
 
 interface RawPartner {
   id: string; name: string; phone?: string; email?: string; address?: string; id_number?: string | null;
@@ -329,6 +330,7 @@ export default function PartnerManagementPage() {
 
   const previewType = form.tin.trim() ? "supplier" : form.phone.trim() ? "customer" : null;
 
+  usePageLoading(loading);
   if (loading) return <PartnersSkeleton isCar={knownLayout === "car"} />;
 
   return (

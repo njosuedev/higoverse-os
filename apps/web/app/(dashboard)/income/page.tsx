@@ -25,6 +25,7 @@ import {
   apiError, CORRECTION_ROLES, deleteIncome, EXPENSE_CATEGORIES, incomeProof, incomeTotals, INCOME_SOURCES, listIncomes, moveIncomeToExpense, saveIncome,
   type Income, type IncomeInput, type IncomeMethod, type IncomeSource, type IncomeTotals, type Scope,
 } from "@/lib/income";
+import { usePageLoading } from "@/lib/page-load";
 
 const pad = (n: number) => String(n).padStart(2, "0");
 const ymd = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -108,6 +109,8 @@ export default function IncomePage() {
   useEffect(() => {
     settingsRequest("/settings").then((s) => s?.data?.currency && setCurrency(s.data.currency)).catch(() => {});
   }, []);
+
+  usePageLoading(loading);
 
   const rows = useMemo(() => {
     const q = search.trim().toLowerCase();

@@ -26,6 +26,7 @@ import {
   type Rental, type RentalInput, type RentalStatus,
 } from "@/lib/rental-api";
 import { matchesAmount } from "@/lib/amount-search";
+import { usePageLoading } from "@/lib/page-load";
 
 function apiDetail(err: unknown, fallback: string): string {
   const m = /error: \d+ ([\s\S]*)$/.exec(err instanceof Error ? err.message : "");
@@ -69,6 +70,7 @@ export default function RentalPanel({ rentCarId }: { rentCarId?: string | null }
   const canDelete = RENTAL_MANAGER_ROLES.has(user?.role ?? "");
   const [items, setItems] = useState<Rental[]>([]);
   const [loading, setLoading] = useState(true);
+  usePageLoading(loading);
   const [filter, setFilter] = useState<RentalStatus | "all">("active");
   const [search, setSearch] = useState("");
   const [currency, setCurrency] = useState("RWF");

@@ -14,12 +14,13 @@ import { MessagesSkeleton } from "@/app/components/dashboard/PageSkeletons";
 import EmojiPicker from "@/app/components/EmojiPicker";
 import { isDoc, type FileRef } from "@/lib/chat-crypto";
 import { useLanguage } from "@/lib/language-context";
-import { useExpensesOnly, useSmartLook } from "@/lib/permissions";
+import { useExpensesOnly } from "@/lib/permissions";
 import { FADE, toneStyle } from "@/app/components/dashboard/SmartCard";
 import { useShop } from "@/lib/shop-context";
 import { codeWith, downloadDoc, loadThread, MAX_DOC_BYTES, MAX_DOCS, MAX_PHOTOS, photoUrl, send, setOpenConversation, startChat, unreadTotal, useChat, type Member, type Msg } from "@/lib/chat";
 import { notify } from "@/lib/dialogs";
 import Spinner from "@/app/components/ui/Spinner";
+import { usePageLoading } from "@/lib/page-load";
 
 const AVATAR = ["#0a66c2", "#7a3e9d", "#057642", "#b24020", "#00788a", "#915907", "#5e5ce6", "#c3277a"];
 function Avatar({ name, size = 44, online = false }: { name: string; size?: number; online?: boolean }) {
@@ -66,17 +67,16 @@ function ago(iso: string) {
   return d.toLocaleDateString([], { day: "numeric", month: "short" });
 }
 
-const PLAIN_FRAME = "mx-auto flex h-[calc(var(--hgv-dvh,100dvh)-52px-env(safe-area-inset-top)-var(--hgv-tabbar,0px))] max-w-7xl overflow-hidden border-x border-border bg-white";
-/** Owners, managers and accountants: a box with air around it. */
-const SMART_FRAME = `${PLAIN_FRAME} md:my-4 md:!h-[calc(var(--hgv-dvh,100dvh)-84px-env(safe-area-inset-top)-var(--hgv-tabbar,0px))] md:w-[calc(100%-2.5rem)] md:rounded-lg md:border-x-0 compact:max-w-[1440px]`;
+/** A box with air around it (phones: the whole screen). */
+const FRAME = "mx-auto flex h-[calc(var(--hgv-dvh,100dvh)-52px-env(safe-area-inset-top)-var(--hgv-tabbar,0px))] max-w-7xl overflow-hidden border-x border-border bg-white md:my-4 md:!h-[calc(var(--hgv-dvh,100dvh)-84px-env(safe-area-inset-top)-var(--hgv-tabbar,0px))] md:w-[calc(100%-2.5rem)] md:rounded-lg md:border-x-0 compact:max-w-[1440px]";
 
 function MessagesInner() {
   const { t } = useLanguage();
-  const smart = useSmartLook();
   const viewOnly = useExpensesOnly();
   const chat = useChat();
   const params = useSearchParams();
   const router = useRouter();
+  usePageLoading(!chat.ready && !chat.unsupported);
   const [q, setQ] = useState("");
   const selected = params.get("with");
 
@@ -104,13 +104,13 @@ function MessagesInner() {
   }
 
   return (
-    <div className={smart ? SMART_FRAME : PLAIN_FRAME}>
+    <div className={FRAME}>
       {/* ── People ── */}
       <aside className={`${person ? "hidden md:flex" : "flex"} w-full flex-col border-r border-border md:w-[360px] md:flex-none`}>
-        <div className={`flex items-center justify-between px-4 ${smart ? `mb-2 py-3 ${FADE}` : "pb-2 pt-4"}`} style={smart ? toneStyle("blue") : undefined}>
-          <h1 className={`font-display text-xl font-bold ${smart ? "text-white" : "text-text"}`}>{t("chat.title")}</h1>
+        <div className={`flex items-center justify-between px-4 mb-2 py-3 ${FADE}`} style={toneStyle("blue")}>
+          <h1 className="font-display text-xl font-bold text-white">{t("chat.title")}</h1>
           {chat.canManage && !viewOnly && (
-            <Link href="/team" className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold text-ink ${smart ? "bg-white" : "hover:bg-ink-soft"}`}>
+            <Link href="/team" className="flex items-center gap-1.5 rounded-full bg-white px-3 py-1.5 text-xs font-semibold text-ink">
               <UserPlus size={14} /> {t("team.title")}
             </Link>
           )}
@@ -459,6 +459,7 @@ export default function MessagesPage() {
   const router = useRouter();
   const allowed = !loading && layout === "car";
   useEffect(() => { if (!loading && layout !== "car") router.replace("/"); }, [loading, layout, router]);
+  usePageLoading(!allowed);
   if (loading) return <MessagesSkeleton />;
   if (!allowed) return null;
   return <Suspense fallback={<MessagesSkeleton />}><MessagesInner /></Suspense>;

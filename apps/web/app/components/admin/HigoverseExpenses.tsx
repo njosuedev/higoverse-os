@@ -17,6 +17,7 @@ import {
 import AmountInput from "@/app/components/ui/AmountInput";
 import Spinner from "@/app/components/ui/Spinner";
 import { SkeletonRows, StatSkeleton } from "@/app/components/ui/Skeleton";
+import { usePageLoading } from "@/lib/page-load";
 
 type T = (k: string) => string;
 type Method = HvExpense["method"];
@@ -400,6 +401,7 @@ export default function HigoverseExpenses({ t }: { t: T }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  usePageLoading(rows === null);
   const [expense, setExpense] = useState<HvExpense | Partial<HvExpense> | null>(null);
   const [employee, setEmployee] = useState<HvEmployee | "new" | null>(null);
   const [paying, setPaying] = useState(false);

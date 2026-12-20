@@ -36,6 +36,7 @@ import {
 import {
   Package, Truck, BarChart3, ShoppingCart, Users, Settings, AlertTriangle, TrendingUp, TrendingDown, Globe, CheckCircle, FileText, Plus, Activity, Receipt, Wallet, HandCoins, DollarSign, ChevronRight,
 } from "lucide-react";
+import { usePageLoading } from "@/lib/page-load";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 interface StockAlert { id: string; name: string; quantity: number; selling_price: number; cost_price?: number | null; supplier_id?: string | null; }
@@ -358,10 +359,11 @@ function DesktopHome() {
     return result;
   }, [dailyData]);
 
-  // Wait for the business too: what the home shows depends on its type.
-  if (!user || shopLoading) return <HomeSkeleton isCar={knownLayout === "car"} fin={fin || (knownLayout !== null && knownLayout !== "car")} prof={knownLayout !== "car"} />;
   const widgetsReady = waitedEnough || (isCar ? ["stories", "today", "watch"] : ["stories"]).every((p) => readyParts.has(p));
   const ready = !dataLoading && widgetsReady;
+  usePageLoading(!user || shopLoading || !ready);
+  // Wait for the business too: what the home shows depends on its type.
+  if (!user || shopLoading) return <HomeSkeleton isCar={knownLayout === "car"} fin={fin || (knownLayout !== null && knownLayout !== "car")} prof={knownLayout !== "car"} />;
 
   const onlineCount = shops.filter((s) => shopPresence(s.last_seen_at, now).online).length;
   const revDeltaPct = yesterdayRevenue > 0

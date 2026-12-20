@@ -35,6 +35,7 @@ import { ItemsSkeleton } from "@/app/components/dashboard/PageSkeletons";
 import { useKnownLayout } from "@/lib/layout-hint";
 import { askConfirm, notify } from "@/lib/dialogs";
 import Spinner from "@/app/components/ui/Spinner";
+import { usePageLoading } from "@/lib/page-load";
 
 interface Product {
   id: string;
@@ -766,6 +767,7 @@ function ItemManagementPage() {
     );
   }
 
+  usePageLoading(loading);
   if (loading) return <ItemsSkeleton isCar={knownLayout === "car"} />;
 
   return (

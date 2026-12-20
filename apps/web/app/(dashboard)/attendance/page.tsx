@@ -18,6 +18,7 @@ import {
   type AttendanceDay, type AttendanceMonth, type AttendanceStatus,
 } from "@/lib/payroll-api";
 import { monthLabel } from "@/lib/payroll-print";
+import { usePageLoading } from "@/lib/page-load";
 
 const ymd = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 function shiftDay(day: string, by: number) {
@@ -78,6 +79,7 @@ function DayView() {
   const [day, setDay] = useState(() => ymd(new Date()));
   const [data, setData] = useState<AttendanceDay | null>(null);
   const [failed, setFailed] = useState(false);
+  usePageLoading(data === null && !failed);
   const [busy, setBusy] = useState<string | null>(null);   // employee id being saved, or "all"
   const [notes, setNotes] = useState<Record<string, string>>({});
 
@@ -192,6 +194,7 @@ function MonthView() {
   const [period, setPeriod] = useState(() => periodOf(new Date()));
   const [data, setData] = useState<AttendanceMonth | null>(null);
   const [failed, setFailed] = useState(false);
+  usePageLoading(data === null && !failed);
 
   const load = useCallback(async (p: string) => {
     setFailed(false);

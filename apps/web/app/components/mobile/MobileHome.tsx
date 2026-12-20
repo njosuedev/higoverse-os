@@ -30,6 +30,7 @@ import {
   ago, attributesOf, compactMoney, daysAgo, groupDigits, lastDays, money, num, parseTimestamp, percentChange,
   shortDate, tf, weekdayShort, ymd,
 } from "./kit";
+import { usePageLoading } from "@/lib/page-load";
 
 type Row = Record<string, unknown>;
 type Summary = { revenue?: unknown; sales_count?: unknown; items_sold?: unknown };
@@ -52,6 +53,7 @@ export default function MobileHome() {
   const [d, setD] = useState<HomeData | null>(null);
   const [error, setError] = useState(false);
   const [day, setDay] = useState(6);
+  usePageLoading(!d && !error);
 
   const load = useCallback(async () => {
     const now = new Date();
@@ -117,7 +119,7 @@ export default function MobileHome() {
           <button type="button" onClick={() => void load()} className="rounded-full bg-ink px-4 py-2 text-sm font-semibold text-white">{t("common.retry")}</button>
         </div>
       ) : !d ? (
-        <HomeSkeleton isCar={knownLayout === "car"} />
+        <MobileHomeSkeleton isCar={knownLayout === "car"} />
       ) : (
         <>
           {error && <p className="mb-2 rounded-lg border border-warning/35 bg-warning/10 px-3 py-2 text-[12.5px] font-semibold text-warning">{t("dash.offline")}</p>}
@@ -407,7 +409,7 @@ function TopSellers({ top, t, fin, currency, isCar }: { top: Row[]; t: (k: strin
 }
 
 /** Home's shape while its figures load. */
-function HomeSkeleton({ isCar }: { isCar: boolean }) {
+export function MobileHomeSkeleton({ isCar }: { isCar: boolean }) {
   return (
     <div aria-busy="true">
       {isCar && <div className="mb-3 flex gap-2 overflow-hidden">{[0, 1, 2, 3].map((i) => <Bone key={i} w={112} h={200} r={12} className="shrink-0" />)}</div>}

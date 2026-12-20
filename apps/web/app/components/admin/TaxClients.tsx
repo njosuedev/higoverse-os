@@ -14,6 +14,7 @@ import TaxContracts from "@/app/components/admin/TaxContracts";
 import { TaxIncomeSummary, TaxPaymentsDialog, useTaxIncome } from "@/app/components/admin/TaxIncome";
 import Spinner from "@/app/components/ui/Spinner";
 import { SlimTableSkeleton } from "@/app/components/ui/Skeleton";
+import { usePageLoading } from "@/lib/page-load";
 
 type T = (k: string) => string;
 
@@ -216,6 +217,7 @@ export default function TaxClients({ t, shops, onOpenCompany, onRows, initialQue
   const [rows, setRows] = useState<TaxClient[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  usePageLoading(rows === null && !error);
   const [q, setQ] = useState(initialQuery);
   // Only clients with this tax ("none": without any set).
   const [tax, setTax] = useState("");
