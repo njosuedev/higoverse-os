@@ -248,3 +248,20 @@ def test_refunded_car_with_deposits_is_free_again(client):
     # Car company staff record sales but don't see the business's money.
     sm = get(client, shop("car")("manager"), "/sales/summary")
     assert sm["revenue"] is None and sm["refunded"] is None
+
+
+def test_monthly_sales_of_the_growth_chart(client):
+    """Each month's sales without the refunds. A car company's accountant gets
+    the totals and still nothing else about the sales."""
+    as_ = shop("car")
+    h, pid = as_(), product()
+    s = sell(client, h, pid, 3, customer_id="c1")
+    assert refund(client, h, s["id"], quantity=1).status_code == 200
+    for role in ("owner", "accountant"):
+        rows = get(client, as_(role), "/sales/monthly")
+        assert len(rows) == 1 and set(rows[0]) == {"month", "total"} and rows[0]["total"] == 2000
+    for path in ("/sales", "/sales/summary", "/sales/daily", f"/sales/{s['id']}"):
+        assert client.get(path, headers=as_("accountant")).status_code == 403
+    for role in ("manager", "cashier", "storekeeper"):
+        assert client.get("/sales/monthly", headers=as_(role)).status_code == 403
+    assert get(client, shop("car")("accountant"), "/sales/monthly") == []   # another company

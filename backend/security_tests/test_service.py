@@ -258,7 +258,7 @@ EXPENSES_ONLY = "This account can only view expenses."
 def _car_accountant_may(method: str, path: str) -> bool:
     if SERVICE == "sale-service" and (method, path) == ("POST", "/sales/printed"):
         return True
-    if SERVICE == "sale-service" and path.startswith("/chat/"):
+    if SERVICE == "sale-service" and (path.startswith("/chat/") or (method, path) == ("GET", "/sales/monthly")):
         return True
     if SERVICE == "expense-service":
         return method == "GET" and (path in ("/expenses", "/declarations") or path.startswith("/expenses/"))
@@ -421,6 +421,28 @@ def test_car_accountant_never_sees_salaries(client):
     finally:
         for x in (sal, other):
             client.delete(f"/expenses/{x}", headers=owner)
+
+
+def test_monthly_expenses_of_the_growth_chart(client):
+    """Each month's spending; a car company's accountant gets it without salaries."""
+    if SERVICE != "expense-service":
+        pytest.skip("expense-service only")
+    from datetime import datetime, timedelta, timezone
+    shop = str(uuid.uuid4())
+    owner, acct = (auth(token(shop, role, layout="car")) for role in ("owner", "accountant"))
+    now = datetime.now(timezone(timedelta(hours=2)))
+    # 23:30 UTC on the last day of a month is already the next month in Kigali.
+    edge = datetime(now.year, now.month, 1, tzinfo=timezone.utc) - timedelta(minutes=30)
+    for title, cat, amount, day in (("Paint", "supplies", 1000, edge.isoformat()), ("Pay", "salaries", 5000, edge.isoformat()),
+                                    ("Very old", "supplies", 9, "2020-01-05T00:00:00")):
+        r = client.post("/expenses", json={"title": title, "category": cat, "amount": amount, "expense_date": day,
+                                           "payment_method": "cash"}, headers=owner)
+        assert r.status_code == 200, r.text[:200]
+    month = now.strftime("%Y-%m")
+    assert client.get("/expenses/monthly", headers=owner).json()["data"] == [{"month": month, "total": 6000.0}]
+    assert client.get("/expenses/monthly", headers=acct).json()["data"] == [{"month": month, "total": 1000.0}]
+    assert client.get("/expenses/monthly", headers=auth(token(shop, "cashier", layout="car"))).status_code == 403
+    assert client.get("/expenses/monthly?months=99", headers=owner).status_code == 422
 
 
 def test_expense_cannot_be_recorded_twice(client):

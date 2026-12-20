@@ -9,7 +9,7 @@ from app.models.proforma import Proforma
 from app.models.sale import Sale
 from app.models.printed import PrintedDocument  # noqa: F401  (table for create_all)
 from app.schemas.sale import SaleCreate, SaleRefund
-from app.core.security import get_current_user, hides_financials
+from app.core.security import expenses_only, get_current_user, hides_financials
 from app.core.product_client import get_product, update_product_stock
 from app.core.events import emit
 from app.core import doc_code, refunds
@@ -18,6 +18,8 @@ from app.ebm import service as ebm
 from app.ebm.service import sale_lock
 
 router = APIRouter(prefix="/sales", tags=["Sales"])
+
+_KIGALI = timezone(timedelta(hours=2))  # no summer time in Rwanda
 
 
 # Money fields a car company's staff must not see (see hides_financials).
@@ -227,6 +229,38 @@ def get_daily(
             for r in rows
         ],
     })
+
+
+# ─────────────────────────────────────────
+# MONTHLY TOTALS (the growth chart)
+# ─────────────────────────────────────────
+
+
+def _month_start(months: int) -> datetime:
+    """The first day (Kigali time) of the oldest of the last `months` months."""
+    now = datetime.now(_KIGALI)
+    n = now.year * 12 + now.month - months
+    return datetime(n // 12, n % 12 + 1, 1, tzinfo=_KIGALI)
+
+
+@router.get("/monthly")
+def get_monthly(
+    db: Session = Depends(get_db),
+    user: dict = Depends(get_current_user),
+    months: int = Query(12, ge=1, le=24),
+):
+    """What was sold each month, refunds taken off. Besides those who see the
+    business's money figures, a car company's accountant reads it: the month
+    and its total, nothing else about the sales."""
+    if hides_financials(user) and not expenses_only(user):
+        raise HTTPException(status_code=403, detail="Only the business owner can view this.")
+    if not user["shop_id"]:
+        return {"success": True, "data": []}
+    month = func.to_char(func.timezone("Africa/Kigali", Sale.created_at), "YYYY-MM").label("month")
+    rows = (db.query(month, func.coalesce(func.sum(Sale.total_amount), 0).label("total"))
+            .filter(Sale.shop_id == user["shop_id"], Sale.created_at >= _month_start(months))
+            .group_by("month").order_by("month").all())
+    return {"success": True, "data": [{"month": r.month, "total": float(r.total)} for r in rows]}
 
 
 # ─────────────────────────────────────────

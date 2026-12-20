@@ -1,13 +1,14 @@
 "use client";
 
 // Home for a car company's accountant: six cards, one for each stage of the
-// company's tax declarations, and nothing else. The manager enters the
+// company's tax declarations, then the chart of the company's growth. The manager enters the
 // declarations (Tax declarations page). Clicking a card reads the newest ones
 // (a small spinner in its circle), then lists the ones it counts below.
 
 import type React from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AlertTriangle, CalendarClock, CircleCheck, FileCheck2, FileText, HandCoins, List, X, type LucideIcon } from "lucide-react";
+import CompanyGrowth, { GrowthSkeleton } from "@/app/components/dashboard/CompanyGrowth";
 import { DeclarationsGrid, TaxTypesGrid } from "@/app/components/dashboard/DeclarationsTable";
 import { Bone, SkeletonRegion } from "@/app/components/ui/Skeleton";
 import Spinner from "@/app/components/ui/Spinner";
@@ -105,6 +106,8 @@ export default function AccountantHome() {
             </section>
           )}</>
         )}
+        {/* Below the cards and the list a card opens */}
+        <CompanyGrowth />
       </main>
     </div>
   );
@@ -128,5 +131,5 @@ function Cards() {
 
 /** The whole page while the app itself is still loading. */
 export function AccountantHomeSkeleton() {
-  return <div className="min-h-screen"><div className={PAGE}><Cards /></div></div>;
+  return <div className="min-h-screen"><div className={PAGE}><Cards /><GrowthSkeleton /></div></div>;
 }
