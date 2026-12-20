@@ -5,7 +5,7 @@
 
 import type React from "react";
 import { taxName } from "@/lib/admin-api";
-import { periodLabel, statusOf, type Declaration } from "@/lib/declarations";
+import { periodLabel, statusOf, taxesOf, type Declaration } from "@/lib/declarations";
 import { useLanguage } from "@/lib/language-context";
 import { useShopSettings } from "@/lib/shop-settings-context";
 
@@ -55,15 +55,11 @@ export default function DeclarationsTable({ rows, actions }: { rows: Declaration
   );
 }
 
-/** One row for each tax: its declarations, what is due and what is left. */
-export function TaxTypesTable({ rows }: { rows: Declaration[] }) {
+/** One row for each tax the company has: its declarations, what is due and what is left. */
+export function TaxTypesTable({ rows, registered }: { rows: Declaration[]; registered: string[] }) {
   const { t } = useLanguage();
   const { currency } = useShopSettings();
-  const taxes = new Map<string, Declaration[]>();
-  for (const d of rows) {
-    const key = d.tax_type.toLowerCase();
-    taxes.set(key, [...(taxes.get(key) ?? []), d]);
-  }
+  const taxes = taxesOf(rows, registered).map((tax) => ({ tax, list: rows.filter((d) => d.tax_type.toLowerCase() === tax.toLowerCase()) }));
   const sum = (list: Declaration[], f: (d: Declaration) => number) => list.reduce((n, d) => n + f(d), 0);
   return (
     <div className="overflow-x-auto">
@@ -76,10 +72,10 @@ export function TaxTypesTable({ rows }: { rows: Declaration[] }) {
           </tr>
         </thead>
         <tbody className="divide-y divide-slate-100">
-          {[...taxes].map(([key, list]) => (
-            <tr key={key} className="hover:bg-paper-dim/50">
-              <td className="px-3 py-2 font-semibold text-text">{taxName(list[0].tax_type, t)}</td>
-              <td className="px-3 py-2 text-right tabular-nums">{list.length}</td>
+          {taxes.map(({ tax, list }) => (
+            <tr key={tax} className="hover:bg-paper-dim/50">
+              <td className="px-3 py-2 font-semibold text-text">{taxName(tax, t)}</td>
+              <td className="px-3 py-2 text-right tabular-nums">{list.length || "-"}</td>
               <td className="px-3 py-2 text-right tabular-nums">{num(sum(list, (d) => d.amount))}</td>
               <td className="px-3 py-2 text-right tabular-nums">{num(sum(list, (d) => d.paid))}</td>
               <td className="px-3 py-2 text-right font-semibold tabular-nums">{num(sum(list, leftOf))}</td>

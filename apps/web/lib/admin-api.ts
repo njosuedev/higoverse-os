@@ -57,6 +57,8 @@ export interface AdminShop {
   description?: string;
   logo_url?: string;
   layout?: string;
+  /** Taxes it is registered for, as in TaxClient.tax_types. */
+  tax_types?: string[];
   is_active: boolean;
   email_verified: boolean;
   owner_email: string | null;
@@ -135,6 +137,7 @@ export interface UpdateShopPayload {
   description?: string;
   logo_url?: string;
   layout?: BusinessLayout;
+  tax_types?: string[];
 }
 
 export async function updateShop(shopId: string, payload: UpdateShopPayload): Promise<AdminShop> {
@@ -396,7 +399,7 @@ export interface TaxClient {
 export type TaxClientInput = Pick<TaxClient, "name" | "delegate" | "phone" | "tin" | "notes" | "monthly_fee" | "tax_types">;
 
 /** The taxes on our list, named by "tax.<code>". Keep in sync with TAX_TYPES
- *  in auth-service app/api/v1/tax_clients.py. */
+ *  in auth-service app/core/taxes.py. */
 export const TAX_TYPES = ["vat", "paye", "rssb", "cit", "pit", "qit", "wht", "excise", "rental", "property", "trading"] as const;
 
 export const isListedTax = (code: string) => (TAX_TYPES as readonly string[]).includes(code);

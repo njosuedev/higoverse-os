@@ -32,6 +32,7 @@ import {
 import StaffProfileDialog from "@/app/components/admin/StaffProfileDialog";
 import AddStaffDialog from "@/app/components/admin/AddStaffDialog";
 import LayoutPicker from "@/app/components/admin/LayoutPicker";
+import TaxPicker from "@/app/components/admin/TaxPicker";
 import TwoStepCard from "@/app/components/admin/TwoStepCard";
 import ProfileCard from "@/app/components/admin/ProfileCard";
 import PasswordCard from "@/app/components/admin/PasswordCard";
@@ -201,7 +202,7 @@ function AdminPanel() {
 
   // Edit-shop modal state
   const [editingShop, setEditingShop]       = useState<AdminShop | null>(null);
-  const [editShopForm, setEditShopForm]     = useState({ name: "", phone: "", tin: "", address: "", description: "", layout: "retail" as BusinessLayout });
+  const [editShopForm, setEditShopForm]     = useState({ name: "", phone: "", tin: "", address: "", description: "", layout: "retail" as BusinessLayout, taxes: [] as string[] });
   // Errors show after the first Save, then follow the typing.
   const [editTried, setEditTried]           = useState(false);
   const [createTried, setCreateTried]       = useState(false);
@@ -427,6 +428,7 @@ function AdminPanel() {
       address: splitAddress(shop.address).text,
       description: decodeShopHumanInfo(shop.description).desc ?? "",
       layout: normalizeLayout(shop.layout),
+      taxes: shop.tax_types ?? [],
     });
     setEditTried(false);
     setEditError(null);
@@ -462,6 +464,7 @@ function AdminPanel() {
         ...(editShopForm.description.trim() !== before.description.trim()
           ? { description: mergeDescription(editingShop.description, editShopForm.description.trim()) } : {}),
         layout: editShopForm.layout,
+        ...(editShopForm.taxes.join("\n") !== (editingShop.tax_types ?? []).join("\n") ? { tax_types: editShopForm.taxes } : {}),
       });
       setShops((p) => p.map((s) => s.id === editingShop.id ? { ...s, ...updated } : s));
       setEditingShop(null);
@@ -1370,6 +1373,11 @@ function AdminPanel() {
               </Field>
 
               <LayoutPicker value={editShopForm.layout} onChange={(l) => setEditShopForm({ ...editShopForm, layout: l })} />
+
+              {/* Shown to its accountant: the "Tax types" card of their Home */}
+              {editShopForm.layout === "car" && (
+                <TaxPicker value={editShopForm.taxes} onChange={(taxes) => setEditShopForm((f) => ({ ...f, taxes }))} t={t} label={t("company.taxes")} />
+              )}
 
               <div>
                 <label className="block text-[11px] font-medium text-gray-500 mb-1">{t("items.description")}</label>

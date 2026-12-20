@@ -17,6 +17,7 @@ import {
 import { askConfirm, notify } from "@/lib/dialogs";
 import { apiError } from "@/lib/income";
 import { useLanguage } from "@/lib/language-context";
+import { useShop } from "@/lib/shop-context";
 import { useShopSettings } from "@/lib/shop-settings-context";
 
 type Tab = Exclude<CardKey, "types">;
@@ -106,11 +107,15 @@ const FIELD = "h-9 w-full rounded-lg border border-border bg-white px-2.5 text-s
 
 function Form({ item, currency, onClose, onSaved }: { item: Declaration | null; currency: string; onClose: () => void; onSaved: () => void }) {
   const { t, lang } = useLanguage();
-  const listed = !item || isListedTax(item.tax_type);
-  const [tax, setTax] = useState(item ? (listed ? item.tax_type : "other") : "vat");
-  const [other, setOther] = useState(item && !listed ? item.tax_type : "");
-  const [period, setPeriod] = useState(() => item?.period ?? usualPeriod("vat"));
-  const [due, setDue] = useState(() => item?.due_date ?? usualDueDate(usualPeriod("vat")));
+  // The taxes the company is registered for come first.
+  const { shop } = useShop();
+  const registered = shop?.tax_types ?? [];
+  const known = (code: string) => isListedTax(code) || registered.includes(code);
+  const first = registered[0] ?? "vat";
+  const [tax, setTax] = useState(item ? (known(item.tax_type) ? item.tax_type : "other") : first);
+  const [other, setOther] = useState(item && !known(item.tax_type) ? item.tax_type : "");
+  const [period, setPeriod] = useState(() => item?.period ?? usualPeriod(first));
+  const [due, setDue] = useState(() => item?.due_date ?? usualDueDate(usualPeriod(first)));
   const [declaredOn, setDeclaredOn] = useState(item?.declared_on ?? "");
   const [amount, setAmount] = useState(item?.amount ? String(item.amount) : "");
   const [paid, setPaid] = useState(item?.paid ? String(item.paid) : "");
@@ -157,7 +162,8 @@ function Form({ item, currency, onClose, onSaved }: { item: Declaration | null; 
         {error && <p role="alert" className="rounded-lg bg-accent-soft px-3 py-2 text-xs text-accent-dark">{error}</p>}
         {label(t("decl.tax"), (
           <select value={tax} onChange={(e) => pickTax(e.target.value)} className={FIELD}>
-            {TAX_TYPES.map((c) => <option key={c} value={c}>{taxName(c, t)}</option>)}
+            {registered.length > 0 && <optgroup label={t("company.taxes")}>{registered.map((c) => <option key={c} value={c}>{taxName(c, t)}</option>)}</optgroup>}
+            {TAX_TYPES.filter((c) => !registered.includes(c)).map((c) => <option key={c} value={c}>{taxName(c, t)}</option>)}
             <option value="other">{t("decl.other_tax")}</option>
           </select>
         ))}

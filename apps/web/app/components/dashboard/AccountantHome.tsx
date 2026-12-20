@@ -13,6 +13,7 @@ import { Bone, SkeletonRegion } from "@/app/components/ui/Skeleton";
 import Spinner from "@/app/components/ui/Spinner";
 import { CARDS, countOf, getDeclarations, inCard, ofYear, type CardKey, type Declaration } from "@/lib/declarations";
 import { useLanguage } from "@/lib/language-context";
+import { useShop } from "@/lib/shop-context";
 
 const REFRESH_MS = 60_000;
 /** The spinner shows at least this long, so it never just flickers. */
@@ -33,6 +34,8 @@ const GRID = "grid grid-cols-2 gap-3 md:grid-cols-3 md:gap-4";
 
 export default function AccountantHome() {
   const { t } = useLanguage();
+  const { shop } = useShop();
+  const registered = shop?.tax_types ?? [];
   const [rows, setRows] = useState<Declaration[] | null>(null);
   const [failed, setFailed] = useState(false);
 
@@ -75,7 +78,7 @@ export default function AccountantHome() {
         {!shown ? (!failed && <Cards />) : (
           <><div className={`hgv-fade-in ${GRID}`}>
             {CARDS.map((k) => {
-              const n = countOf(shown, k);
+              const n = countOf(shown, k, registered);
               const Icon = ICON[k];
               return (
                 <button key={k} type="button" onClick={() => void pick(k)} aria-expanded={open === k} aria-busy={busy === k}
@@ -95,11 +98,11 @@ export default function AccountantHome() {
             <section ref={panel} key={open} aria-label={t(`decl.card_${open}`)}
               className="hgv-fade-in mt-3 scroll-mb-20 scroll-mt-20 overflow-hidden rounded-lg border border-border bg-white md:mt-4">
               <div className="flex items-center gap-2 border-b border-border px-3 py-2">
-                <h2 className="mr-auto text-xs font-bold text-text">{t(`decl.card_${open}`)} · {countOf(shown, open)}</h2>
+                <h2 className="mr-auto text-xs font-bold text-text">{t(`decl.card_${open}`)} · {countOf(shown, open, registered)}</h2>
                 <button type="button" onClick={() => void pick(open)} aria-label={t("common.close")} title={t("common.close")} className="rounded p-0.5 text-text-faint hover:bg-paper-dim hover:text-text"><X size={14} /></button>
               </div>
-              {countOf(shown, open) === 0 ? <p className="px-4 py-8 text-center text-xs text-text-muted">{t(shown.length ? "decl.none_here" : "decl.empty")}</p>
-                : open === "types" ? <TaxTypesTable rows={shown} />
+              {countOf(shown, open, registered) === 0 ? <p className="px-4 py-8 text-center text-xs text-text-muted">{t(shown.length ? "decl.none_here" : "decl.empty")}</p>
+                : open === "types" ? <TaxTypesTable rows={shown} registered={registered} />
                 : <DeclarationsTable rows={shown.filter((d) => inCard(d, open))} />}
             </section>
           )}</>

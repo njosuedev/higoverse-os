@@ -45,8 +45,16 @@ export function ofYear(rows: Declaration[], year: number): Declaration[] {
   return rows.filter((d) => [d.period, d.due_date, d.declared_on ?? ""].some((x) => x.startsWith(y)) || statusOf(d) !== "paid");
 }
 
-export function countOf(rows: Declaration[], card: CardKey): number {
-  return card === "types" ? new Set(rows.map((d) => d.tax_type.toLowerCase())).size : rows.filter((d) => inCard(d, card)).length;
+/** The company's taxes: those the admin registered it for, then any other
+ *  one it has a declaration for. */
+export function taxesOf(rows: Declaration[], registered: string[]): string[] {
+  const all = new Map<string, string>();
+  for (const x of [...registered, ...rows.map((d) => d.tax_type)]) if (!all.has(x.toLowerCase())) all.set(x.toLowerCase(), x);
+  return [...all.values()];
+}
+
+export function countOf(rows: Declaration[], card: CardKey, registered: string[] = []): number {
+  return card === "types" ? taxesOf(rows, registered).length : rows.filter((d) => inCard(d, card)).length;
 }
 
 /** "2026-11" → November 2026; "2026-Q3" → Q3 2026; "2026". */

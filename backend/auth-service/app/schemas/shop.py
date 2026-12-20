@@ -1,7 +1,8 @@
-from pydantic import BaseModel, EmailStr, field_validator, model_validator
+from pydantic import BaseModel, EmailStr, Field, field_validator, model_validator
 from typing import Optional
 
 from app.core.company import clean_phone, clean_tin
+from app.core.taxes import clean_taxes
 
 # UI templates a business can be assigned. Only the platform admin sets this
 # (admin create/patch); shop owners can't change it from their own settings.
@@ -92,10 +93,16 @@ class ShopUpdate(BaseModel):
 
 
 class AdminShopPatch(ShopUpdate):
-    """The platform admin's edit of a shop: the owner's fields plus status
-    and layout. Unknown keys are ignored, as before."""
+    """The platform admin's edit of a shop: the owner's fields plus status,
+    layout and registered taxes. Unknown keys are ignored, as before."""
     is_active:   Optional[bool] = None
     layout:      Optional[str] = None
+    tax_types:   Optional[list[str]] = Field(None, max_length=30)
+
+    @field_validator("tax_types")
+    @classmethod
+    def taxes_clean(cls, v):
+        return clean_taxes(v)
 
     @field_validator("layout")
     @classmethod

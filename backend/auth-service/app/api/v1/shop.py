@@ -23,6 +23,7 @@ def _fmt(s: Shop) -> dict:
         "email":        s.email,
         "phone":        s.phone,
         "tin":          shop_tin(s),
+        "tax_types":    s.tax_types or [],
         "address":      s.address,
         "description":  s.description,
         "logo_url":     s.logo_url,

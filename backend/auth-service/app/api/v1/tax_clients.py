@@ -14,6 +14,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy.orm import Session
 
+from app.core.taxes import clean_taxes
 from app.api.v1.admin import _audit, require_admin, require_client_editor, require_platform
 from app.core.company import clean_phone, clean_tin
 from app.db.deps import get_db
@@ -26,10 +27,6 @@ from app.models.user import User
 router = APIRouter()
 
 _FIELDS = ("name", "delegate", "phone", "tin", "notes", "monthly_fee", "tax_types")
-
-# The taxes on our list; the web app names them in each language
-# (TAX_TYPES in apps/web/lib/admin-api.ts, keep in sync).
-TAX_TYPES = ("vat", "paye", "rssb", "cit", "pit", "qit", "wht", "excise", "rental", "property", "trading")
 
 
 def _blank_to_none(v):
@@ -53,17 +50,7 @@ class TaxClientIn(BaseModel):
     @field_validator("tax_types")
     @classmethod
     def _taxes(cls, v):
-        """Codes in our list's order, then other taxes by name; no repeats."""
-        codes, others = set(), {}
-        for x in v or []:
-            x = " ".join(x.split())
-            if len(x) > 60:
-                raise ValueError("A tax name can have at most 60 characters")
-            if x.lower() in TAX_TYPES:
-                codes.add(x.lower())
-            elif x:
-                others.setdefault(x.lower(), x)
-        return [c for c in TAX_TYPES if c in codes] + list(others.values())
+        return clean_taxes(v)
 
     @field_validator("monthly_fee", mode="before")
     @classmethod

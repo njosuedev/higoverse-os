@@ -74,6 +74,7 @@ def _fmt_shop(s: Shop, owner_email: str | None = None, user_count: int = 0) -> d
         "email":          s.email,
         "phone":          s.phone,
         "tin":            shop_tin(s),
+        "tax_types":      s.tax_types or [],
         "address":        s.address,
         "description":    s.description,
         "logo_url":       s.logo_url,

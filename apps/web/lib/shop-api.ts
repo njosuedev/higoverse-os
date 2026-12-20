@@ -45,6 +45,8 @@ export interface Shop {
   phone?: string;
   /** RRA TIN, 9 digits (older shops: read from their address). */
   tin?: string | null;
+  /** Taxes it is registered for, listed by the platform admin. */
+  tax_types?: string[];
   address?: string;
   description?: string;
   logo_url?: string;

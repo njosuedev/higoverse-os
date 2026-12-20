@@ -4,9 +4,9 @@ import { useEffect, useState } from "react";
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import {
   ArrowDownRight, ArrowUpRight, Car, CheckCircle2, Circle, History, Mail, MapPin, Pencil, Phone,
-  ToggleLeft, ToggleRight, Trash2, UserPlus, X, Hash,
+  ToggleLeft, ToggleRight, Trash2, UserPlus, X, Hash, Landmark,
 } from "lucide-react";
-import { getAdminAudit, type AdminShop, type AdminUser, type AuditEntry, type CompanyInsight } from "@/lib/admin-api";
+import { getAdminAudit, taxName, type AdminShop, type AdminUser, type AuditEntry, type CompanyInsight } from "@/lib/admin-api";
 import { formatPublicAddress } from "@/lib/product-meta";
 import { prettyPhone, shopTin } from "@/lib/company";
 import { normalizeLayout } from "@/lib/business-layout";
@@ -171,6 +171,8 @@ export default function CompanyDetail({ shop, insight, months, members, busy, t,
                 { icon: Mail, label: t("common.email"), value: shop.email ? `${shop.email}${shop.email_verified ? ` · ${t("admin.verified")}` : ""}` : "-" },
                 { icon: Phone, label: t("common.phone"), value: prettyPhone(shop.phone) || "-" },
                 { icon: Hash, label: "TIN", value: shopTin(shop) || t("company.no_tin") },
+                ...(normalizeLayout(shop.layout) === "car"
+                  ? [{ icon: Landmark, label: t("clients.taxes"), value: (shop.tax_types ?? []).map((c) => taxName(c, t)).join(", ") || t("company.no_taxes") }] : []),
                 { icon: MapPin, label: t("common.address"), value: formatPublicAddress(shop.address) || "-" },
               ].map((d) => (
                 <div key={d.label} className="flex items-start gap-2">

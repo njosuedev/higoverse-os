@@ -1026,6 +1026,31 @@ def test_tax_types_of_a_client(client):
     assert client.post(url, headers=h, json={"name": "X", "tax_types": ["y" * 61]}).status_code == 422
 
 
+def test_registered_taxes_of_a_company(client):
+    """The platform admin lists them, the company's accountant reads them,
+    nobody in the company can change them and the public can't see them."""
+    h = _admin_h(client)
+    sid = client.get("/api/v1/admin/shops", headers=h).json()["data"][0]["id"]
+    url = f"/api/v1/admin/shops/{sid}"
+    r = client.patch(url, headers=h, json={"tax_types": ["PAYE", "vat", " Gaming  tax ", "vat"]})
+    assert r.status_code == 200 and r.json()["data"]["tax_types"] == ["vat", "paye", "Gaming tax"], r.text[:200]
+    # Editing something else keeps them.
+    assert client.patch(url, headers=h, json={"description": "x"}).json()["data"]["tax_types"] == ["vat", "paye", "Gaming tax"]
+    assert client.patch(url, headers=h, json={"tax_types": ["y" * 61]}).status_code == 422
+    people = {}
+    for role in ("accountant", "manager"):
+        email = f"tax-{role}-{uuid.uuid4().hex[:8]}@example.com"
+        r = client.post("/api/v1/admin/users", headers=h, json={"shop_id": sid, "email": email, "password": "Str0ng-pass-1", "name": "T", "role": role})
+        assert r.status_code in (200, 201), r.text[:200]
+        people[role] = auth(_login(client, email, "Str0ng-pass-1").json()["access_token"])
+    assert client.get("/api/v1/shop", headers=people["accountant"]).json()["data"]["tax_types"] == ["vat", "paye", "Gaming tax"]
+    client.put("/api/v1/shop", headers=people["manager"], json={"tax_types": []})
+    assert client.get("/api/v1/shop", headers=people["manager"]).json()["data"]["tax_types"] == ["vat", "paye", "Gaming tax"]
+    assert client.patch(url, headers=people["manager"], json={"tax_types": []}).status_code == 403
+    assert "tax_types" not in client.get(f"/api/v1/shops/{sid}").text
+    assert client.patch(url, headers=h, json={"tax_types": []}).json()["data"]["tax_types"] == []
+
+
 def test_staff_set_their_own_profile(client):
     h = _admin_h(client)
     uid, email = _hv_staff(client, h)

@@ -1,4 +1,4 @@
-from sqlalchemy import Column, String, Boolean, DateTime, Text, Index
+from sqlalchemy import JSON, Column, String, Boolean, DateTime, Text, Index
 from sqlalchemy.sql import func
 from app.db.base import Base
 from sqlalchemy.dialects.postgresql import UUID
@@ -20,6 +20,8 @@ class Shop(Base):
     phone       = Column(String(50))
     # Rwanda Revenue Authority TIN, 9 digits (see app/core/company.py).
     tin         = Column(String(9), nullable=True)
+    # The taxes it is registered for (app/core/taxes.py), listed by the platform admin.
+    tax_types   = Column(JSON, nullable=True)
     address     = Column(String(500))
     description = Column(Text)
 
