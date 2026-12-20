@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
-  AlertTriangle, Check, CheckCircle2, Circle, ClipboardPaste, Download, FileSignature, Landmark, Wallet, Pencil, Phone, Plus, RefreshCw, Search, Store, Trash2, X,
+  AlertTriangle, Check, CheckCircle2, Circle, ClipboardPaste, Download, FileSignature, Landmark, Wallet, Pencil, Plus, RefreshCw, Search, Store, Trash2, X,
 } from "lucide-react";
 import {
   createTaxClient, deleteTaxClient, fillMissingTaxContracts, getTaxClients, importTaxClients, updateTaxClient, isListedTax, TAX_TYPES, taxName,
@@ -377,7 +377,7 @@ export default function TaxClients({ t, shops, onOpenCompany, onRows, initialQue
 
   return (
     <div className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
-      <div className="flex flex-col gap-2 border-b border-gray-100 bg-slate-50/60 px-4 py-2.5 sm:flex-row sm:items-center">
+      <div className="flex flex-col gap-2 border-b border-gray-100 bg-slate-50/60 px-3 py-2 sm:flex-row sm:items-center">
         <h2 className="flex items-center gap-2 text-sm font-semibold text-gray-800">
           <Landmark size={14} className="text-ink" /> {t("admin.tab_clients")}
           {rows && <span className="rounded-full bg-ink-soft px-2 py-0.5 text-[11px] font-semibold text-ink">{rows.length}</span>}
@@ -416,15 +416,15 @@ export default function TaxClients({ t, shops, onOpenCompany, onRows, initialQue
       {isAdmin && <TaxIncomeSummary t={t} period={period} setPeriod={setPeriod} data={income} />}
 
       {total > 0 && (
-        <div className="flex flex-col gap-2 border-b border-gray-100 px-4 py-3 sm:flex-row sm:items-center sm:gap-4">
+        <div className="flex flex-col gap-2 border-b border-gray-100 px-3 py-1.5 sm:flex-row sm:items-center sm:gap-4">
           <div className="flex items-center gap-2">
-            <span className="text-sm font-semibold text-gray-800">{t("done.title")}</span>
+            <span className="text-xs font-semibold text-gray-800">{t("done.title")}</span>
             <input type="month" value={period} max={new Date().toISOString().slice(0, 7)} onChange={(e) => e.target.value && setPeriod(e.target.value)}
               aria-label={t("done.month")} className="rounded-lg border border-gray-200 px-2 py-1 text-xs text-gray-700" />
           </div>
           <div className="flex min-w-0 flex-1 items-center gap-3">
             <div role="progressbar" aria-valuemin={0} aria-valuemax={total} aria-valuenow={finished} aria-label={t("done.title")}
-              className="h-2 flex-1 overflow-hidden rounded-full bg-slate-100">
+              className="h-1.5 flex-1 overflow-hidden rounded-full bg-slate-100">
               <div className="h-full rounded-full bg-emerald-500 transition-[width]" style={{ width: `${(finished / total) * 100}%` }} />
             </div>
             <span className="shrink-0 text-xs tabular-nums text-gray-600">{doneOf ? `${finished} / ${total}` : "…"}</span>
@@ -432,7 +432,7 @@ export default function TaxClients({ t, shops, onOpenCompany, onRows, initialQue
           <div role="group" aria-label={t("done.title")} className="flex gap-1">
             {([["all", t("common.all"), total], ["left", t("done.left"), total - finished], ["done", t("done.done"), finished]] as const).map(([k, name, n]) => (
               <button key={k} onClick={() => setDoneFilter(k)} aria-pressed={doneFilter === k}
-                className={`flex-1 whitespace-nowrap rounded-lg border px-2.5 py-1.5 text-xs font-semibold sm:flex-none ${doneFilter === k ? "border-ink bg-ink text-white" : "border-gray-200 text-gray-600 hover:bg-gray-50"}`}>
+                className={`flex-1 whitespace-nowrap rounded-lg border px-2 py-1 text-xs font-semibold sm:flex-none ${doneFilter === k ? "border-ink bg-ink text-white" : "border-gray-200 text-gray-600 hover:bg-gray-50"}`}>
                 {name}{doneOf || k === "all" ? ` (${n})` : ""}
               </button>
             ))}
@@ -458,59 +458,59 @@ export default function TaxClients({ t, shops, onOpenCompany, onRows, initialQue
         </div>
       ) : (
         <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead className="border-b border-gray-200 bg-slate-50 text-left text-[11px] uppercase tracking-wider text-gray-500">
-              <tr className="[&>th]:whitespace-nowrap [&>th]:py-2.5 [&>th]:font-semibold">
-                <th className="w-10 pl-4 pr-2 text-right">#</th>
-                <th data-primary className="px-3">{t("clients.name")} / {t("clients.tin")}</th>
-                <th className="px-3">{t("clients.delegate")}</th>
-                <th className="px-3">{t("clients.taxes")}</th>
-                <th className="px-3">{t("done.title")}</th>
+          <table className="w-full text-xs text-slate-700">
+            <thead className="border-b border-slate-200 bg-slate-50 text-left text-[11px] uppercase text-slate-500">
+              <tr className="[&>th]:whitespace-nowrap [&>th]:py-1.5 [&>th]:font-bold">
+                <th className="w-8 pl-3 pr-1 text-right">#</th>
+                <th data-primary className="px-1.5">{t("clients.name")}</th>
+                <th className="px-1.5">{t("clients.tin")}</th>
+                <th className="px-1.5">{t("clients.delegate")}</th>
+                <th className="px-1.5">{t("common.phone")}</th>
+                <th className="px-1.5">{t("clients.taxes")}</th>
+                <th className="px-1.5">{t("done.title")}</th>
                 {isAdmin && <>
-                  <th className="px-3">{t("clients.fee_short")}</th>
-                  <th className="px-3">{t("contract.title_short")}</th>
+                  <th className="px-1.5 text-right">{t("clients.fee_short")}</th>
+                  <th className="px-1.5">{t("tinc.this_month")}</th>
+                  <th className="px-1.5">{t("contract.title_short")}</th>
                 </>}
-                <th className="w-px bg-slate-50 px-3 sm:sticky sm:right-0" />
+                <th className="w-px bg-slate-50 px-1.5 sm:sticky sm:right-0" />
               </tr>
             </thead>
-            <tbody className="divide-y divide-gray-100">
+            <tbody className="divide-y divide-slate-100">
               {shown.map((r, i) => (
                 <tr key={r.id} className="group align-middle hover:bg-slate-50">
-                  <td className="py-3 pl-4 pr-2 text-right text-xs tabular-nums text-gray-400">{i + 1}</td>
-                  <td className="px-3 py-3 sm:min-w-[13rem]">
-                    <span className="block font-semibold leading-snug text-gray-900">{r.name}</span>
-                    {r.tin && <span className="mr-2 text-xs tabular-nums text-gray-500">{r.tin}</span>}
-                    {(() => {
-                      const co = r.tin ? companyByTin.get(r.tin) : undefined;
-                      if (!co) return null;
-                      return (
-                        <button onClick={() => onOpenCompany(co.id)} title={`${t("clients.on_higoverse_hint")}: ${co.name}`}
-                          className="mt-1 inline-flex max-w-[16rem] items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 align-middle text-[11px] font-semibold text-emerald-700 hover:underline">
-                          <Store size={10} className="shrink-0" />
-                          <span className="truncate">{t("clients.on_higoverse")}{co.name.trim().toLowerCase() !== r.name.trim().toLowerCase() ? ` · ${co.name}` : ""}</span>
-                        </button>
-                      );
-                    })()}
-                    {r.notes && <span className="mt-0.5 block max-w-xs truncate text-[11px] text-gray-400" title={r.notes}>{r.notes}</span>}
+                  <td className="py-1 pl-3 pr-1 text-right tabular-nums text-slate-400">{i + 1}</td>
+                  <td className="px-1.5 py-1">
+                    <span className="flex items-center gap-1.5">
+                      <span className="font-semibold text-slate-900 sm:max-w-[13rem] sm:truncate 2xl:max-w-[15.5rem]" title={r.name}>{r.name}</span>
+                      {(() => {
+                        const co = r.tin ? companyByTin.get(r.tin) : undefined;
+                        if (!co) return null;
+                        const label = `${t("clients.on_higoverse")}: ${co.name}`;
+                        return (
+                          <button onClick={() => onOpenCompany(co.id)} title={label} aria-label={label}
+                            className="shrink-0 rounded bg-emerald-50 p-0.5 text-emerald-700 hover:bg-emerald-100">
+                            <Store size={12} />
+                          </button>
+                        );
+                      })()}
+                    </span>
+                    {r.notes && <span className="block max-w-[15rem] truncate text-[11px] font-normal text-slate-400" title={r.notes}>{r.notes}</span>}
                   </td>
-                  <td className="px-3 py-3">
-                    {r.delegate && <span className="block leading-snug text-gray-800 sm:whitespace-nowrap">{r.delegate}</span>}
-                    {r.phone && (
-                      <a href={`tel:${r.phone}`} className="inline-flex items-center gap-1.5 whitespace-nowrap text-xs tabular-nums text-gray-500 hover:text-[#0a66c2] hover:underline">
-                        <Phone size={11} className="shrink-0" /> {prettyPhone(r.phone)}
-                      </a>
-                    )}
-                    {!r.delegate && !r.phone && <span className="text-gray-400">-</span>}
+                  <td className="whitespace-nowrap px-1.5 py-1 tabular-nums">{r.tin ?? "-"}</td>
+                  <td className="px-1.5 py-1 sm:max-w-[9.5rem] sm:truncate 2xl:max-w-[12rem]" title={r.delegate ?? undefined}>{r.delegate ?? "-"}</td>
+                  <td className="whitespace-nowrap px-1.5 py-1 tabular-nums">
+                    {r.phone ? <a href={`tel:${r.phone}`} className="hover:text-[#0a66c2] hover:underline">{prettyPhone(r.phone)}</a> : "-"}
                   </td>
-                  <td className="px-3 py-3">
+                  <td className="px-1.5 py-1">
                     {r.tax_types?.length ? (
-                      <span className="flex flex-wrap gap-1 max-sm:justify-end sm:min-w-[9.5rem] sm:max-w-[24rem]">
+                      <span className="flex flex-wrap gap-1 max-sm:justify-end sm:min-w-[8.25rem] 2xl:min-w-[17rem]">
                         {r.tax_types.map((c) => {
                           const on = !!doneOf?.get(r.id)?.taxes.includes(c);
                           return (
                             <button key={c} onClick={() => void mark(r, !on, c)} disabled={!doneOf || marking === r.id} aria-pressed={on}
                               title={t(on ? "done.undo" : "done.mark")}
-                              className={`inline-flex items-center gap-1 whitespace-nowrap rounded-md px-2 py-0.5 text-[11px] font-medium hover:underline ${on ? "bg-emerald-50 text-emerald-700" : "bg-blue-50 text-blue-700"}`}>
+                              className={`inline-flex items-center gap-1 whitespace-nowrap rounded px-1.5 py-px text-[11px] font-medium hover:underline ${on ? "bg-emerald-50 text-emerald-700" : "bg-blue-50 text-blue-700"}`}>
                               {on && <Check size={11} className="shrink-0" />}{taxName(c, t)}
                             </button>
                           );
@@ -520,31 +520,27 @@ export default function TaxClients({ t, shops, onOpenCompany, onRows, initialQue
                       <button onClick={() => setEditing(r)} className="whitespace-nowrap text-[11px] font-semibold text-[#0a66c2] hover:underline">+ {t("clients.add_taxes")}</button>
                     )}
                   </td>
-                  <td className="px-3 py-3">
+                  <td className="px-1.5 py-1">
                     {(() => {
                       const d = doneOf?.get(r.id);
                       const on = !!d?.complete;
                       return (
                         <>
                           <button onClick={() => void mark(r, !on)} disabled={!doneOf || marking === r.id} aria-pressed={on}
-                            aria-label={`${t(on ? "done.undo" : "done.mark")}: ${r.name}`} title={t(on ? "done.undo" : "done.mark")}
-                            className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-semibold hover:underline ${on ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-600"}`}>
+                            aria-label={`${t(on ? "done.undo" : "done.mark")}: ${r.name}`} title={on && d?.by ? `${d.by} · ${t("done.undo")}` : t(on ? "done.undo" : "done.mark")}
+                            className={`inline-flex items-center gap-1 whitespace-nowrap rounded px-1.5 py-px text-[11px] font-semibold hover:underline ${on ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-600"}`}>
                             {marking === r.id ? <Spinner size={12} /> : on ? <CheckCircle2 size={12} /> : <Circle size={12} />}
                             {t(on ? "done.done" : "done.mark")}
+                            {on && d?.at && <span className="font-normal">· {new Date(d.at).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}</span>}
                           </button>
-                          {on && d?.by && (
-                            <span className="mt-0.5 flex gap-1 text-[11px] text-gray-400 max-sm:justify-end sm:max-w-[10rem]" title={d.by}>
-                              <span className="truncate">{d.by}</span>
-                              {d.at && <span className="shrink-0">· {new Date(d.at).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}</span>}
-                            </span>
-                          )}
+                          {on && d?.by && <span className="block text-[11px] text-slate-400 sm:hidden">{d.by}</span>}
                         </>
                       );
                     })()}
                   </td>
                   {isAdmin && <>
-                  <td className="px-3 py-3">
-                    <span className="mb-1 block font-semibold tabular-nums text-gray-900">{r.monthly_fee != null ? Math.round(r.monthly_fee).toLocaleString() : <span className="text-amber-600">—</span>}</span>
+                  <td className="whitespace-nowrap px-1.5 py-1 text-right font-semibold tabular-nums text-slate-900">{r.monthly_fee != null ? Math.round(r.monthly_fee).toLocaleString() : <span className="text-amber-600">—</span>}</td>
+                  <td className="px-1.5 py-1">
                     {(() => {
                       const inc = incomeOf.get(r.id);
                       const st = inc?.status ?? "none";
@@ -552,7 +548,7 @@ export default function TaxClients({ t, shops, onOpenCompany, onRows, initialQue
                         : st === "unpaid" ? "bg-red-50 text-red-700" : "bg-slate-100 text-slate-500";
                       return (
                         <button onClick={() => setPayingFor(r)} title={`${t("tinc.this_month")}: ${t("tinc.record")}`}
-                          className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-semibold tabular-nums hover:underline ${tone}`}>
+                          className={`inline-flex items-center gap-1 whitespace-nowrap rounded px-1.5 py-px text-[11px] font-semibold tabular-nums hover:underline ${tone}`}>
                           <Wallet size={11} className="shrink-0" />
                           {st === "none" ? t("tinc.st_none") : st === "paid" ? t("tinc.st_paid")
                             : `${Math.round(inc!.received).toLocaleString("en-US")} / ${Math.round(inc!.expected).toLocaleString("en-US")}`}
@@ -560,32 +556,32 @@ export default function TaxClients({ t, shops, onOpenCompany, onRows, initialQue
                       );
                     })()}
                   </td>
-                  <td className="px-3 py-3">
+                  <td className="px-1.5 py-1">
                     <button onClick={() => setContractsOf(r)}
-                      className={`inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-semibold tabular-nums ${r.contracts ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-700"} hover:underline`}>
+                      className={`inline-flex items-center gap-1 whitespace-nowrap rounded px-1.5 py-px text-[11px] font-semibold tabular-nums ${r.contracts ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-700"} hover:underline`}>
                       {r.contracts ? <CheckCircle2 size={11} /> : <AlertTriangle size={11} />}
                       {r.contracts ? t("clients.has_contract") : t("clients.no_contract")}
                     </button>
                   </td>
                   </>}
-                  <td className="whitespace-nowrap bg-white px-3 py-3 group-hover:bg-slate-50 sm:sticky sm:right-0">
+                  <td className="whitespace-nowrap bg-white px-1.5 py-1 group-hover:bg-slate-50 sm:sticky sm:right-0">
                     {confirmId === r.id ? (
                       <span className="flex items-center justify-end gap-1">
                         <button onClick={() => { setConfirmId(null); void remove(r); }} disabled={deleting === r.id}
-                          className="rounded-md bg-red-600 px-2 py-1 text-[11px] font-semibold text-white hover:bg-red-700">
+                          className="rounded-md bg-red-600 px-2 py-0.5 text-[11px] font-semibold text-white hover:bg-red-700">
                           {t("common.delete")}
                         </button>
-                        <button onClick={() => setConfirmId(null)} className="rounded-md border border-gray-200 px-2 py-1 text-[11px] text-gray-600">
+                        <button onClick={() => setConfirmId(null)} className="rounded-md border border-gray-200 px-2 py-0.5 text-[11px] text-gray-600">
                           {t("common.cancel")}
                         </button>
                       </span>
                     ) : (
                       <span className="flex items-center justify-end gap-1">
                         {canEdit && <button onClick={() => setEditing(r)} aria-label={`${t("common.edit")} ${r.name}`}
-                          className="rounded-md p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-700"><Pencil size={15} /></button>}
+                          className="rounded p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-700"><Pencil size={13} /></button>}
                         {isAdmin && <button onClick={() => setConfirmId(r.id)} aria-label={`${t("common.delete")} ${r.name}`}
-                          className="rounded-md p-1.5 text-gray-400 hover:bg-red-50 hover:text-red-600">
-                          {deleting === r.id ? <Spinner size={15} /> : <Trash2 size={15} />}
+                          className="rounded p-1 text-gray-400 hover:bg-red-50 hover:text-red-600">
+                          {deleting === r.id ? <Spinner size={13} /> : <Trash2 size={13} />}
                         </button>}
                       </span>
                     )}

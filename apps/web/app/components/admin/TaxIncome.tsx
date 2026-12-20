@@ -27,17 +27,17 @@ export function TaxIncomeSummary({ t, period, setPeriod, data }: {
   const pct = data && data.expected > 0 ? Math.round((data.received / data.expected) * 100) : 0;
   const top = Math.max(1, ...(data?.history ?? []).map((h) => Math.max(h.expected, h.received)));
   const card = (label: string, value: string, sub: string, tone: string) => (
-    <div className="min-w-0 rounded-xl border border-slate-200 bg-white px-3 py-2.5">
+    <div className="min-w-0 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5">
       <p className="truncate text-[11px] font-semibold uppercase tracking-wide text-slate-500">{label}</p>
-      <p className={`mt-0.5 truncate text-lg font-bold tabular-nums ${tone}`}>{value}</p>
+      <p className={`truncate text-sm font-bold tabular-nums ${tone}`}>{value}</p>
       <p className="truncate text-[11px] text-slate-500">{sub}</p>
     </div>
   );
   return (
-    <div className="border-b border-gray-100 px-4 py-3">
-      <div className="mb-2 flex items-center gap-2">
-        <Wallet size={14} className="text-[#0a66c2]" />
-        <p className="text-sm font-semibold text-gray-800">{t("tinc.title")}</p>
+    <div className="border-b border-gray-100 px-3 py-2">
+      <div className="mb-1.5 flex items-center gap-2">
+        <Wallet size={13} className="text-[#0a66c2]" />
+        <p className="text-xs font-semibold text-gray-800">{t("tinc.title")}</p>
         <input type="month" value={period} max={thisMonth()} onChange={(e) => e.target.value && setPeriod(e.target.value)}
           className="ml-auto rounded-lg border border-gray-200 px-2 py-1 text-xs" />
       </div>
@@ -49,13 +49,13 @@ export function TaxIncomeSummary({ t, period, setPeriod, data }: {
             {card(t("tinc.outstanding"), `Rwf ${money(data.outstanding)}`, t("tinc.outstanding_hint"), data.outstanding > 0 ? "text-amber-700" : "text-slate-900")}
             {card(t("tinc.collected"), `${pct}%`, t("tinc.collected_hint"), pct >= 100 ? "text-[#057642]" : "text-slate-900")}
           </div>
-          <div className="mt-3 flex items-end gap-2 overflow-x-auto" aria-label={t("tinc.history")}>
+          <div className="mt-2 flex items-end gap-2 overflow-x-auto" aria-label={t("tinc.history")}>
             {data.history.map((h) => (
               <button key={h.period} onClick={() => setPeriod(h.period)} title={`${t("tinc.expected")}: ${money(h.expected)} · ${t("tinc.received")}: ${money(h.received)}`}
-                className={`flex min-w-[52px] flex-1 flex-col items-center gap-1 rounded-md px-1 pb-1 pt-1.5 ${h.period === period ? "bg-blue-50" : "hover:bg-slate-50"}`}>
-                <span className="flex h-14 items-end gap-0.5">
-                  <span className="w-2.5 rounded-t bg-slate-300" style={{ height: `${Math.max(2, (h.expected / top) * 56)}px` }} />
-                  <span className="w-2.5 rounded-t bg-[#057642]" style={{ height: `${Math.max(2, (h.received / top) * 56)}px` }} />
+                className={`flex min-w-[52px] flex-1 flex-col items-center gap-1 rounded-md px-1 py-0.5 ${h.period === period ? "bg-blue-50" : "hover:bg-slate-50"}`}>
+                <span className="flex h-8 items-end gap-0.5">
+                  <span className="w-2.5 rounded-t bg-slate-300" style={{ height: `${Math.max(2, (h.expected / top) * 32)}px` }} />
+                  <span className="w-2.5 rounded-t bg-[#057642]" style={{ height: `${Math.max(2, (h.received / top) * 32)}px` }} />
                 </span>
                 <span className="text-[10px] text-slate-500">{monthLabel(h.period)}</span>
               </button>

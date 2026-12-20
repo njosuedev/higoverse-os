@@ -589,7 +589,7 @@ function AdminPanel() {
   // ── Render ────────────────────────────────────────────────────────────────
   return (
     <div className="min-h-screen bg-slate-50">
-      <main className={`${tab === "clients" ? "max-w-[1560px]" : "max-w-6xl"} mx-auto px-3 sm:px-4 py-2.5 sm:py-3 space-y-3`}>
+      <main className={`${tab === "clients" ? "max-w-[1480px]" : "max-w-6xl"} mx-auto px-3 sm:px-4 py-2.5 sm:py-3 space-y-3`}>
         {editingUser && (
           <EditUserDialog user={editingUser} t={t} onClose={() => setEditingUser(null)}
             onSaved={(u) => { setUsers((p) => p.map((x) => x.id === u.id ? { ...x, ...u, last_active_at: x.last_active_at } : x)); setEditingUser(null); }} />
