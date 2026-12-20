@@ -667,7 +667,7 @@ select:-webkit-autofill {
    .hgv-stat-row become cards in the logo's blue, orange (.hgv-warn) for what
    needs attention, on Home only (html[data-cards]; also the car accountant's
    pages and the admin panel): elsewhere cards stay white; the boxes lose their border; tables have lines all around
-   and are centred (phones show each row as a block instead). */
+   and are aligned left (phones show each row as a block instead). */
 html[data-smart][data-cards] .hgv-stat-row { gap: 10px; }
 html[data-smart][data-cards] .hgv-stat-row-inset { padding: 10px; background: transparent; }
 html[data-smart][data-cards] .hgv-stat-row > :not(a),
@@ -726,9 +726,7 @@ html:not([data-cards]) .hgv-smart-card > span[aria-hidden] { background: var(--c
 
 @media (min-width: 640px) {
   :is(.hgv-grid, html[data-smart] .hgv-rows) table { border-collapse: collapse; }
-  :is(.hgv-grid, html[data-smart] .hgv-rows) table :is(th, td) { border: 1px solid var(--color-border); text-align: center; }
-  :is(.hgv-grid, html[data-smart] .hgv-rows) td > button { margin-inline: auto; }
-  :is(.hgv-grid, html[data-smart] .hgv-rows) td > .flex:not(.flex-col) { justify-content: center; }
+  :is(.hgv-grid, html[data-smart] .hgv-rows) table :is(th, td) { border: 1px solid var(--color-border); }
   :is(.hgv-grid, html[data-smart] .hgv-rows) th[data-primary] { min-width: 11rem; }
   /* The buttons of a wide table stay in view. */
   .hgv-grid-actions .overflow-x-auto > table tr > :is(th, td):last-child {
@@ -738,6 +736,13 @@ html:not([data-cards]) .hgv-smart-card > span[aria-hidden] { background: var(--c
   /* Without a column of buttons, the last heading isn't pinned. */
   .hgv-grid:not(.hgv-grid-actions) .overflow-x-auto > table thead tr > th:last-child:not(:empty) { position: static; box-shadow: none; }
 }
+
+/* Every table of the app: headings, text, figures and buttons start on the
+   left (the user's choice, 2026-12-20), whatever the page's own classes say. */
+html[data-smart] table :is(th, td) { text-align: left !important; }
+html[data-smart] table td > .flex:not(.flex-col),
+html[data-smart] table th > .flex:not(.flex-col) { justify-content: flex-start !important; }
+html[data-smart] table :is(th, td) > :is(button, .ml-auto, .mx-auto) { margin-left: 0 !important; margin-right: 0 !important; }
 
 /* ── NO ZOOM ON TAP (iPhone) ────────────────────────────────────
    iOS Safari zooms the whole page into any field whose text is under
