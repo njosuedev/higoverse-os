@@ -1,4 +1,6 @@
 from decimal import Decimal
+from typing import Literal
+
 from pydantic import BaseModel, Field
 
 
@@ -10,6 +12,14 @@ class SaleCreate(BaseModel):
     notes: str | None = None
     payment_method: str | None = "cash"
     amount_paid: Decimal | None = None
+
+
+class SaleRefund(BaseModel):
+    quantity: int | None = Field(None, gt=0)   # default: all that isn't refunded yet
+    reason: Literal["returned", "damaged", "wrong_item", "mistake", "other"]
+    note: str | None = Field(None, max_length=500)
+    # How the money was given back (default: as it was paid).
+    payment_method: Literal["cash", "mtn", "airtel", "bank", "card"] | None = None
 
 
 class SaleUpdate(BaseModel):

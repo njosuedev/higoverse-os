@@ -83,10 +83,11 @@ Future<void> uploadExpenseProof(Session s, String id, List<ProofFile> files) =>
     s.api.upload('${Svc.expenses}/expenses/$id/proof', files);
 
 /// Shows the proof attached to expense [id]: photos full screen (pinch to
-/// zoom); a PDF is named, to open on the website.
-Future<void> showExpenseProof(BuildContext context, String id) async {
+/// zoom); a PDF is named, to open on the website. [kind] 'incomes': the
+/// receipts of an income.
+Future<void> showExpenseProof(BuildContext context, String id, {String kind = 'expenses'}) async {
   final t = T.of(context);
-  final res = await SessionScope.of(context).api.get('${Svc.expenses}/expenses/$id/proof');
+  final res = await SessionScope.of(context).api.get('${Svc.expenses}/$kind/$id/proof');
   final data = res is Map ? res['data'] : null;
   final files = [
     for (final f in (data is Map && data['files'] is List ? data['files'] as List : const []))
@@ -97,7 +98,7 @@ Future<void> showExpenseProof(BuildContext context, String id) async {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(t('exp.no_proof'))));
     return;
   }
-  ActivityLog.instance.page('/expenses/proof');
+  ActivityLog.instance.page('/$kind/proof');
   await Navigator.of(context).push(MaterialPageRoute<void>(
     builder: (page) => Scaffold(
       backgroundColor: Colors.black,

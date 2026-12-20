@@ -1,5 +1,5 @@
 import uuid
-from sqlalchemy import Column, String, Integer, Numeric, DateTime, Text
+from sqlalchemy import JSON, Column, String, Integer, Numeric, DateTime, Text
 from sqlalchemy.sql import func
 from app.db.database import Base
 
@@ -23,4 +23,12 @@ class Sale(Base):
     notes = Column(Text, nullable=True)
     payment_method = Column(String(20), nullable=True)
     amount_paid = Column(Numeric(12, 2), nullable=True)
+    # Refunds (core/refunds.py): a sale is never deleted. A refund is a row of
+    # its own, with negative amounts, pointing at the sale it gives back.
+    refund_of = Column(String, index=True, nullable=True)
+    refund_reason = Column(String(20), nullable=True)
+    refunded_by = Column(String(150), nullable=True)
+    released = Column(JSON, nullable=True)       # the car's reservation and deposits the refund took off
+    refunded_quantity = Column(Integer, nullable=False, default=0, server_default="0")  # on the sale: given back so far
+
     created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)

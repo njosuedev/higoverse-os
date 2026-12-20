@@ -15,9 +15,12 @@ import 'activity_screen.dart';
 import 'attendance_screen.dart';
 import 'business_profile_screen.dart';
 import 'expenses_screen.dart';
+import 'income_screen.dart';
+import 'ledger_screen.dart';
 import 'partners_screen.dart';
 import 'payroll_screen.dart';
 import 'purchases_screen.dart';
+import 'rentals_screen.dart';
 import 'reports_screen.dart';
 import 'settings_screen.dart';
 import 'team_screen.dart';
@@ -138,6 +141,14 @@ class MoreScreen extends StatelessWidget {
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () => openExpenses(context),
               ),
+              const Divider(indent: 16, endIndent: 16),
+              ListTile(
+                leading: const Icon(Icons.trending_up),
+                title: Text(t('income.title')),
+                subtitle: Text(t('income.menu_sub')),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => openIncome(context),
+              ),
               // Same roles as Expenses (expense-service PAYROLL_ROLES).
               const Divider(indent: 16, endIndent: 16),
               ListTile(
@@ -182,6 +193,26 @@ class MoreScreen extends StatelessWidget {
               trailing: const Icon(Icons.chevron_right),
               onTap: () => openPartners(context),
             ),
+            if (s.canUseRentals) ...[
+              const Divider(indent: 16, endIndent: 16),
+              ListTile(
+                leading: const Icon(Icons.car_rental_outlined),
+                title: Text(t('rental.title')),
+                subtitle: Text(t('rental.menu_sub')),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => openRentals(context),
+              ),
+            ],
+            if (s.canUseLedger) ...[
+              const Divider(indent: 16, endIndent: 16),
+              ListTile(
+                leading: const Icon(Icons.menu_book_outlined),
+                title: Text(t('ledger.title')),
+                subtitle: Text(t('ledger.menu_sub')),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => openLedger(context),
+              ),
+            ],
             if (s.canSeeFinancials) ...[
               const Divider(indent: 16, endIndent: 16),
               ListTile(

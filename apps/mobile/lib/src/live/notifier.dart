@@ -154,7 +154,7 @@ class AppNotifier {
 
   /// Which "chat" an entry belongs to: its id, title and notification id.
   static (String, String, int) _thread(T t, ActivityKind k) => switch (k) {
-        ActivityKind.sale || ActivityKind.saleDeleted => ('sales', t('nav.sales'), 101),
+        ActivityKind.sale || ActivityKind.saleDeleted || ActivityKind.saleRefunded => ('sales', t('nav.sales'), 101),
         ActivityKind.fineRecorded || ActivityKind.transferPending => ('vehicles', t('story.section'), 102),
         ActivityKind.expense || ActivityKind.debtNew || ActivityKind.debtPayment || ActivityKind.debtPaid => ('money', t('debts.title'), 104),
         _ => ('stock', t('dash.stock_alerts'), 103),

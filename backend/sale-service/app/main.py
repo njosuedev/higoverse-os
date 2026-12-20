@@ -67,6 +67,17 @@ def on_startup():
     if not engine:
         return
     try:
+        # Sales' refund columns first, saved on their own: every sale query reads them.
+        with engine.connect() as conn:
+            if conn.execute(text("SELECT to_regclass('sales')")).scalar():
+                for col, kind in (("refund_of", "VARCHAR"), ("refund_reason", "VARCHAR(20)"), ("refunded_by", "VARCHAR(150)"),
+                                  ("released", "JSON"), ("refunded_quantity", "INTEGER NOT NULL DEFAULT 0")):
+                    conn.execute(text(f"ALTER TABLE sales ADD COLUMN IF NOT EXISTS {col} {kind}"))
+                conn.execute(text("CREATE INDEX IF NOT EXISTS ix_sales_refund_of ON sales (refund_of)"))
+                conn.commit()
+    except Exception:
+        traceback.print_exc()
+    try:
         Base.metadata.create_all(bind=engine)
         with engine.connect() as conn:
             conn.execute(text(

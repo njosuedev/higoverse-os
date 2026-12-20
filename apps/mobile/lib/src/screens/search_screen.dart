@@ -19,6 +19,7 @@ import '../config.dart';
 import '../format.dart';
 import '../i18n.dart';
 import '../rentals.dart';
+import '../refund.dart';
 import '../session.dart';
 import '../sheets.dart';
 import '../theme.dart';
@@ -531,7 +532,7 @@ class _SaleResult extends StatelessWidget {
       },
       leading: IconAvatar(icon: Icons.receipt_long_rounded, color: c.success, size: 50),
       title: Highlighted('${sale['product_name'] ?? t('sale.default')}', query),
-      subtitle: Text('${sale['quantity'] ?? 1} × ${groupDigits(sale['unit_price'] as num? ?? 0)} · ${payLabel(t, sale['payment_method'] as String?)}',
+      subtitle: Text('${refundPrefix(t, sale)}${sale['quantity'] ?? 1} × ${groupDigits(sale['unit_price'] as num? ?? 0)} · ${payLabel(t, sale['payment_method'] as String?)}',
           maxLines: 1, overflow: TextOverflow.ellipsis),
       trailing: when == null ? null : (daysAgo(when) == 0 ? t.ago(when) : t.date(when)),
       trailingSub: money(sale['total_amount'] as num? ?? 0, s.currency),

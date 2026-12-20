@@ -51,6 +51,27 @@ def update_product_stock(product_id: str, new_quantity: int, product: dict, toke
         return False
 
 
+def restock(product_id: str, quantity: int, attributes: str | None, token: str) -> bool:
+    """Refunded goods go back into stock; `attributes`, when given, replaces
+    the car's details (its buyer's reservation taken off) in the same change."""
+    body: dict = {"quantity": max(0, quantity)}
+    if attributes is not None:
+        body["attributes"] = attributes
+    try:
+        res = requests.put(
+            f"{settings.PRODUCT_SERVICE_URL}/products/{product_id}",
+            json=body,
+            headers={**_internal_headers(token), "Content-Type": "application/json"},
+            timeout=10,
+        )
+        if not res.ok:
+            logger.warning("product-service PUT /products/%s returned %s: %s", product_id, res.status_code, res.text)
+        return res.ok
+    except Exception as e:
+        logger.error("Failed to restock product %s: %s", product_id, e)
+        return False
+
+
 def update_product_attributes(product_id: str, attributes: str | None, token: str) -> bool:
     """Saves a car's details (its `attributes` JSON text), e.g. to book it
     for a proforma's customer. Only the attributes are sent."""

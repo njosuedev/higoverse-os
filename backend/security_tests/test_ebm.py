@@ -194,7 +194,12 @@ def test_issue_sign_and_lock(client):
     # A second refund returns the first.
     assert ref["refund_recipient"] == "Jean Test" and ref["refund_note"]
     assert client.post(f"/ebm/invoices/{inv['id']}/refund", headers=OWNER, json=REFUND).json()["data"]["id"] == ref["id"]
-    assert client.delete(f"/sales/{b}", headers=OWNER).status_code == 200
+    # The sales are refunded with it: nothing is left to delete, refund or sign.
+    assert client.delete(f"/sales/{b}", headers=OWNER).status_code == 409
+    assert client.get(f"/sales/{b}", headers=OWNER).json()["data"]["refunded_quantity"] == 1
+    assert client.post(f"/sales/{b}/refund", headers=OWNER, json={"reason": "returned"}).status_code == 409
+    assert client.post("/ebm/invoices", headers=OWNER, json={"sale_ids": [b]}).status_code == 409
+    assert b not in client.get("/ebm/unsigned", headers=OWNER).text
 
 
 def test_unreachable_vsdc_keeps_the_number_and_retries(client):

@@ -12,6 +12,7 @@ import 'expense_proof.dart';
 import 'format.dart';
 import 'i18n.dart';
 import 'live/scoped_route.dart';
+import 'money_entry.dart';
 import 'reservation.dart';
 import 'screens/partners_screen.dart';
 import 'screens/purchases_screen.dart';
@@ -1248,7 +1249,9 @@ class ExpenseFormScreen extends StatefulWidget {
 
 class _ExpenseFormScreenState extends State<ExpenseFormScreen> {
   final _form = GlobalKey<FormState>();
-  final _title = TextEditingController(), _amount = TextEditingController(), _notes = TextEditingController();
+  final _title = TextEditingController(), _notes = TextEditingController();
+  late final _money = MoneyEntry(widget.expense);
+  late String _scope = widget.expense?['scope'] == 'abroad' ? 'abroad' : 'rwanda';
   final _bank = TextEditingController(), _account = TextEditingController(), _phone = TextEditingController();
   String _category = 'other';
   String? _method;
@@ -1265,8 +1268,6 @@ class _ExpenseFormScreenState extends State<ExpenseFormScreen> {
     if (e == null) return;
     String text(Object? v) => v == null ? '' : '$v';
     _title.text = text(e['title']);
-    final amount = e['amount'] is num ? e['amount'] as num : num.tryParse(text(e['amount'])) ?? 0;
-    _amount.text = amount == amount.roundToDouble() ? '${amount.round()}' : '$amount';
     _notes.text = text(e['notes']);
     _bank.text = text(e['bank_name']);
     _account.text = text(e['bank_account']);
@@ -1279,9 +1280,10 @@ class _ExpenseFormScreenState extends State<ExpenseFormScreen> {
 
   @override
   void dispose() {
-    for (final c in [_title, _amount, _notes, _bank, _account, _phone]) {
+    for (final c in [_title, _notes, _bank, _account, _phone]) {
       c.dispose();
     }
+    _money.dispose();
     super.dispose();
   }
 
@@ -1308,7 +1310,8 @@ class _ExpenseFormScreenState extends State<ExpenseFormScreen> {
         final res = await s.api.post('${Svc.expenses}/expenses', {
           'title': _title.text.trim(),
           'category': _category,
-          'amount': parseAmount(_amount.text),
+          ..._money.payload(),
+          if (s.isCar) 'scope': _scope,
           if (opt(_notes) != null) 'notes': opt(_notes),
           'expense_date': '${ymd(_date)}T00:00:00',
           'payment_method': _method,
@@ -1332,7 +1335,8 @@ class _ExpenseFormScreenState extends State<ExpenseFormScreen> {
         await s.api.put('${Svc.expenses}/expenses/${editing['id']}', {
           'title': _title.text.trim(),
           'category': _category,
-          'amount': parseAmount(_amount.text),
+          ..._money.payload(),
+          if (s.isCar) 'scope': _scope,
           'notes': opt(_notes),
           'expense_date': '${ymd(_date)}T00:00:00',
           'payment_method': _method,
@@ -1363,10 +1367,8 @@ class _ExpenseFormScreenState extends State<ExpenseFormScreen> {
       onSave: _save,
       children: [
         LabeledField(t('form.expense_title'), textField(_title, hint: t('form.expense_title_hint'), validator: (v) => (v ?? '').trim().isEmpty ? t('form.need_title') : null)),
-        LabeledField(
-          t('form.amount'),
-          moneyField(_amount, suffix: s.currency, validator: (v) => (parseAmount(v ?? '') ?? 0) <= 0 ? t('form.need_amount') : null),
-        ),
+        MoneyEntryField(_money),
+        if (s.isCar) ScopeField(label: t('scope.where_spent'), value: _scope, onChanged: (v) => setState(() => _scope = v)),
         LabeledField(
           t('detail.category'),
           Choices<String>(

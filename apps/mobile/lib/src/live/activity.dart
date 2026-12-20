@@ -13,6 +13,7 @@ import 'live.dart';
 enum ActivityKind {
   sale,
   saleDeleted,
+  saleRefunded,
   lowStock,
   fineRecorded,
   transferPending,
@@ -29,6 +30,7 @@ enum ActivityKind {
   String get key => switch (this) {
         sale => 'act.sale',
         saleDeleted => 'act.sale_deleted',
+        saleRefunded => 'act.sale_refunded',
         lowStock => 'act.low_stock',
         fineRecorded => 'act.fine_recorded',
         transferPending => 'act.transfer_pending',
@@ -45,7 +47,7 @@ enum ActivityKind {
 
   /// The Activity screen's filters.
   String get filter => switch (this) {
-        sale || saleDeleted => 'sales',
+        sale || saleDeleted || saleRefunded => 'sales',
         lowStock || outOfStock || restocked || productNew || carsStocked || purchase || fineRecorded || transferPending => 'stock',
         debtNew || debtPayment || debtPaid => 'debts',
         expense => 'money',
@@ -143,9 +145,10 @@ class ActivityFeed extends ChangeNotifier {
         final s = Map<String, dynamic>.from(raw);
         if (known.contains(s['id'])) continue;
         items.add(ActivityItem(
-          kind: ActivityKind.sale,
+          kind: _kindOf(s),
           at: parseTimestamp(s['created_at']) ?? DateTime.now(),
-          args: {'qty': s['quantity'] ?? 1, 'name': s['product_name'] ?? '', 'amount': s['total_amount']},
+          by: s['refunded_by'] as String?,
+          args: _argsOf(s),
           data: s,
           read: seen == null || !(parseTimestamp(s['created_at']) ?? DateTime.now()).isAfter(seen),
         ));
@@ -153,6 +156,13 @@ class ActivityFeed extends ChangeNotifier {
       items.sort((a, b) => b.at.compareTo(a.at));
       notifyListeners();
     } catch (_) {/* the live entries still come */}
+  }
+
+  /// A listed sale's entry: a refund is listed as a sale with negative amounts.
+  static ActivityKind _kindOf(Map<String, dynamic> s) => s['refund_of'] == null ? ActivityKind.sale : ActivityKind.saleRefunded;
+  static Map<String, Object?> _argsOf(Map<String, dynamic> s) {
+    num? abs(Object? v) => v is num ? v.abs() : null;
+    return {'qty': abs(s['quantity']) ?? 1, 'name': s['product_name'] ?? '', 'amount': abs(s['total_amount'])};
   }
 
   /// Back after a drop (the phone slept, the network went): sales made
@@ -171,9 +181,10 @@ class ActivityFeed extends ChangeNotifier {
         final at = parseTimestamp(s['created_at']);
         if (known.contains(s['id']) || at == null || !at.isAfter(since)) continue;
         missed.add(ActivityItem(
-          kind: ActivityKind.sale,
+          kind: _kindOf(s),
           at: at,
-          args: {'qty': s['quantity'] ?? 1, 'name': s['product_name'] ?? '', 'amount': s['total_amount']},
+          by: s['refunded_by'] as String?,
+          args: _argsOf(s),
           data: s,
         ));
       }
@@ -222,6 +233,8 @@ class ActivityFeed extends ChangeNotifier {
     switch (e.type) {
       case 'sale.created':
         return make(ActivityKind.sale, {'qty': d['quantity'] ?? 1, 'name': d['product_name'] ?? '', 'amount': d['total_amount']});
+      case 'sale.refunded':
+        return make(ActivityKind.saleRefunded, {'qty': d['quantity'] ?? 1, 'name': d['product_name'] ?? '', 'amount': d['total_amount']});
       case 'sale.deleted':
         return make(ActivityKind.saleDeleted, {'name': d['product_name'] ?? ''});
       case 'product.created':

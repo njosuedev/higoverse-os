@@ -14,6 +14,8 @@ its credits):
                                 Dr Cash/Bank/MoMo (paid at the sale)
                                 Dr 1100 Accounts receivable (still owed)
                                                                Cr 4000 Vehicle sales
+  Refund of a sale              Dr 4000                        Cr Cash (given back)
+                                                               Cr 1100 (no longer owed)
   Payment on a debt             Dr Cash                        Cr 1100
   Debt typed in by hand         Dr 1100                        Cr 3000 Opening balance equity
   Rental deposit (kosiyo)       Dr Cash/Bank/MoMo              Cr 2100 Rental deposits held
@@ -140,13 +142,28 @@ def ledger_lines(
     warnings: list[str] = []
 
     proformas = db.query(Proforma).filter(Proforma.shop_id == shop).all()
-    sales = db.query(Sale).filter(Sale.shop_id == shop).order_by(Sale.created_at, Sale.id).all()
+    rows = db.query(Sale).filter(Sale.shop_id == shop).order_by(Sale.created_at, Sale.id).all()
+    sales = [s for s in rows if not s.refund_of]
+    refunds = [s for s in rows if s.refund_of]
     debts = db.query(Debt).filter(Debt.shop_id == shop).all()
     rentals = db.query(CarRental).filter(CarRental.shop_id == shop).all()
     cars = get_car_deposits(token)
     if cars is None:
         cars = []
         warnings.append("vehicles_unreachable")
+
+    # A refunded car is back in stock without its old buyer's deposits: the
+    # refund keeps them, so the days they were paid stay as they were.
+    for r in refunds:
+        if r.released:
+            cars.append({**r.released, "product_id": f"refunded:{r.refund_of}", "name": r.product_name})
+    kept = {r.refund_of for r in refunds if r.released}
+
+    def car_key(s: Sale) -> str:
+        """Whose deposits a sale uses up: the car's, unless it was refunded."""
+        if s.id in kept:
+            return f"refunded:{s.id}"
+        return "" if s.refunded_quantity else s.product_id
 
     # ── Deposits received (Dr money, Cr 2000) ────────────────────────────
     deposits_on_car: dict[str, float] = defaultdict(float)
@@ -200,10 +217,11 @@ def ledger_lines(
         if p:
             groups[p.id].append(s)
         else:
-            applied[s.id] = min(deposits_on_car.get(s.product_id, 0.0), paid_of(s))
-            deposits_on_car[s.product_id] = max(deposits_on_car.get(s.product_id, 0.0) - applied[s.id], 0.0)
+            key = car_key(s)
+            applied[s.id] = min(deposits_on_car.get(key, 0.0), paid_of(s))
+            deposits_on_car[key] = max(deposits_on_car.get(key, 0.0) - applied[s.id], 0.0)
     for pid, group in groups.items():
-        pool = deposits_on_proforma.get(pid, 0.0) + sum(deposits_on_car.pop(s.product_id, 0.0) for s in group)
+        pool = deposits_on_proforma.get(pid, 0.0) + sum(deposits_on_car.pop(car_key(s), 0.0) for s in group)
         for s in group:
             applied[s.id] = min(pool, paid_of(s))
             pool -= applied[s.id]
@@ -214,12 +232,26 @@ def ledger_lines(
         p = proforma_of_sale.get(s.id)
         total, paid = _num(s.total_amount), paid_of(s)
         used = applied.get(s.id, 0.0)
-        name = (p.customer if p else "") or buyer_of_car.get(s.product_id) or (
+        name = (p.customer if p else "") or buyer_of_car.get(car_key(s)) or (
             debt_of_sale[s.id].debtor_name if s.id in debt_of_sale else "")
         memo = (s.product_name or "Vehicle") + (f" x{s.quantity}" if (s.quantity or 1) != 1 else "")
         book.post(f"sale:{s.id}", day_of(s.created_at), "sale", p.invoice_no if p else s.id[:8].upper(), name, memo,
                   [(CUSTOMER_DEPOSITS, used, 0), (money_account(s.payment_method), paid - used, 0),
                    (RECEIVABLE, total - paid, 0), (VEHICLE_SALES, 0, total)],
+                  p.currency if p else "")
+
+    # ── Refunds (Dr 4000, Cr the money given back, Cr 1100 no longer owed) ─
+    given_back: dict[str, float] = defaultdict(float)
+    for r in refunds:
+        orig = sales_by_id.get(r.refund_of)
+        p = proforma_of_sale.get(r.refund_of)
+        value, back = -_num(r.total_amount), -_num(r.amount_paid)
+        given_back[r.refund_of] += back
+        name = (p.customer if p else "") or (buyer_of_car.get(car_key(orig)) if orig else "") or (
+            debt_of_sale[r.refund_of].debtor_name if r.refund_of in debt_of_sale else "")
+        book.post(f"refund:{r.id}", day_of(r.created_at), "refund", p.invoice_no if p else r.refund_of[:8].upper(), name,
+                  f"Refund: {r.product_name or 'Vehicle'}",
+                  [(VEHICLE_SALES, value, 0), (money_account(r.payment_method), 0, back), (RECEIVABLE, 0, value - back)],
                   p.currency if p else "")
 
     # ── Debts: payments received (Dr Cash, Cr 1100) ──────────────────────
@@ -230,7 +262,9 @@ def ledger_lines(
         sale = sales_by_id.get(d.sale_id or "")
         if sale:
             p = proforma_of_sale.get(sale.id)
-            at_sale = sum(paid_of(s) for s in groups[p.id]) if p else paid_of(sale)
+            on_debt = groups[p.id] if p else [sale]
+            # Refunds gave part of what was paid back (posted above).
+            at_sale = sum(paid_of(s) - given_back[s.id] for s in on_debt)
         else:
             # Typed in by hand (or its sale is gone): what is owed comes into
             # the books on the day the debt was recorded.

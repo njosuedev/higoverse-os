@@ -22,6 +22,10 @@ export interface SaleRow {
   total_amount: number; profit?: number; notes?: string;
   payment_method?: string; amount_paid?: number;
   created_at?: string;
+  /** A refund (negative amounts): the sale it gives back, why, and by whom. */
+  refund_of?: string | null; refund_reason?: string | null; refunded_by?: string | null;
+  /** On a sale: how many were refunded so far. */
+  refunded_quantity?: number;
 }
 
 export interface Checkout {
@@ -41,7 +45,7 @@ export interface Checkout {
 }
 
 /** The server's own words in "Sale API error: 400 {"detail": …}". */
-function reason(e: unknown): string {
+export function apiReason(e: unknown): string {
   const m = e instanceof Error ? e.message : "";
   try { const d = JSON.parse(m.slice(m.indexOf("{"))).detail; if (typeof d === "string") return d; } catch { /* not JSON */ }
   return m;
@@ -90,7 +94,7 @@ export async function recordCheckout(c: Checkout, t: T): Promise<{ created: Sale
         if (c.isCar && linePaid[i] < total) owing.push({ sale: res.data, total, paid: linePaid[i] });
       }
     } catch (e) {
-      errors.push(reason(e) || t("common.unknown_error"));
+      errors.push(apiReason(e) || t("common.unknown_error"));
     }
   }
 
@@ -135,7 +139,8 @@ export async function printSaleReceipt({ sales, customerName, isCar, shop, shopN
   const first = sales[0];
   const when = first?.created_at ? new Date(first.created_at) : new Date();
   const pm = first?.payment_method;
-  const { paid, change, left } = receiptMoney(sales, isCar);
+  const refund = first?.refund_of ? first : null;
+  const { paid, change, left } = refund ? { paid: 0, change: 0, left: 0 } : receiptMoney(sales, isCar);
 
   // Escaped, on this device's paper, with what Settings → Printing shows.
   const data: ReceiptData = {
@@ -145,7 +150,11 @@ export async function printSaleReceipt({ sales, customerName, isCar, shop, shopN
     date: when.toLocaleString([], { dateStyle: "medium", timeStyle: "short" }),
     customer: customerName || null, currency,
     lines: sales.map((s) => ({ name: s.product_name || "", quantity: s.quantity, unitPrice: s.unit_price ?? 0, total: s.total_amount ?? 0 })),
-    payment: pm ? t(`sales.pm_${pm}`) : null, paid, change, left, onCredit: pm === "debt",
+    payment: pm ? t(`sales.pm_${pm}`) : null, paid, change, left, onCredit: pm === "debt" && !refund,
+    refund: refund ? {
+      receiptNo: refund.refund_of!.slice(0, 8).toUpperCase(), moneyBack: -(refund.amount_paid ?? 0),
+      why: refund.refund_reason ? t(`refund.r_${refund.refund_reason}`) : "",
+    } : null,
   };
   // RRA EBM: RRA's lines, taxes and SDC block. Any later print is a COPY
   // (CIS spec §7.18), counted on the X/Z reports.

@@ -18,6 +18,7 @@ import {
 import { listProformas } from "@/lib/proforma-api";
 import { useAuth } from "@/lib/auth-context";
 import { PAYROLL_ROLES } from "@/lib/payroll-api";
+import { refundBadge } from "@/lib/refund";
 import { useLanguage } from "@/lib/language-context";
 import { useCanSeeFinancials, useCanUseExpenses } from "@/lib/permissions";
 import { itemRequest } from "@/lib/product-api";
@@ -153,9 +154,9 @@ export default function GlobalSearch() {
           key: `i-${p.id}`, group: isCar ? "search.vehicles" : "search.products", title: p.name,
           sub: t("search.in_stock").replace("{n}", String(p.quantity)), icon: isCar ? Car : Package, href: `/items?open=${p.id}`,
         }));
-        const sl = ((sales?.data?.items ?? []) as { id: string; product_name?: string; quantity: number; created_at?: string }[]).map((s) => ({
+        const sl = ((sales?.data?.items ?? []) as { id: string; product_name?: string; quantity: number; created_at?: string; refund_of?: string | null; refunded_quantity?: number }[]).map((s) => ({
           key: `s-${s.id}`, group: "search.sales", title: s.product_name || t("nav.sales"),
-          sub: `${s.quantity} · ${s.created_at ? new Date(s.created_at).toLocaleDateString() : ""}`, icon: ShoppingCart, href: "/sales",
+          sub: `${refundBadge(s, t) ? `${refundBadge(s, t)} · ` : ""}${s.quantity} · ${s.created_at ? new Date(s.created_at).toLocaleDateString() : ""}`, icon: ShoppingCart, href: "/sales",
         }));
         const cu = (customers.current ?? []).filter((c) => `${c.name} ${c.phone ?? ""}`.toLowerCase().includes(needle)).slice(0, 5).map((c) => ({
           key: `c-${c.id}`, group: "search.customers", title: c.name, sub: c.phone, icon: Users, href: "/partners",

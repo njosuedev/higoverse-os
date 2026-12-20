@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import {
-  Bell, BellOff, BellRing, Car, CheckCheck, FileText, Package, Receipt, ShoppingCart, Trash2, TriangleAlert, Wallet, Clock, Volume2, VolumeX,
+  Bell, BellOff, BellRing, Car, CheckCheck, FileText, Package, Receipt, ShoppingCart, Trash2, TriangleAlert, Undo2, Wallet, Clock, Volume2, VolumeX,
 } from "lucide-react";
 import { useLanguage } from "@/lib/language-context";
 import { useAuth } from "@/lib/auth-context";
@@ -16,6 +16,7 @@ import {
 const ICON: Record<NotifKind, { icon: typeof Bell; tone: string }> = {
   sale: { icon: ShoppingCart, tone: "bg-emerald-50 text-emerald-700" },
   sale_deleted: { icon: Trash2, tone: "bg-slate-100 text-slate-600" },
+  sale_refunded: { icon: Undo2, tone: "bg-red-50 text-red-700" },
   car_added: { icon: Car, tone: "bg-blue-50 text-blue-700" },
   cars_stocked: { icon: Car, tone: "bg-blue-50 text-blue-700" },
   product_new: { icon: Package, tone: "bg-blue-50 text-blue-700" },
@@ -37,7 +38,7 @@ const ICON: Record<NotifKind, { icon: typeof Bell; tone: string }> = {
 
 // The app's filters (activity_screen.dart): what each kind of event is about.
 const SECTION: Record<NotifKind, "sales" | "stock" | "debts" | "money"> = {
-  sale: "sales", sale_deleted: "sales", proforma_new: "sales", proforma_approved: "sales", proforma_sold: "sales", proforma_deposit: "sales",
+  sale: "sales", sale_deleted: "sales", sale_refunded: "sales", proforma_new: "sales", proforma_approved: "sales", proforma_sold: "sales", proforma_deposit: "sales",
   car_added: "stock", cars_stocked: "stock", product_new: "stock", fine: "stock", pending: "stock",
   low_stock: "stock", out_of_stock: "stock", restocked: "stock", purchase: "stock",
   debt_new: "debts", debt_payment: "debts", debt_paid: "debts",

@@ -124,6 +124,13 @@ class Session extends ChangeNotifier implements TokenSource {
   /// manager and the accountant (expense-service's EXPENSE_ROLES).
   bool get canUseExpenses => const {'owner', 'admin', 'manager', 'accountant'}.contains(user?.role);
 
+  /// A car company's General Ledger: its owner and admins (require_ledger
+  /// in sale-service and expense-service).
+  bool get canUseLedger => isCar && const {'owner', 'admin'}.contains(user?.role);
+
+  /// Car rentals: whoever works with the cars; the accountant only keeps the books.
+  bool get canUseRentals => isCar && user?.role != 'accountant';
+
   static const _kAccess = 'hgv_access', _kRefresh = 'hgv_refresh', _kUser = 'hgv_user', _kLayout = 'hgv_layout';
 
   /// Picks up a session saved on this phone. Returns false when there is none

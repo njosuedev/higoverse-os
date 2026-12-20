@@ -8,7 +8,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { CloudOff, Receipt, TrendingUp } from "lucide-react";
+import { CloudOff, Receipt, Undo2, TrendingUp } from "lucide-react";
 import { useLanguage } from "@/lib/language-context";
 import { useShopSettings } from "@/lib/shop-settings-context";
 import { useCanSeeFinancials, useShowsProfit } from "@/lib/permissions";
@@ -19,6 +19,10 @@ import {
   Bone, Chip, EmptyState, Fab, IconAvatar, InfoRow, ListSkeleton, Segmented, Sheet,
   daysAgo, groupDigits, hhmm, lastDays, money, num, parseTimestamp, shortDate, useEndOfList, weekdayShort,
 } from "./kit";
+import RefundDialog from "@/app/components/sales/RefundDialog";
+import type { SaleRow } from "@/lib/checkout";
+import { leftToRefund, REFUND_ROLES, refundBadge } from "@/lib/refund";
+import { useAuth } from "@/lib/auth-context";
 import Spinner from "@/app/components/ui/Spinner";
 
 type Row = Record<string, unknown>;
@@ -43,6 +47,7 @@ export default function MobileSales({ proforma: startProforma = false }: { profo
   const [error, setError] = useState(false);
   const [summary, setSummary] = useState<Row | null>(null);
   const [open, setOpen] = useState<Row | null>(null);
+  const [refund, setRefund] = useState<SaleRow | null>(null);
   const gen = useRef(0);
 
   const loadPage = useCallback(async (p: number, g: number, d: number) => {
@@ -128,10 +133,11 @@ export default function MobileSales({ proforma: startProforma = false }: { profo
                     <div className="min-w-0 flex-1">
                       <p className="truncate font-bold text-text">{String(r.product_name ?? t("sale.default"))}</p>
                       <p className="truncate text-[14px] text-text-muted">
+                        {refundBadge(r as unknown as SaleRow, t) && <span className="font-bold text-accent">{refundBadge(r as unknown as SaleRow, t)} · </span>}
                         {num(r.quantity) || 1} × {groupDigits(num(r.unit_price))} · {payLabel(t, r.payment_method)} · {when ? hhmm(when) : ""}
                       </p>
                     </div>
-                    <span className="shrink-0 font-extrabold text-text">{money(num(r.total_amount), currency)}</span>
+                    <span className={`shrink-0 font-extrabold ${r.refund_of ? "text-accent" : "text-text"}`}>{money(num(r.total_amount), currency)}</span>
                   </button>
                 </div>
               );
@@ -145,7 +151,10 @@ export default function MobileSales({ proforma: startProforma = false }: { profo
 
       {/* The Proforma list has its own "New proforma" button. */}
       {!proforma && <Fab href={full("/sales", { new: 1 })} label={t("form.new_sale")} />}
-      <SaleSheet sale={open} onClose={() => setOpen(null)} />
+      <SaleSheet sale={open} onClose={() => setOpen(null)} onRefund={(s) => { setOpen(null); setRefund(s); }} />
+      {refund && (
+        <RefundDialog sale={refund} currency={currency} onClose={() => setRefund(null)} onDone={() => { setRefund(null); reload(days); }} />
+      )}
     </main>
   );
 }
@@ -163,11 +172,15 @@ function Figure({ label, icon, value }: { label: string; icon: React.ReactNode; 
 }
 
 /** One sale: amount, what, how it was paid, and (when allowed) its profit. */
-function SaleSheet({ sale, onClose }: { sale: Row | null; onClose: () => void }) {
+function SaleSheet({ sale, onClose, onRefund }: { sale: Row | null; onClose: () => void; onRefund: (s: SaleRow) => void }) {
+  const { user } = useAuth();
+  const mayRefund = REFUND_ROLES.has(user?.role ?? "");
   const { t, lang } = useLanguage();
   const { currency } = useShopSettings();
   const prof = useShowsProfit();
   if (!sale) return <Sheet open={false} onClose={onClose}>{null}</Sheet>;
+  const row = sale as unknown as SaleRow;
+  const badge = refundBadge(row, t);
   const totalV = num(sale.total_amount);
   const paid = sale.amount_paid == null ? null : num(sale.amount_paid);
   const when = parseTimestamp(sale.created_at);
@@ -178,6 +191,7 @@ function SaleSheet({ sale, onClose }: { sale: Row | null; onClose: () => void })
         <div className="min-w-0">
           <p className="truncate text-[20px] font-extrabold tracking-[-0.3px] text-text">{String(sale.product_name ?? t("sale.default"))}</p>
           {when && <p className="font-medium text-text-faint">{shortDate(lang, when)}, {hhmm(when)}</p>}
+          {badge && <p className="text-[13px] font-bold text-accent">{badge}</p>}
         </div>
       </div>
       <div className="mt-[18px] rounded-[14px] bg-paper px-4 py-4 text-center">
@@ -188,7 +202,10 @@ function SaleSheet({ sale, onClose }: { sale: Row | null; onClose: () => void })
         <InfoRow label={t("sale.quantity")} value={groupDigits(num(sale.quantity))} />
         <InfoRow label={t("sale.unit_price")} value={money(num(sale.unit_price), currency)} />
         <InfoRow label={t("sale.payment")} value={payLabel(t, sale.payment_method)} />
-        {paid != null && paid < totalV && (<>
+        {row.refund_of ? (<>
+          <InfoRow label={t("refund.money_back")} value={money(-(paid ?? 0), currency)} strong />
+          {row.refund_reason && <InfoRow label={t("refund.reason")} value={t(`refund.r_${row.refund_reason}`)} />}
+        </>) : paid != null && paid < totalV && !row.refunded_quantity && (<>
           <InfoRow label={t("sale.paid")} value={money(paid, currency)} />
           <InfoRow label={t("sale.balance")} value={money(totalV - paid, currency)} color="var(--color-warning)" strong />
         </>)}
@@ -202,8 +219,14 @@ function SaleSheet({ sale, onClose }: { sale: Row | null; onClose: () => void })
           <p className="mt-1 text-text">{String(sale.notes)}</p>
         </div>
       )}
-      {/* Print, edit or delete: on the website's Sales page. */}
-      <Link href={full("/sales")} className="mt-5 flex h-12 items-center justify-center rounded-full border border-border font-bold text-text active:bg-paper-dim">
+      {mayRefund && leftToRefund(row) > 0 && (
+        <button type="button" onClick={() => onRefund(row)}
+          className="mt-5 flex h-12 w-full items-center justify-center gap-2 rounded-full border border-accent font-bold text-accent active:bg-paper-dim">
+          <Undo2 size={18} /> {t("refund.title")}
+        </button>
+      )}
+      {/* Print or edit: on the website's Sales page. */}
+      <Link href={full("/sales")} className="mt-2.5 flex h-12 items-center justify-center rounded-full border border-border font-bold text-text active:bg-paper-dim">
         {t("sale.manage")}
       </Link>
     </Sheet>

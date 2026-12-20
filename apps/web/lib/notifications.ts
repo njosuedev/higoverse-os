@@ -10,7 +10,7 @@ import { useSyncExternalStore } from "react";
 import { getUser } from "@/lib/auth";
 
 export type NotifKind =
-  | "sale" | "sale_deleted" | "car_added" | "cars_stocked" | "product_new" | "fine" | "pending"
+  | "sale" | "sale_deleted" | "sale_refunded" | "car_added" | "cars_stocked" | "product_new" | "fine" | "pending"
   | "low_stock" | "out_of_stock" | "restocked" | "debt_new" | "debt_payment" | "debt_paid"
   | "expense" | "purchase" | "proforma_new" | "proforma_approved" | "proforma_sold" | "proforma_deposit";
 
@@ -88,6 +88,8 @@ export function fromEvent(m: LiveMsg, opts: { isCar: boolean; lowStock: number }
       return make("sale", { name: s(d.product_name), qty: s(d.quantity ?? 1), detail: money(d.total_amount) }, "/sales");
     case "sale.deleted":
       return make("sale_deleted", { name: s(d.product_name) }, "/sales");
+    case "sale.refunded":
+      return make("sale_refunded", { name: s(d.product_name), qty: s(d.quantity ?? 1), detail: money(d.total_amount) }, "/sales");
     case "product.created":
       return make(opts.isCar ? "car_added" : "product_new", { name: s(d.name), detail: money(d.selling_price) }, `/items?open=${s(d.id)}`);
     case "product.stocked": {

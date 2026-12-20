@@ -297,6 +297,8 @@ def issue(db: Session, user: dict, token: str, sale_ids: list[str], customer_tin
     existing = _existing(db, shop_id, ids)
     if existing:
         return send(db, cfg, existing, user, token)
+    if any(s.refund_of or s.refunded_quantity for s in sales):
+        raise HTTPException(status_code=409, detail="A refunded sale can't be put on a receipt.")
 
     ensure_items(db, cfg, sales, user, token)
     who = _customer(sales[0], token)
@@ -401,6 +403,11 @@ def send(db: Session, cfg: EbmConfig, inv: EbmInvoice, user: dict, token: str) -
         inv.error = r.explain()
     db.commit()
     db.refresh(inv)
+    if inv.status == "signed" and inv.receipt_type == codes.RECEIPT_REFUND:
+        # The sales are refunded too (goods back first, so RRA gets the new stock).
+        from app.core.refunds import refund_receipt_sales   # it has no need of EBM itself
+        refund_receipt_sales(db, user, token, inv.shop_id, sale_ids_of(db, inv.id), inv.refund_note)
+        db.refresh(inv)
     if inv.status == "signed" and cfg.report_stock and inv.stock_status != "sent":
         report_stock(db, cfg, inv, user, token)
     return inv
@@ -541,6 +548,7 @@ def unsigned_sales(db: Session, cfg: EbmConfig) -> list[tuple[str, str | None]]:
                      EbmInvoice.status != "void").all())
     signed = {sid for sid, _, st in links if st == "signed"}
     waiting = {sid: iid for sid, iid, st in links if st != "signed"}
-    sales = (db.query(Sale.id).filter(Sale.shop_id == cfg.shop_id, Sale.created_at >= since)
+    sales = (db.query(Sale.id).filter(Sale.shop_id == cfg.shop_id, Sale.created_at >= since,
+                                         Sale.refund_of.is_(None), Sale.refunded_quantity == 0)
              .order_by(Sale.created_at).all())
     return [(sid, waiting.get(sid)) for (sid,) in sales if sid not in signed]

@@ -60,7 +60,7 @@ export const TYPE_LABEL: Record<AccountType, string> = {
   income: "Income", cogs: "Cost of Goods Sold", expense: "Expenses",
 };
 export const TXN_LABEL: Record<string, string> = {
-  sale: "Sale", deposit: "Customer Deposit", payment: "Payment", debt: "Journal Entry",
+  sale: "Sale", refund: "Refund", deposit: "Customer Deposit", payment: "Payment", debt: "Journal Entry",
   rental_deposit: "Rental Deposit", rental_return: "Rental Return", expense: "Expense", income: "Income",
 };
 

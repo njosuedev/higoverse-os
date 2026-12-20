@@ -29,7 +29,7 @@ def attrs_of(product: dict | None) -> dict:
     return a if isinstance(a, dict) else {}
 
 
-def _car_deposits(a: dict) -> list[dict]:
+def car_deposits(a: dict) -> list[dict]:
     try:
         d = json.loads(a.get("deposits") or "[]")
     except (TypeError, ValueError):
@@ -105,7 +105,7 @@ def book(p, deposits: list[dict], token: str) -> list[tuple[str, str | None, str
             who = a.get("buyer_name") or "another customer"
             raise HTTPException(status_code=409, detail=f"{name} is already pending for {who}.")
         # Same customer already booked it: keep what they paid before.
-        kept = _car_deposits(a) if holder else []
+        kept = car_deposits(a) if holder else []
         plan.append({"product": product, "a": a, "price": price, "deposits": kept, "same": bool(holder)})
 
     for d in deposits:
@@ -149,7 +149,7 @@ def book(p, deposits: list[dict], token: str) -> list[tuple[str, str | None, str
 
 
 # What marks a car pending (cleared the same way as on the Vehicles page).
-_PENDING_KEYS = ("sale_status", "buyer_customer_id", "buyer_name", "buyer_phone", "buyer_id_no",
+PENDING_KEYS = ("sale_status", "buyer_customer_id", "buyer_name", "buyer_phone", "buyer_id_no",
                  "pending_since", "pending_at", "pending_note", "proforma_id", "agreed_price", "deposits")
 
 
@@ -180,7 +180,7 @@ def rebook(p, old_lines: list[dict], old_customer_id: str | None, token: str) ->
             continue  # booked by another proforma
         if (a.get("buyer_customer_id") or "") != (old_customer_id or ""):
             continue  # booked for someone else
-        deps = _car_deposits(a)
+        deps = car_deposits(a)
         others = [d for d in deps if d.get("proforma_deposit_id") not in ours]
         stays = pid in keep_ids and same_customer
         if others and not stays:
@@ -192,7 +192,7 @@ def rebook(p, old_lines: list[dict], old_customer_id: str | None, token: str) ->
             # Kept: its proforma deposits are spread again by `book`.
             new = {**a, "deposits": json.dumps(others, ensure_ascii=False)} if others else {k: v for k, v in a.items() if k != "deposits"}
         else:
-            new = {k: v for k, v in a.items() if k not in _PENDING_KEYS}
+            new = {k: v for k, v in a.items() if k not in PENDING_KEYS}
         released.append((pid, product.get("attributes"), json.dumps(new, ensure_ascii=False)))
 
     _save(released, token)
@@ -208,7 +208,7 @@ def drop_deposit(p, deposit_id: str, token: str) -> None:
     """Takes a deposit removed from the proforma off its cars too."""
     changes = []
     for _, product, a, _ in _cars(p, token):
-        deps = _car_deposits(a)
+        deps = car_deposits(a)
         kept = [d for d in deps if d.get("proforma_deposit_id") != deposit_id]
         if len(kept) != len(deps):
             new = {**a, "deposits": json.dumps(kept, ensure_ascii=False)} if kept else {k: v for k, v in a.items() if k != "deposits"}
@@ -224,6 +224,6 @@ def paid_on_cars(p, token: str) -> float | None:
     total, found = 0.0, False
     for _, _, a, _ in _cars(p, token):
         if a.get("sale_status") == "pending" and a.get("buyer_customer_id") == p.customer_id:
-            total += _paid(_car_deposits(a))
+            total += _paid(car_deposits(a))
             found = True
     return round(total, 2) if found else None

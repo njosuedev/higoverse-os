@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../config.dart';
@@ -7,9 +9,11 @@ import '../forms.dart';
 import '../i18n.dart';
 import '../live/live.dart';
 import '../live/scoped_route.dart';
+import '../money_entry.dart';
 import '../session.dart';
 import '../theme.dart';
 import '../widgets.dart';
+import 'income_screen.dart';
 
 void openExpenses(BuildContext context) => pushScoped<void>(context, const ExpensesScreen());
 
@@ -26,9 +30,16 @@ class ExpensesScreen extends StatefulWidget {
 
 class _ExpensesScreenState extends State<ExpensesScreen> with LiveListener {
   static const _periods = [(7, 'sales.7d'), (30, 'sales.30d'), (90, 'exp.90d')];
-  int _days = 30;
+  static const _pageSize = 100;
+  int _days = 30, _limit = _pageSize;
+  final _q = TextEditingController();
+  Timer? _typing;
+  String _scope = ''; // '' everywhere, 'rwanda', 'abroad' (car companies)
   List<Map<String, dynamic>>? _items;
   int _total = 0;
+
+  /// The period's totals from the server: the list may be only its first page.
+  Map _sum = const {};
   Object? _error;
   int _gen = 0;
   final _debounce = Debouncer(const Duration(milliseconds: 600));
@@ -42,6 +53,8 @@ class _ExpensesScreenState extends State<ExpensesScreen> with LiveListener {
   @override
   void dispose() {
     _debounce.dispose();
+    _typing?.cancel();
+    _q.dispose();
     super.dispose();
   }
 
@@ -60,14 +73,23 @@ class _ExpensesScreenState extends State<ExpensesScreen> with LiveListener {
     }
     final range = lastDays(_days);
     try {
-      final res = await SessionScope.of(context)
-          .api
-          .get('${Svc.expenses}/expenses', query: {'page': '1', 'limit': '100', 'from_date': range.from, 'to_date': range.to});
-      final data = (res as Map)['data'] as Map? ?? {};
+      final api = SessionScope.of(context).api;
+      final filter = {
+        'from_date': range.from,
+        'to_date': range.to,
+        if (_scope.isNotEmpty) 'scope': _scope,
+        if (_q.text.trim().isNotEmpty) 'search': _q.text.trim(),
+      };
+      final answers = await Future.wait([
+        api.get('${Svc.expenses}/expenses', query: {...filter, 'page': '1', 'limit': '$_limit'}),
+        api.get('${Svc.expenses}/expenses/summary', query: filter),
+      ]);
+      final data = (answers[0] as Map)['data'] as Map? ?? {};
       if (!mounted || gen != _gen) return;
       setState(() {
         _items = (data['items'] as List? ?? []).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
         _total = (data['total'] as num? ?? 0).toInt();
+        _sum = (answers[1] as Map)['data'] as Map? ?? {};
         _error = null;
       });
     } catch (e) {
@@ -78,11 +100,9 @@ class _ExpensesScreenState extends State<ExpensesScreen> with LiveListener {
   @override
   Widget build(BuildContext context) {
     final t = T.of(context);
-    final c = Hgv.of(context);
     final s = SessionScope.of(context);
     final items = _items;
-    num n(Object? v) => v is num ? v : num.tryParse('$v') ?? 0;
-    final spent = items?.fold<num>(0, (a, e) => a + n(e['amount'])) ?? 0;
+    final received = numOf(_sum['total_in']);
     return Scaffold(
       appBar: AppBar(title: Text(t('exp.title'))),
       floatingActionButton: FloatingActionButton.extended(
@@ -93,18 +113,25 @@ class _ExpensesScreenState extends State<ExpensesScreen> with LiveListener {
         label: Text(t('form.new_expense')),
       ),
       body: Column(children: [
-        Container(
-          color: c.chrome,
-          padding: const EdgeInsets.fromLTRB(10, 2, 10, 8),
-          child: SegmentedButton<int>(
-            segments: [for (final p in _periods) ButtonSegment(value: p.$1, label: Text(t(p.$2)))],
-            selected: {_days},
-            showSelectedIcon: false,
-            onSelectionChanged: (v) {
-              _days = v.first;
-              _load();
-            },
-          ),
+        BookFilters(
+          days: _days,
+          periods: _periods,
+          search: _q,
+          searchHint: t('exp.search'),
+          scope: s.isCar ? _scope : null,
+          onDays: (d) {
+            _days = d;
+            _limit = _pageSize;
+            _load();
+          },
+          onSearch: () {
+            _typing?.cancel();
+            _typing = Timer(const Duration(milliseconds: 350), () => _load(quiet: true));
+          },
+          onScope: (v) {
+            _scope = v;
+            _load();
+          },
         ),
         const Divider(),
         Expanded(
@@ -122,8 +149,12 @@ class _ExpensesScreenState extends State<ExpensesScreen> with LiveListener {
                         children: [
                           FigureTile(
                             label: t('exp.spent'),
-                            value: money(spent, s.currency),
-                            detail: t('exp.count_n', {'n': _total}),
+                            value: money(numOf(_sum['total_expenses']), s.currency),
+                            detail: [
+                              t('exp.count_n', {'n': numOf(_sum['count']).toInt()}),
+                              // Money received kept in Expenses is not spending.
+                              if (received > 0) t('exp.received', {'amount': money(received, s.currency)}),
+                            ].join(' · '),
                             icon: Icons.payments_outlined,
                           ),
                           if (items.isEmpty)
@@ -145,13 +176,19 @@ class _ExpensesScreenState extends State<ExpensesScreen> with LiveListener {
                                       t('exp.cat_${expenseCategories.contains(items[i]['category']) ? items[i]['category'] : 'other'}'),
                                       if (parseTimestamp(items[i]['expense_date']) case final d?) t.date(d),
                                       if (items[i]['payment_method'] != null) t('pm.${items[i]['payment_method']}'),
+                                      if (items[i]['direction'] == 'in') t('scope.received'),
+                                      if (s.isCar && items[i]['scope'] == 'abroad') t('scope.abroad_short'),
                                     ].join(' · ')),
-                                    trailing: Text(money(n(items[i]['amount']), s.currency),
-                                        style: const TextStyle(fontWeight: FontWeight.w800)),
+                                    trailing: AmountWithOriginal(items[i]),
                                   ),
                                 ],
                               ]),
                             ),
+                            if (items.length < _total)
+                              LoadMoreButton(onTap: () {
+                                _limit += _pageSize;
+                                return _load(quiet: true);
+                              }),
                           ],
                         ],
                       ),
@@ -207,6 +244,9 @@ Future<bool> showExpenseSheet(BuildContext context, Map<String, dynamic> e) asyn
           ),
           const SizedBox(height: 10),
           if (date != null) InfoRow(t('sale.time'), '${t.weekday(date.weekday)} ${t.date(date)} ${date.year}'),
+          if (originalAmount(e).isNotEmpty)
+            InfoRow(t('money.currency'), '${originalAmount(e)} × ${plainAmount(numOf(e['exchange_rate']))}'),
+          if (s.isCar) InfoRow(t('scope.where_spent'), t(e['scope'] == 'abroad' ? 'scope.abroad_short' : 'scope.rwanda_short')),
           if (text(e['payment_method']).isNotEmpty) InfoRow(t('form.paid_with'), t('pm.${e['payment_method']}')),
           if (text(e['bank_name']).isNotEmpty) InfoRow(t('form.bank_name'), text(e['bank_name'])),
           if (text(e['bank_account']).isNotEmpty) InfoRow(t('form.bank_account'), text(e['bank_account'])),
@@ -219,6 +259,20 @@ Future<bool> showExpenseSheet(BuildContext context, Map<String, dynamic> e) asyn
           ],
           const SizedBox(height: 14),
           _ProofButton(expense: e, onAdded: () => changed = true),
+          if (mayCorrect(s)) ...[
+            const SizedBox(height: 10),
+            OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(46)),
+              onPressed: () async {
+                if (await moveRecord(sheet, e, toIncome: true) && sheet.mounted) {
+                  changed = true;
+                  Navigator.pop(sheet);
+                }
+              },
+              icon: const Icon(Icons.swap_horiz),
+              label: Text(t('move.to_income')),
+            ),
+          ],
           const SizedBox(height: 10),
           Row(children: [
             Expanded(

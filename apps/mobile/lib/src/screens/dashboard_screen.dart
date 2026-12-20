@@ -8,6 +8,7 @@ import '../format.dart';
 import '../i18n.dart';
 import '../live/live.dart';
 import '../live/live_widgets.dart';
+import '../refund.dart';
 import '../session.dart';
 import '../sheets.dart';
 import '../stock_circles.dart';
@@ -394,7 +395,7 @@ class _DashboardScreenState extends State<DashboardScreen> with LiveListener {
                   fallback: IconAvatar(icon: Icons.receipt_long_rounded, color: c.success, size: 44),
                 ),
                 title: '${r['product_name'] ?? t('sale.default')}',
-                subtitle: '${r['quantity'] ?? 1} × · ${t.ago(parseTimestamp(r['created_at']) ?? DateTime.now())}',
+                subtitle: '${refundPrefix(t, r)}${r['quantity'] ?? 1} × · ${t.ago(parseTimestamp(r['created_at']) ?? DateTime.now())}',
                 trailing: money(r['total_amount'] as num? ?? 0, s.currency),
               ),
             ),

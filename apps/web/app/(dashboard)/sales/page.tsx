@@ -32,6 +32,9 @@ import { formatPublicAddress } from "@/lib/product-meta";
 import Pagination from "@/app/components/ui/Pagination";
 import ProductPicker, { type PickerProduct } from "@/app/components/ui/ProductPicker";
 import { parseAttributes } from "@/lib/business-layout";
+import { useAuth } from "@/lib/auth-context";
+import RefundDialog from "@/app/components/sales/RefundDialog";
+import { leftToRefund, refundBadge, refundWhy, REFUND_ROLES } from "@/lib/refund";
 import { useCanSeeFinancials, useShowsProfit } from "@/lib/permissions";
 import DeepLink from "@/app/components/DeepLink";
 import DateRangeFilter from "@/app/components/ui/DateRangeFilter";
@@ -138,6 +141,8 @@ function SaleManagementPage() {
   const fin = useCanSeeFinancials();
   // Car companies never show profit, loss or margins (owners included).
   const prof = useShowsProfit();
+  const { user } = useAuth();
+  const mayRefund = REFUND_ROLES.has(user?.role ?? "");
   const { t, lang, layout } = useLanguage();
   // Car companies sell every vehicle to a named customer.
   const isCar = layout === "car";
@@ -146,6 +151,7 @@ function SaleManagementPage() {
 
   const [sales, setSales] = useState<Sale[]>([]);
   const [salesTotal, setSalesTotal] = useState(0);
+  const [refundsTotal, setRefundsTotal] = useState(0); // how many of those are refunds
   const [products, setProducts] = useState<Product[]>([]);
   const [customers, setCustomers] = useState<Partner[]>([]);
   const knownLayout = useKnownLayout(); // the skeleton's shape
@@ -166,7 +172,8 @@ function SaleManagementPage() {
   const [showModal, setShowModal] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
-  const [deletingId, setDeletingId] = useState("");
+  // Recorded sales are never deleted: this one is being refunded.
+  const [refundSale, setRefundSale] = useState<Sale | null>(null);
   // The row whose print menu (Receipt / A4) is open, and where to show it:
   // pinned to the screen, so the table's scrolling box can't cut it off.
   // Any click elsewhere, Escape or scrolling closes it.
@@ -299,6 +306,7 @@ function SaleManagementPage() {
       ]);
       setSales(salesRes?.data?.items || []);
       setSalesTotal(salesRes?.data?.total || 0);
+      setRefundsTotal(salesRes?.data?.refunds || 0);
       setProducts(productsRes?.data?.items || []);
       const all: Partner[] = partnersRes?.data?.items || partnersRes?.data || [];
       setCustomers(all.filter((p) => !p.address?.startsWith("TIN:")));
@@ -540,6 +548,7 @@ function SaleManagementPage() {
       if (r.data.status !== "signed") { notify(`${t("ebm.not_signed")}\n${r.data.error || ""}`, "warning"); return; }
       setEbmBySale((m) => { const n = { ...m }; for (const id of r.data.sale_ids) if (n[id]) n[id] = { ...n[id], refunded: true }; return n; });
       notify(t("ebm.refund_done"), "success");
+      void loadData(true); void loadDebts();   // the sales were refunded with it
       await printEbmInvoice(r.data, "receipt");
     } catch (e) { notify(e instanceof Error ? e.message : t("common.error")); }
     finally { setEbmBusy(false); }
@@ -557,16 +566,6 @@ function SaleManagementPage() {
     if (printedEbm.current.has(inv.id)) void ebmApi.logCopy(inv.id).catch(() => {});
     printedEbm.current.add(inv.id);
     printHtml(receiptHtml(data, t, lang, format === "a4" ? "a4" : receiptPaper(), printPrefs, { autoPrint: true }));
-  }
-
-  async function deleteSale(id: string) {
-    if (!(await askConfirm({ message: t("common.confirm_delete"), danger: true }))) return;
-    try {
-      setDeletingId(id);
-      await saleRequest(`/sales/${id}`, { method: "DELETE" });
-      await loadData(true);
-    } catch (e) { notify(apiDetail(e) || t("common.delete_failed")); }
-    finally { setDeletingId(""); }
   }
 
   async function submitDebt() {
@@ -674,11 +673,15 @@ function SaleManagementPage() {
     } catch { notify(t("common.parse_failed")); }
   }
 
+  /** In a printed list, a refund says so beside its name. */
+  const exportName = (s: Sale) =>
+    [s.product_name || productMap[s.product_id]?.name, s.refund_of && `(${t("refund.badge")})`].filter(Boolean).join(" ");
+
   async function exportSalesExcel() {
     const XLSX = await import("xlsx");
     const data = filtered.map((s) => ({
       Date: s.created_at ? new Date(s.created_at).toLocaleDateString() : "",
-      Product: s.product_name || productMap[s.product_id]?.name || "",
+      Product: exportName(s),
       Customer: customerMap[s.customer_id || ""]?.name || "",
       Payment: s.payment_method || "cash",
       Qty: s.quantity,
@@ -703,7 +706,7 @@ function SaleManagementPage() {
       head: [[pt("pdf.date"), pt("pdf.product"), pt("pdf.customer"), pt("pdf.payment"), pt("pdf.qty"), pt("pdf.unit_price"), pt("pdf.total"), ...(prof ? [pt("pdf.profit")] : [])]],
       body: filtered.map((s) => [
         s.created_at ? pdfDate(new Date(s.created_at)) : "-",
-        s.product_name || productMap[s.product_id]?.name || "-",
+        exportName(s) || "-",
         customerMap[s.customer_id || ""]?.name || "-",
         pt(`sales.pm_${s.payment_method || "cash"}`),
         String(s.quantity),
@@ -762,11 +765,12 @@ function SaleManagementPage() {
       const name = (s.product_name || productMap[s.product_id]?.name || "").toLowerCase();
       const cust = customerMap[s.customer_id || ""]?.name?.toLowerCase() || "";
       if (q && !name.includes(q) && !cust.includes(q) && !(s.notes || "").toLowerCase().includes(q)) return false;
-      if (filter === "ebm:unsigned") return ebmBySale[s.id]?.status !== "signed";
+      if (filter === "ebm:unsigned") return !s.refund_of && !s.refunded_quantity && ebmBySale[s.id]?.status !== "signed";
       if (filter === "ebm:signed") return ebmBySale[s.id]?.status === "signed" && !ebmBySale[s.id]?.refunded;
       if (filter === "ebm:refunded") return !!ebmBySale[s.id]?.refunded;
       if (filter === "profit") return (s.profit || 0) > 0;
-      if (filter === "loss") return (s.profit || 0) <= 0;
+      if (filter === "refunds") return !!s.refund_of || !!s.refunded_quantity;
+      if (filter === "loss") return !s.refund_of && (s.profit || 0) <= 0;
       if (filter.startsWith("pay:")) return (s.payment_method || "cash") === filter.slice(4);
       return true;
     });
@@ -776,8 +780,9 @@ function SaleManagementPage() {
   const ebmCounts = useMemo(() => {
     let signed = 0, unsigned = 0, refunded = 0;
     for (const s of sales) {
+      if (s.refund_of) continue;
       const e = ebmBySale[s.id];
-      if (e?.refunded) refunded++;
+      if (e?.refunded || s.refunded_quantity) refunded++;
       else if (e?.status === "signed") signed++;
       else unsigned++;
     }
@@ -790,14 +795,15 @@ function SaleManagementPage() {
     const itemsSold = sales.reduce((s, x) => s + x.quantity, 0);
     const uniqueCustomers = new Set(sales.map((x) => x.customer_id).filter(Boolean)).size;
     const margin = revenue > 0 ? (profit / revenue) * 100 : 0;
-    const avgSale = sales.length > 0 ? revenue / sales.length : 0;
+    const sold = sales.filter((s) => !s.refund_of).length;
+    const avgSale = sold > 0 ? revenue / sold : 0;
     const payBreakdown = PAYMENT_METHODS.reduce((acc, m) => {
       const grp = sales.filter((s) => (s.payment_method || "cash") === m.value);
-      acc[m.value] = { count: grp.length, revenue: grp.reduce((s, x) => s + x.total_amount, 0) };
+      acc[m.value] = { count: grp.filter((s) => !s.refund_of).length, revenue: grp.reduce((s, x) => s + x.total_amount, 0) };
       return acc;
     }, {} as Record<string, { count: number; revenue: number }>);
-    return { total: salesTotal, revenue, profit, itemsSold, uniqueCustomers, margin, avgSale, payBreakdown };
-  }, [sales, salesTotal]);
+    return { total: salesTotal - refundsTotal, revenue, profit, itemsSold, uniqueCustomers, margin, avgSale, payBreakdown };
+  }, [sales, salesTotal, refundsTotal]);
 
   const createGrandTotal = lineItems.reduce((s, l) => s + l.quantity * l.unit_price, 0);
   const createGrandProfit = lineItems.reduce((s, l) => {
@@ -896,6 +902,7 @@ function SaleManagementPage() {
                 <select value={filter} onChange={(e) => { setFilter(e.target.value); setPage(1); }}
                   >
                   <option value="all" className="text-gray-800">{t("sales.all")}</option>
+                  <option value="refunds" className="text-gray-800">{t("refund.filter")}</option>
                   {prof && <option value="profit" className="text-gray-800">{t("sales.profit")}</option>}
                   {prof && <option value="loss" className="text-gray-800">{t("sales.loss")}</option>}
                   {ebmCfg?.enabled && (
@@ -970,7 +977,7 @@ function SaleManagementPage() {
         {fin && sales.length > 0 && (
           <div className="bg-white rounded-xl border border-slate-200 px-3 py-1.5 mb-2 flex flex-wrap gap-2 items-center">
             <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wide mr-1">{t("sales.payments_label")}</span>
-            {PAYMENT_METHODS.filter((m) => (stats.payBreakdown[m.value]?.count ?? 0) > 0).map((m) => {
+            {PAYMENT_METHODS.filter((m) => (stats.payBreakdown[m.value]?.count ?? 0) > 0 || stats.payBreakdown[m.value]?.revenue).map((m) => {
               const b = stats.payBreakdown[m.value];
               return (
                 <div key={m.value} className={`flex items-center gap-1 px-2 py-0.5 rounded-lg border text-[11px] ${m.color}`}>
@@ -1050,7 +1057,14 @@ function SaleManagementPage() {
                         const costPrice = product?.cost_price;
                         return name
                           ? <div>
-                              <p className="font-semibold text-slate-800">{name}</p>
+                              <p className="font-semibold text-slate-800">
+                                {name}
+                                {refundBadge(s, t) && (
+                                  <span className={`ml-1.5 whitespace-nowrap rounded-full border px-1.5 py-px align-middle text-[11px] font-semibold ${s.refund_of ? "border-red-200 bg-red-50 text-red-600" : "border-slate-200 bg-slate-50 text-slate-500"}`}>
+                                    {refundBadge(s, t)}
+                                  </span>
+                                )}
+                              </p>
                               {fin && costPrice != null && (
                                 <p className="text-[11px] text-slate-400 mt-0.5">
                                   cost {costPrice.toLocaleString()} · sell {s.unit_price.toLocaleString()}
@@ -1070,9 +1084,11 @@ function SaleManagementPage() {
                     </td>
                     <td className="px-3 py-2 font-medium text-slate-700 tabular-nums">{s.quantity}</td>
                     <td className="px-3 py-2 text-slate-600 tabular-nums">{s.unit_price.toLocaleString()}</td>
-                    <td className="px-3 py-2 font-semibold text-slate-800 tabular-nums">{s.total_amount.toLocaleString()}</td>
+                    <td className={`px-3 py-2 font-semibold tabular-nums ${s.refund_of ? "text-red-600" : "text-slate-800"}`}>{s.total_amount.toLocaleString()}</td>
                     {ebmCfg?.enabled && (() => {
                       const e = ebmBySale[s.id];
+                      // Refunds, and sales refunded before RRA had them, aren't sent to RRA.
+                      if (!e && (s.refund_of || s.refunded_quantity)) return <td className="px-3 py-2 text-slate-300">-</td>;
                       const [label, cls] = !e ? [t("ebmbar.chip_unsigned"), "border-amber-200 bg-amber-50 text-amber-700"]
                         : e.refunded ? [t("ebmbar.chip_refunded"), "border-slate-200 bg-slate-50 text-slate-500"]
                         : e.status === "signed" ? [`NS ${e.invoice_no}`, "border-green-200 bg-green-50 text-green-700"]
@@ -1101,7 +1117,7 @@ function SaleManagementPage() {
                         </span>
                       )}
                     </td>}
-                    <td className="px-3 py-2 text-slate-400 text-xs max-w-28 truncate" title={s.notes || undefined}>{s.notes || <span className="text-slate-200">-</span>}</td>
+                    <td className="px-3 py-2 text-slate-400 text-xs max-w-28 truncate" title={(s.refund_of ? refundWhy(s, t) : s.notes) || undefined}>{(s.refund_of ? refundWhy(s, t) : s.notes) || <span className="text-slate-200">-</span>}</td>
                     <td className="px-3 py-2">
                       <div className="flex items-center gap-1.5">
                         <span className="relative">
@@ -1139,7 +1155,7 @@ function SaleManagementPage() {
                                 );
                                 return (
                                   <span className="border-t border-slate-100">
-                                    {(!e || e.status !== "signed") && ebmCfg.ready && item(t(e ? "ebm.send_again" : "ebm.send"), <Landmark size={13} />, "send")}
+                                    {(!e || e.status !== "signed") && !s.refund_of && !s.refunded_quantity && ebmCfg.ready && item(t(e ? "ebm.send_again" : "ebm.send"), <Landmark size={13} />, "send")}
                                     {e && e.status === "failed" && item(t("ebm.discard"), <Trash2 size={13} />, "discard", true)}
                                     {e && e.status === "signed" && !e.refunded && item(t("ebm.refund"), <Undo2 size={13} />, "refund", true)}
                                   </span>
@@ -1159,15 +1175,20 @@ function SaleManagementPage() {
                               <Lock size={14} />
                             </span>
                           );
+                          // A refunded sale stays as it was sold.
                           return <>
-                            <button onClick={() => openEditModal(s)} title={t("common.edit")} aria-label={t("common.edit")}
-                              className="p-1.5 rounded-lg bg-[#EBF2FD] hover:bg-[#D5E8FB] text-[#0a66c2] transition">
-                              <Pencil size={14} />
-                            </button>
-                            <button onClick={() => deleteSale(s.id)} disabled={deletingId === s.id} title={t("common.delete")} aria-label={t("common.delete")}
-                              className="p-1.5 rounded-lg text-slate-500 hover:bg-red-50 hover:text-red-600 transition disabled:opacity-40">
-                              <Trash2 size={14} />
-                            </button>
+                            {!s.refund_of && !s.refunded_quantity && (
+                              <button onClick={() => openEditModal(s)} title={t("common.edit")} aria-label={t("common.edit")}
+                                className="p-1.5 rounded-lg bg-[#EBF2FD] hover:bg-[#D5E8FB] text-[#0a66c2] transition">
+                                <Pencil size={14} />
+                              </button>
+                            )}
+                            {mayRefund && leftToRefund(s) > 0 && (
+                              <button onClick={() => setRefundSale(s)} title={t("refund.title")} aria-label={t("refund.title")}
+                                className="p-1.5 rounded-lg text-slate-500 hover:bg-red-50 hover:text-red-600 transition">
+                                <Undo2 size={14} />
+                              </button>
+                            )}
                           </>;
                         })()}
                       </div>
@@ -1745,6 +1766,11 @@ function SaleManagementPage() {
 
         {/* RECEIPT PREVIEW MODAL */}
         {showReports && <EbmReportsPanel onClose={() => setShowReports(false)} />}
+
+        {refundSale && (
+          <RefundDialog sale={refundSale} currency={currency} onClose={() => setRefundSale(null)}
+            onDone={() => { setRefundSale(null); void loadData(true); void loadDebts(); }} />
+        )}
 
         {refundFor && (
           <div className="fixed inset-0 z-[95] flex items-center justify-center bg-black/40 p-4" onClick={() => !ebmBusy && setRefundFor(null)}>

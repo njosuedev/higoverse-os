@@ -6,6 +6,7 @@ import 'format.dart';
 import 'forms.dart';
 import 'i18n.dart';
 import 'live/scoped_route.dart';
+import 'refund.dart';
 import 'screens/item_screen.dart';
 import 'session.dart';
 import 'shop_sale.dart';
@@ -66,7 +67,11 @@ Future<void> showSaleSheet(BuildContext context, Map<String, dynamic> sale) {
     final profit = sale['profit'];
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       _heading(context, '${sale['product_name'] ?? t('sale.default')}', t.dateTime(sale['created_at'] as String?),
-          lead: IconAvatar(icon: Icons.receipt_long_rounded, color: c.ink, size: 46)),
+          lead: IconAvatar(icon: isRefund(sale) ? Icons.undo_rounded : Icons.receipt_long_rounded, color: isRefund(sale) ? c.danger : c.ink, size: 46)),
+      if (refundBadge(t, sale) case final badge?) ...[
+        const SizedBox(height: 8),
+        Text(badge, style: TextStyle(color: c.danger, fontWeight: FontWeight.w800)),
+      ],
       const SizedBox(height: 18),
       Container(
         padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 16),
@@ -84,7 +89,10 @@ Future<void> showSaleSheet(BuildContext context, Map<String, dynamic> sale) {
       InfoRow(t('sale.quantity'), groupDigits(_n(sale['quantity']))),
       InfoRow(t('sale.unit_price'), money(_n(sale['unit_price']), s.currency)),
       InfoRow(t('sale.payment'), payLabel(t, sale['payment_method'] as String?)),
-      if (paid != null && paid < total) ...[
+      if (isRefund(sale)) ...[
+        InfoRow(t('refund.money_back'), money(-(paid ?? 0), s.currency), strong: true),
+        if (sale['refund_reason'] != null) InfoRow(t('refund.reason'), t('refund.r_${sale['refund_reason']}')),
+      ] else if (paid != null && paid < total && !touchedByRefund(sale)) ...[
         InfoRow(t('sale.paid'), money(paid, s.currency)),
         InfoRow(t('sale.balance'), money(total - paid, s.currency), valueColor: c.warning, strong: true),
       ],
@@ -96,8 +104,8 @@ Future<void> showSaleSheet(BuildContext context, Map<String, dynamic> sale) {
         const SizedBox(height: 4),
         Text('${sale['notes']}'),
       ],
-      // Shops: the receipt, and fix or undo a sale (as on the website).
-      if (!s.isCar && sale['id'] != null) ...[
+      // Shops: the receipt, and fix a sale (as on the website).
+      if (!s.isCar && sale['id'] != null && !isRefund(sale)) ...[
         const SizedBox(height: 16),
         OutlinedButton.icon(
           style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(46)),
@@ -106,29 +114,28 @@ Future<void> showSaleSheet(BuildContext context, Map<String, dynamic> sale) {
           icon: const Icon(Icons.receipt_long_outlined),
           label: Text(t('m.receipt')),
         ),
+        if (!touchedByRefund(sale)) ...[
+          const SizedBox(height: 10),
+          FilledButton.icon(
+            onPressed: () async {
+              if (await editSale(context, sale) && context.mounted) Navigator.pop(context);
+            },
+            icon: const Icon(Icons.edit_outlined),
+            label: Text(t('app.edit')),
+          ),
+        ],
+      ],
+      // A sale is never deleted: it is refunded.
+      if (sale['id'] != null && mayRefund(s) && leftToRefund(sale) > 0) ...[
         const SizedBox(height: 10),
-        Row(children: [
-          Expanded(
-            child: FilledButton.icon(
-              onPressed: () async {
-                if (await editSale(context, sale) && context.mounted) Navigator.pop(context);
-              },
-              icon: const Icon(Icons.edit_outlined),
-              label: Text(t('app.edit')),
-            ),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: OutlinedButton.icon(
-              style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(50), foregroundColor: c.danger, side: BorderSide(color: c.danger)),
-              onPressed: () async {
-                if (await deleteSale(context, sale) && context.mounted) Navigator.pop(context);
-              },
-              icon: const Icon(Icons.delete_outline),
-              label: Text(t('app.delete')),
-            ),
-          ),
-        ]),
+        OutlinedButton.icon(
+          style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(50), foregroundColor: c.danger, side: BorderSide(color: c.danger)),
+          onPressed: () async {
+            if (await refundSale(context, sale) && context.mounted) Navigator.pop(context);
+          },
+          icon: const Icon(Icons.undo_rounded),
+          label: Text(t('refund.title')),
+        ),
       ],
     ]);
   });

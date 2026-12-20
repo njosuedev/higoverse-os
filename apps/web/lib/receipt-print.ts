@@ -36,6 +36,8 @@ export interface ReceiptData {
   left?: number;
   /** Sold on credit: the whole total is owed. */
   onCredit?: boolean;
+  /** Goods given back (amounts are negative): the sale's receipt, the money returned, why. */
+  refund?: { receiptNo: string; moneyBack: number; why: string } | null;
   /** The receipt's QR code as SVG (receiptQr), shown when Settings → Printing allows. */
   qrSvg?: string | null;
   /** What RRA signed: added to this receipt (lib/ebm-receipt-print). */
@@ -81,7 +83,7 @@ export function receiptHtml(r: ReceiptData, t: T, lang: string, paper: ReceiptPa
   const money = (n: number) => `${num(n)} ${esc(r.currency)}`;
   const e = x?.e;
   const copyMark = e?.copy ? `<div class="big">COPY</div>` : "";
-  const title = x?.refund ? "REFUND" : t("sales.receipt_title");
+  const title = x?.refund ? "REFUND" : t(r.refund ? "refund.receipt" : "sales.receipt_title");
   return `<!DOCTYPE html>
 <html lang="${esc(lang)}"><head><meta charset="UTF-8"><title>${esc(t("sales.receipt_title"))} #${esc(r.receiptNo)}</title>
 <style id="page">@page { size: ${p.page}; margin: 0; }</style>
@@ -142,6 +144,8 @@ export function receiptHtml(r: ReceiptData, t: T, lang: string, paper: ReceiptPa
   <div class="center muted">REFUND IS APPROVED ONLY FOR ORIGINAL SALES RECEIPT</div><hr>` : ""}
   <div class="row"><span class="muted">${esc(t("sales.receipt_no"))}</span><b>${esc(e ? e.invoiceNo : r.receiptNo)}</b></div>
   <div class="row"><span class="muted">${esc(t("common.date"))}</span><span>${esc(e ? `${e.cisDate || e.date} ${e.cisTime || e.time}` : r.date)}</span></div>
+  ${r.refund ? `<div class="row"><span class="muted">${esc(t("refund.for_receipt"))}</span><b>${esc(r.refund.receiptNo)}</b></div>` : ""}
+  ${r.refund?.why ? `<div class="row"><span class="muted">${esc(t("refund.reason"))}</span><span>${esc(r.refund.why)}</span></div>` : ""}
   ${r.customer ? `<div class="row"><span class="muted">${esc(t("sales.col_customer"))}</span><b>${esc(r.customer)}</b></div>` : ""}
   ${e?.customerTin ? `<div class="row"><span class="muted">Client TIN</span><b>${esc(e.customerTin)}</b></div>` : ""}
   ${e?.customerPhone ? `<div class="row"><span class="muted">Client phone</span><span>${esc(e.customerPhone)}</span></div>` : ""}
@@ -157,6 +161,7 @@ export function receiptHtml(r: ReceiptData, t: T, lang: string, paper: ReceiptPa
   ${x ? `${x.taxLines.map(([a, b]) => `<div class="row"><span>${esc(a)}</span><span>${esc(b)}</span></div>`).join("")}
   <div class="row"><span>TOTAL TAX</span><b>${esc(x.sgn(e!.totalTax))}</b></div>
   <div class="row"><span>ITEMS NUMBER</span><span>${x.items}</span></div>` : ""}
+  ${r.refund ? `<hr><div class="row"><span class="muted">${esc(t("refund.money_back"))}</span><b>${money(r.refund.moneyBack)}</b></div>` : ""}
   ${r.payment ? `
   <hr>
   <div class="row"><span class="muted">${esc(t("sales.payment"))}</span><b>${esc(r.payment)}</b></div>
@@ -208,7 +213,7 @@ function a4Html(r: ReceiptData, t: T, lang: string, print: PrintSettings, opts: 
         <td class="r">${num(l.unitPrice)}</td>
         <td class="r b">${num(l.total)}</td>
       </tr>`).join("");
-  const title = x?.refund ? "REFUND" : t("sales.receipt_title");
+  const title = x?.refund ? "REFUND" : t(r.refund ? "refund.receipt" : "sales.receipt_title");
   const tin = e?.sellerTin || r.shop.tin;
   return `<!DOCTYPE html>
 <html lang="${esc(lang)}"><head><meta charset="UTF-8"><title>${esc(t("sales.receipt_title"))} #${esc(r.receiptNo)}</title>
@@ -278,6 +283,7 @@ function a4Html(r: ReceiptData, t: T, lang: string, print: PrintSettings, opts: 
     <div class="meta">
       <div>${esc(t("sales.receipt_no"))} <b>${esc(e ? e.invoiceNo : r.receiptNo)}</b></div>
       ${x?.refund ? `<div>REF. NORMAL RECEIPT#: <b>${esc(e!.originalInvoiceNo ?? "")}</b></div>` : ""}
+      ${r.refund ? `<div>${esc(t("refund.for_receipt"))} <b>${esc(r.refund.receiptNo)}</b></div>` : ""}
       <div>${esc(t("common.date"))}: ${esc(e ? `${e.cisDate || e.date} ${e.cisTime || e.time}` : r.date)}</div>
     </div>
   </div>
@@ -299,6 +305,8 @@ function a4Html(r: ReceiptData, t: T, lang: string, print: PrintSettings, opts: 
     ${x ? `${x.taxLines.map(([a, b]) => `<tr><td>${esc(a)}</td><td>${esc(b)}</td></tr>`).join("")}
     <tr><td><b>TOTAL TAX</b></td><td><b>${esc(x.sgn(e!.totalTax))}</b></td></tr>
     <tr><td>ITEMS NUMBER</td><td>${x.items}</td></tr>` : ""}
+    ${r.refund ? `<tr><td>${esc(t("refund.money_back"))}</td><td><b>${money(r.refund.moneyBack)}</b></td></tr>` : ""}
+    ${r.refund?.why ? `<tr><td>${esc(t("refund.reason"))}</td><td>${esc(r.refund.why)}</td></tr>` : ""}
     ${r.payment ? `<tr><td>${esc(t("sales.payment"))}</td><td><b>${esc(r.payment)}</b></td></tr>` : ""}
     ${r.paid ? `<tr><td>${esc(t("sales.amount_paid"))}</td><td>${money(r.paid)}</td></tr>` : ""}
     ${r.change && r.change > 0 ? `<tr><td>${esc(t("sales.change_label"))}</td><td>${money(r.change)}</td></tr>` : ""}

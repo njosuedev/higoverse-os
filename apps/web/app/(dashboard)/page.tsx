@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useAuth } from "@/lib/auth-context";
+import { refundBadge } from "@/lib/refund";
 import { useLanguage } from "@/lib/language-context";
 import { useShopSettings } from "@/lib/shop-settings-context";
 import { useShop } from "@/lib/shop-context";
@@ -39,7 +40,7 @@ import {
 interface StockAlert { id: string; name: string; quantity: number; selling_price: number; cost_price?: number | null; supplier_id?: string | null; }
 interface Stats { products: number; partners: number; suppliers: number; sales: number; revenue: number; lowStock: number; outOfStock: number; }
 interface DailyRecord { day: string; revenue: number; profit: number; sales_count: number; }
-interface RecentSale { id: string; product_name?: string; total_amount: number; quantity: number; profit?: number; created_at?: string; }
+interface RecentSale { id: string; product_name?: string; total_amount: number; quantity: number; profit?: number; created_at?: string; refund_of?: string | null; refunded_quantity?: number; }
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 /** Longest Home waits for a widget before showing itself anyway. */
@@ -671,7 +672,7 @@ function DesktopHome() {
                   <div key={sale.id} className="hgv-ledger-row flex items-center gap-2 px-3 py-1.5">
                     <ShoppingCart size={13} className="text-text-faint shrink-0" />
                     <div className="flex-1 min-w-0">
-                      <p className="text-xs font-semibold text-text truncate">{sale.product_name || t("nav.sales")}</p>
+                      <p className="text-xs font-semibold text-text truncate">{sale.product_name || t("nav.sales")}{refundBadge(sale, t) && <span className="text-accent"> · {refundBadge(sale, t)}</span>}</p>
                       <p className="text-[11px] text-text-faint">
                         {sale.quantity} {sale.quantity !== 1 ? t("dash.unit_plural") : t("dash.unit_singular")}
                         {sale.created_at ? ` · ${timeAgo(parseUTC(sale.created_at), t)}` : ""}

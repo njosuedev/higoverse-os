@@ -26,6 +26,7 @@ class ActivityIcon extends StatelessWidget {
     final c = Hgv.of(context);
     final (icon, color) = switch (item.kind) {
       ActivityKind.sale => (Icons.point_of_sale_rounded, c.success),
+      ActivityKind.saleRefunded => (Icons.undo_rounded, c.danger),
       ActivityKind.saleDeleted => (Icons.remove_circle_outline_rounded, c.danger),
       ActivityKind.lowStock => (Icons.warning_amber_rounded, c.warning),
       ActivityKind.outOfStock => (Icons.remove_shopping_cart_outlined, c.danger),

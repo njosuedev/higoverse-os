@@ -14,6 +14,8 @@ import {
   AlertTriangle, CheckCircle2, Clock3, CloudOff, Inbox, Receipt, ShieldAlert, Tag, TrendingUp, Wallet, Package, Car,
 } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
+import { refundBadge } from "@/lib/refund";
+import type { SaleRow } from "@/lib/checkout";
 import { useLanguage } from "@/lib/language-context";
 import { useShopSettings } from "@/lib/shop-settings-context";
 import { useCanSeeFinancials } from "@/lib/permissions";
@@ -218,7 +220,7 @@ function Content({ d, t, lang, isCar, fin, currency, lowStock, day, setDay }: {
                 <Photo src={r.thumbnail as string | null} width={44} height={44} fallback={<Receipt size={20} className="text-success" />} />
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-[13.5px] font-bold text-text">{String(r.product_name ?? t("sale.default"))}</p>
-                  <p className="truncate text-[12px] font-medium text-text-faint">{num(r.quantity) || 1} × · {when ? ago(t, when) : ""}</p>
+                  <p className="truncate text-[12px] font-medium text-text-faint">{refundBadge(r as unknown as SaleRow, t) && <span className="font-bold text-accent">{refundBadge(r as unknown as SaleRow, t)} · </span>}{num(r.quantity) || 1} × · {when ? ago(t, when) : ""}</p>
                 </div>
                 <span className="text-[13px] font-extrabold text-text">{money(num(r.total_amount), currency)}</span>
               </Link>

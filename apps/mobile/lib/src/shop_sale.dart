@@ -545,34 +545,3 @@ Future<bool> editSale(BuildContext context, Map<String, dynamic> sale) async {
     return false;
   }
 }
-
-/// Deletes a sale; its items go back into stock. True when deleted.
-Future<bool> deleteSale(BuildContext context, Map<String, dynamic> sale) async {
-  final t = T.of(context);
-  final s = SessionScope.of(context);
-  final c = Hgv.of(context);
-  final ok = await showDialog<bool>(
-    context: context,
-    builder: (d) => AlertDialog(
-      title: Text(t('m.delete_sale_q')),
-      content: Text(t('m.delete_sale_body')),
-      actions: [
-        TextButton(onPressed: () => Navigator.pop(d, false), child: Text(t('app.cancel'))),
-        FilledButton(
-          style: FilledButton.styleFrom(minimumSize: const Size(0, 40), backgroundColor: c.danger),
-          onPressed: () => Navigator.pop(d, true),
-          child: Text(t('app.delete')),
-        ),
-      ],
-    ),
-  );
-  if (ok != true || !context.mounted) return false;
-  try {
-    await s.api.delete('${Svc.sales}/sales/${sale['id']}');
-    if (context.mounted) say(context, t('m.sale_deleted'));
-    return true;
-  } catch (e) {
-    if (context.mounted) say(context, errorText(t, e));
-    return false;
-  }
-}

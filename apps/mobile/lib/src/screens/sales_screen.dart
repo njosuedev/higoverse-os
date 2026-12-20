@@ -7,6 +7,7 @@ import '../live/scoped_route.dart';
 import '../proforma.dart';
 import '../i18n.dart';
 import '../live/live.dart';
+import '../refund.dart';
 import '../session.dart';
 import '../sheets.dart';
 import '../theme.dart';
@@ -83,6 +84,15 @@ class _SalesScreenState extends State<SalesScreen> with LiveListener {
         final i = _items.indexWhere((x) => x['id'] == id);
         if (i >= 0) setState(() => _items[i] = {..._items[i], ...e.data, 'created_at': _items[i]['created_at']});
         _summarySoon(_loadSummary);
+      case 'sale.refunded':
+        // The sale says how much came back; the refund itself is a new row.
+        final i = _items.indexWhere((x) => x['id'] == e.data['refund_of']);
+        if (i >= 0) setState(() => _items[i] = {..._items[i], 'refunded_quantity': e.data['refunded_quantity']});
+        if (_atTop) {
+          _reload(quiet: true);
+        } else {
+          _summarySoon(_loadSummary);
+        }
       case 'sale.deleted':
         final before = _items.length;
         setState(() => _items.removeWhere((x) => x['id'] == id));
@@ -300,8 +310,9 @@ class _SalesScreenState extends State<SalesScreen> with LiveListener {
                                   title: Text('${r['product_name'] ?? t('sale.default')}',
                                       maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700)),
                                   subtitle: Text(
-                                      '${r['quantity'] ?? 1} × ${groupDigits(r['unit_price'] as num? ?? 0)} · ${payLabel(t, r['payment_method'] as String?)} · ${_time(when)}'),
-                                  trailing: Text(money(r['total_amount'] as num? ?? 0, s.currency), style: const TextStyle(fontWeight: FontWeight.w800)),
+                                      '${refundPrefix(t, r)}${r['quantity'] ?? 1} × ${groupDigits(r['unit_price'] as num? ?? 0)} · ${payLabel(t, r['payment_method'] as String?)} · ${_time(when)}'),
+                                  trailing: Text(money(r['total_amount'] as num? ?? 0, s.currency),
+                                      style: TextStyle(fontWeight: FontWeight.w800, color: isRefund(r) ? Hgv.of(context).danger : null)),
                                 ),
                               );
                               if (!newDay) return tile;

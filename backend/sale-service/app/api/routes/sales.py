@@ -8,11 +8,11 @@ from app.db.database import get_db
 from app.models.proforma import Proforma
 from app.models.sale import Sale
 from app.models.printed import PrintedDocument  # noqa: F401  (table for create_all)
-from app.schemas.sale import SaleCreate, SaleUpdate
+from app.schemas.sale import SaleCreate, SaleRefund, SaleUpdate
 from app.core.security import get_current_user, hides_financials
 from app.core.product_client import get_product, update_product_stock
 from app.core.events import emit
-from app.core import doc_code
+from app.core import doc_code, refunds
 from app.api.routes.rentals import refuse_if_rented
 from app.ebm import service as ebm
 from app.ebm.service import sale_lock
@@ -22,7 +22,7 @@ router = APIRouter(prefix="/sales", tags=["Sales"])
 
 # Money fields a car company's staff must not see (see hides_financials).
 # Each sale's own total stays visible — staff record and print sales.
-_FINANCIAL_KEYS = {"profit", "cost_at_sale", "revenue"}
+_FINANCIAL_KEYS = {"profit", "cost_at_sale", "revenue", "refunded"}
 
 
 def _scrub(user: dict, value):
@@ -63,6 +63,11 @@ def _fmt(s: Sale) -> dict:
         "payment_method": s.payment_method,
         "amount_paid": float(s.amount_paid) if s.amount_paid is not None else None,
         "created_at": s.created_at.isoformat() if s.created_at else None,
+        # A refund row says which sale it gives back; a sale, how much came back.
+        "refund_of": s.refund_of,
+        "refund_reason": s.refund_reason,
+        "refunded_by": s.refunded_by,
+        "refunded_quantity": s.refunded_quantity or 0,
     }
 
 
@@ -106,7 +111,8 @@ def list_sales(
 
     q = db.query(Sale).filter(Sale.shop_id == user["shop_id"])
     if product_id:
-        q = q.filter(Sale.product_id == product_id)
+        # Who has it now: refunds, and sales wholly refunded, don't count.
+        q = q.filter(Sale.product_id == product_id, Sale.refund_of.is_(None), Sale.refunded_quantity < Sale.quantity)
     if search and search.strip():
         q = q.filter(Sale.product_name.ilike(f"%{search.strip()}%"))
 
@@ -117,6 +123,7 @@ def list_sales(
 
     q = q.order_by(Sale.created_at.desc())
     total = q.count()
+    refund_rows = q.filter(Sale.refund_of.isnot(None)).count()
     items = q.offset((page - 1) * limit).limit(limit).all()
 
     return _scrub(user, {
@@ -124,6 +131,7 @@ def list_sales(
         "data": {
             "items": [_fmt(s) for s in items],
             "total": total,
+            "refunds": refund_rows,  # of `total`, how many are refunds and not sales
             "page": page,
             "limit": limit,
         },
@@ -160,8 +168,10 @@ def get_summary(
         func.coalesce(func.sum(Sale.total_amount), 0).label("revenue"),
         func.coalesce(func.sum(Sale.profit), 0).label("profit"),
         func.coalesce(func.sum(Sale.quantity), 0).label("items_sold"),
-        func.count(Sale.id).label("sales_count"),
-        func.count(func.distinct(Sale.customer_id)).label("unique_customers"),
+        func.count(Sale.id).filter(Sale.refund_of.is_(None)).label("sales_count"),
+        func.count(func.distinct(Sale.customer_id)).filter(Sale.refund_of.is_(None)).label("unique_customers"),
+        func.coalesce(func.sum(-Sale.total_amount).filter(Sale.refund_of.isnot(None)), 0).label("refunded"),
+        func.count(Sale.id).filter(Sale.refund_of.isnot(None)).label("refunds_count"),
     ).one()
 
     return _scrub(user, {
@@ -172,6 +182,9 @@ def get_summary(
             "items_sold": int(row.items_sold),
             "sales_count": int(row.sales_count),
             "unique_customers": int(row.unique_customers),
+            # Already taken off revenue, profit and items sold.
+            "refunded": float(row.refunded),
+            "refunds_count": int(row.refunds_count),
         },
     })
 
@@ -199,7 +212,7 @@ def get_daily(
         func.date(Sale.created_at).label("day"),
         func.coalesce(func.sum(Sale.total_amount), 0).label("revenue"),
         func.coalesce(func.sum(Sale.profit), 0).label("profit"),
-        func.count(Sale.id).label("sales_count"),
+        func.count(Sale.id).filter(Sale.refund_of.is_(None)).label("sales_count"),
     ).group_by(func.date(Sale.created_at)).order_by(func.date(Sale.created_at)).all()
 
     return _scrub(user, {
@@ -243,7 +256,7 @@ def get_top_products(
         func.sum(Sale.quantity).label("qty_sold"),
         func.sum(Sale.total_amount).label("revenue"),
         func.sum(Sale.profit).label("profit"),
-    ).group_by(Sale.product_id, Sale.product_name).order_by(
+    ).group_by(Sale.product_id, Sale.product_name).having(func.sum(Sale.quantity) > 0).order_by(
         func.sum(Sale.total_amount).desc()
     ).limit(limit).all()
 
@@ -358,7 +371,7 @@ def _close_proformas(db: Session, user: dict, sale: Sale) -> None:
             continue
         ids = [*(p.sale_ids or []), sale.id]
         p.sale_ids = ids
-        sold = {pid for (pid,) in db.query(Sale.product_id).filter(Sale.id.in_(ids)).all()}
+        sold = {pid for (pid,) in db.query(Sale.product_id).filter(Sale.id.in_(ids), Sale.refunded_quantity == 0).all()}
         if all(c in sold for c in cars):
             p.status = "sold"
             p.sold_at = datetime.now(timezone.utc)
@@ -518,7 +531,11 @@ def update_sale(
     authorization: str = Header(None),
 ):
     token = _token(authorization)
-    sale = _get_or_404(db, sale_id, user["shop_id"])
+    sale = refunds.locked(db, user["shop_id"], sale_id)
+    if not sale:
+        raise HTTPException(status_code=404, detail="Sale not found")
+    if sale.refund_of or sale.refunded_quantity:
+        raise HTTPException(status_code=409, detail="A refunded sale can't be changed.")
     _refuse_if_declared(db, sale)
 
     old_product_id = sale.product_id
@@ -566,25 +583,68 @@ def update_sale(
 
 
 # ─────────────────────────────────────────
-# DELETE SALE
+# REFUND (a sale is never deleted)
 # ─────────────────────────────────────────
+
+def _need_refunder(user: dict) -> None:
+    if user.get("role") not in refunds.REFUND_ROLES:
+        raise HTTPException(status_code=403, detail="Only the owner, an admin or a manager can refund a sale.")
+
+
+def _refundable(db: Session, sale: Sale | None, quantity: int | None) -> Sale:
+    if not sale:
+        raise HTTPException(status_code=404, detail="Sale not found")
+    _refuse_if_declared(db, sale)
+    if quantity is not None and quantity < refunds.left_to_refund(sale):
+        cfg = ebm.get_config(db, sale.shop_id)
+        if cfg and cfg.enabled:
+            raise HTTPException(status_code=400, detail="With RRA EBM on, a sale is refunded whole.")
+    return sale
+
+
+@router.get("/{sale_id}/refund")
+def preview_refund(
+    sale_id: str,
+    quantity: int | None = Query(None, gt=0),
+    db: Session = Depends(get_db),
+    user: dict = Depends(get_current_user),
+):
+    """What a refund would do, before it is made: the money to give back and
+    what comes off the customer's debt."""
+    _need_refunder(user)
+    sale = _refundable(db, _get_or_404(db, sale_id, user["shop_id"]), quantity)
+    p = refunds.plan(db, sale, quantity)
+    return {"success": True, "data": {
+        "quantity": p.quantity, "left": refunds.left_to_refund(sale), "total": float(p.total),
+        "money_back": float(p.money_back), "off_debt": float(p.total - p.money_back) if p.debt else 0.0,
+        "debt_unknown": p.debt_unknown,
+    }}
+
+
+@router.post("/{sale_id}/refund")
+def refund_sale(
+    sale_id: str,
+    payload: SaleRefund,
+    db: Session = Depends(get_db),
+    user: dict = Depends(get_current_user),
+    authorization: str = Header(None),
+):
+    _need_refunder(user)
+    sale = _refundable(db, refunds.locked(db, user["shop_id"], sale_id), payload.quantity)
+    r = refunds.refund_sale(db, user, _token(authorization), sale, quantity=payload.quantity, reason=payload.reason,
+                            note=payload.note, payment_method=payload.payment_method)
+    return _scrub(user, {"success": True, "message": "Sale refunded", "data": {
+        "refund": _fmt(r["refund"]), "sale": _fmt(r["sale"]), "money_back": r["money_back"],
+        "debt_unknown": r["debt_unknown"], "restocked": r["restocked"],
+    }})
+
 
 @router.delete("/{sale_id}")
 def delete_sale(
     sale_id: str,
     db: Session = Depends(get_db),
     user: dict = Depends(get_current_user),
-    authorization: str = Header(None),
 ):
-    token = _token(authorization)
-    sale = _get_or_404(db, sale_id, user["shop_id"])
-    _refuse_if_declared(db, sale)
-
-    product = get_product(sale.product_id, token)
-    if product:
-        update_product_stock(sale.product_id, product["quantity"] + sale.quantity, product, token)
-
-    emit(db, user, "sale.deleted", {"id": sale.id, "product_name": sale.product_name})
-    db.delete(sale)
-    db.commit()
-    return {"success": True, "message": "Sale deleted"}
+    """Kept for older apps, which still offer it: they show this reason."""
+    _get_or_404(db, sale_id, user["shop_id"])
+    raise HTTPException(status_code=409, detail="A recorded sale can't be deleted. Refund it instead.")
