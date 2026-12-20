@@ -49,6 +49,15 @@ export function isExpensesOnly(role: string | undefined, layout: string | undefi
   return role === "accountant" && normalizeLayout(layout) === "car";
 }
 
+/** Who gets the look of the car accountant's Home (colour cards, white boxes,
+ *  centred tables): a business's owner, managers and accountant. The rest of
+ *  it is in globals.css ("SMART PAGES"), switched on by CompactView. */
+export const SMART_ROLES = ["owner", "manager", "accountant"];
+export function useSmartLook(): boolean {
+  const { user } = useAuth();
+  return SMART_ROLES.includes(user?.role ?? "");
+}
+
 /** The pages a car company's accountant may open (view only). */
 export const EXPENSES_ONLY_ROUTES = ["/", "/declarations", "/expenses", "/messages", "/settings"];
 

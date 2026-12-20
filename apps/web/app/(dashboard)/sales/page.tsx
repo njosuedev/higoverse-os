@@ -913,7 +913,7 @@ function SaleManagementPage() {
         )}
 
         {/* STAT CARDS */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-1.5 mb-2">
+        <div className="hgv-stat-row grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-1.5 mb-2">
           {[
             { label: t("sales.count"),        value: stats.total,                                                            color: "text-slate-900"  },
             ...(!fin ? [] : [{ label: t("sales.revenue"),       value: stats.revenue.toLocaleString(),                                         color: "text-slate-900"  },
@@ -921,7 +921,7 @@ function SaleManagementPage() {
             { label: t("reports.customers"),   value: stats.uniqueCustomers,                                                  color: "text-slate-900"   },
             { label: t("sales.outstanding"),   value: debtsTotalOutstanding.toLocaleString(),                                  color: "text-amber-600" },
           ].map((card) => (
-            <div key={card.label} className="bg-white rounded-lg border border-slate-200 px-2.5 py-2">
+            <div key={card.label} className={`bg-white rounded-lg border border-slate-200 px-2.5 py-2 ${!isZero(card.value) && /amber|red/.test(card.color) ? "hgv-warn" : ""}`}>
               <div className="flex items-center gap-1 mb-1">
                 <p className="text-[11px] font-medium text-slate-500 leading-none truncate">{card.label}</p>
               </div>
@@ -977,7 +977,7 @@ function SaleManagementPage() {
             </div>
           </div>
           <input ref={fileInputRef} type="file" accept=".csv,.xlsx,.xls" className="hidden" onChange={handleImportSales} />
-          <div className="overflow-x-auto">
+          <div className="hgv-rows"><div className="overflow-x-auto">
           {(debouncedSearch || filter !== "all") && (
             <div className="px-4 py-2.5 border-b border-slate-100 text-xs text-slate-500 bg-slate-50">
               <span className="font-semibold text-slate-700">{filtered.length.toLocaleString()}</span> {t("common.results")}
@@ -1166,7 +1166,7 @@ function SaleManagementPage() {
               })()}
             </tbody>
           </table>
-          </div>
+          </div></div>
 
           {filtered.length === 0 && (
             <div className="flex flex-col items-center justify-center py-16 text-slate-400">

@@ -658,16 +658,57 @@ select:-webkit-autofill {
   html[data-compact] .hgv-aside a svg { width: 16px; height: 16px; }
 }
 
-/* ── THE ACCOUNTANT'S TABLES ────────────────────────────────────
-   Lines all around and centred, like the lists on their Home (phones show
-   each row as a block instead). */
+/* ── SMART PAGES ────────────────────────────────────────────────
+   The look of the car accountant's Home, for owners, managers and
+   accountants (html[data-smart], set by CompactView). Rows of figures marked
+   .hgv-stat-row become cards in the logo's blue, orange (.hgv-warn) for what
+   needs attention; the boxes lose their border; tables have lines all around
+   and are centred (phones show each row as a block instead). */
+html[data-smart] .hgv-stat-row { gap: 10px; }
+html[data-smart] .hgv-stat-row-inset { padding: 10px; background: transparent; }
+html[data-smart] .hgv-stat-row > :not(a),
+html[data-smart] .hgv-stat-row > a > div {
+  --card: #0055bd, #1473e6 70%, #5ea3f3;
+  display: block;
+  min-height: 84px;
+  padding: 12px 14px !important;
+  border: 0 !important;
+  border-radius: 8px;
+  background: linear-gradient(100deg, var(--card)) !important;
+}
+html[data-smart] .hgv-stat-row > .hgv-warn,
+html[data-smart] .hgv-stat-row > a > .hgv-warn { --card: #bd4400, #d95600 75%, #f0934f; }
+html[data-smart] .hgv-stat-row :is(p, h3, span, svg, div) { color: #ffffff !important; }
+/* The name, over a short line; then the figure. */
+html[data-smart] .hgv-stat-row > :not(a) > :first-child,
+html[data-smart] .hgv-stat-row > a > div > :first-child {
+  margin: 0 0 8px;
+  padding-bottom: 7px;
+  background: linear-gradient(90deg, #ffffff 40%, rgb(255 255 255 / 0.35) 0) left bottom / 100% 2px no-repeat;
+}
+html[data-smart] .hgv-stat-row > * > p:first-child,
+html[data-smart] .hgv-stat-row > * > :first-child p { font-size: 12.5px; font-weight: 600; line-height: 1.25; letter-spacing: 0; text-transform: none; }
+html[data-smart] .hgv-stat-row > * > p:nth-child(2),
+html[data-smart] .hgv-stat-row h3 { margin: 0; font-size: 20px !important; font-weight: 700; line-height: 1.15 !important; }
+html[data-smart] .hgv-card-bone { min-height: 84px; border-radius: 8px; }
+
+html[data-smart] main .hgv-surface,
+html[data-smart] .hgv-surface:not([role="dialog"], .fixed *),
+html[data-smart] .hgv-rows { border-color: transparent; border-radius: 8px; box-shadow: none; }
+
 @media (min-width: 640px) {
-  .hgv-grid table { border-collapse: collapse; }
-  .hgv-grid table :is(th, td) { border: 1px solid var(--color-border); text-align: center; }
-  .hgv-grid td > button { margin-inline: auto; }
-  .hgv-grid th[data-primary] { min-width: 11rem; }
-  /* No column of buttons here, so the last heading isn't pinned. */
-  .hgv-grid .overflow-x-auto > table thead tr > th:last-child { position: static; box-shadow: none; }
+  :is(.hgv-grid, html[data-smart] .hgv-rows) table { border-collapse: collapse; }
+  :is(.hgv-grid, html[data-smart] .hgv-rows) table :is(th, td) { border: 1px solid var(--color-border); text-align: center; }
+  :is(.hgv-grid, html[data-smart] .hgv-rows) td > button { margin-inline: auto; }
+  :is(.hgv-grid, html[data-smart] .hgv-rows) td > .flex:not(.flex-col) { justify-content: center; }
+  :is(.hgv-grid, html[data-smart] .hgv-rows) th[data-primary] { min-width: 11rem; }
+  /* The buttons of a wide table stay in view. */
+  .hgv-grid-actions .overflow-x-auto > table tr > :is(th, td):last-child {
+    position: sticky; right: 0; z-index: 1; background-color: var(--color-white); box-shadow: -8px 0 8px -8px rgb(0 0 0 / 0.18);
+  }
+  html[data-theme="dark"] .hgv-grid-actions .overflow-x-auto > table tr > :is(th, td):last-child { background-color: var(--surface); }
+  /* Without a column of buttons, the last heading isn't pinned. */
+  .hgv-grid:not(.hgv-grid-actions) .overflow-x-auto > table thead tr > th:last-child:not(:empty) { position: static; box-shadow: none; }
 }
 
 /* ── NO ZOOM ON TAP (iPhone) ────────────────────────────────────

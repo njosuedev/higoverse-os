@@ -534,7 +534,7 @@ export default function SettingsPage() {
       <div className="max-w-3xl mx-auto px-3 sm:px-5 py-3 sm:py-4 space-y-4">
 
         {/* ── HEADER ─────────────────────────────── */}
-        <div className={viewOnly ? `rounded-lg p-5 text-white ${FADE}` : "bg-linear-to-r from-slate-700 to-slate-900 text-white rounded-2xl p-5"} style={viewOnly ? toneStyle("blue") : undefined}>
+        <div className={`rounded-lg p-5 text-white ${FADE}`} style={toneStyle("blue")}>
           <div className="flex flex-wrap justify-between items-center gap-2">
             <div className="flex items-center gap-3">
               {logoUrl ? (
@@ -547,7 +547,7 @@ export default function SettingsPage() {
               )}
               <div>
                 <h1 className="text-base font-semibold text-white">{t("settings.title")}</h1>
-                <p className={`text-xs mt-0.5 ${viewOnly ? "text-white" : "text-slate-400"}`}>
+                <p className={`text-xs mt-0.5 text-white`}>
                   {viewOnly ? [user?.name, user?.email].filter(Boolean).join(" · ") : lastSaved
                     ? `${t("settings.last_saved")} ${lastSaved.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`
                     : t("settings.configure_subtitle")}
@@ -556,11 +556,11 @@ export default function SettingsPage() {
             </div>
             <div className="flex items-center gap-2">
               {anyDirty && (
-                <span className="flex items-center gap-1.5 text-[11px] font-semibold text-amber-300 bg-amber-500/20 border border-amber-500/30 px-2.5 py-1 rounded-full">
+                <span className="flex items-center gap-1.5 text-[11px] font-semibold text-amber-800 bg-amber-50 border border-amber-200 px-2.5 py-1 rounded-full">
                   <Pencil size={10} /> {t("settings.unsaved_changes")}
                 </span>
               )}
-              {!viewOnly && <button onClick={load} className="p-2 rounded-lg bg-white/10 hover:bg-white/20 transition">
+              {!viewOnly && <button onClick={load} className="rounded-full p-2 transition hover:brightness-95" style={{ background: "#fff", color: "#0062d1" }} aria-label={t("common.refresh")}>
                 <RefreshCw size={14} />
               </button>}
             </div>

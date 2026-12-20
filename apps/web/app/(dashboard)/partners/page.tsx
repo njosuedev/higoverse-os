@@ -397,7 +397,7 @@ export default function PartnerManagementPage() {
         </div>
 
         {/* STAT CARDS */}
-        <div className="grid grid-cols-2 sm:grid-cols-5 gap-1.5 mb-2">
+        <div className="hgv-stat-row grid grid-cols-2 sm:grid-cols-5 gap-1.5 mb-2">
           {(isCar ? [
             { label: t("partners.total"),            value: stats.total,           color: "text-slate-900" },
           ] : [
@@ -407,7 +407,7 @@ export default function PartnerManagementPage() {
             { label: t("partners.active_suppliers"),  value: stats.activeSuppliers, color: "text-slate-900" },
             { label: t("partners.items_supplied"),    value: stats.itemsSupplied,   color: "text-slate-900" },
           ]).map((card) => (
-            <div key={card.label} className="bg-white rounded-lg border border-slate-200 px-2.5 py-2">
+            <div key={card.label} className={`bg-white rounded-lg border border-slate-200 px-2.5 py-2 ${!isZero(card.value) && /amber|red/.test(card.color) ? "hgv-warn" : ""}`}>
               <div className="flex items-center gap-1 mb-1">
                 <p className="text-[11px] font-medium text-slate-500 leading-none truncate">{card.label}</p>
               </div>
@@ -417,7 +417,7 @@ export default function PartnerManagementPage() {
         </div>
 
         {/* TABLE */}
-        <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+        <div className="hgv-rows bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
           {/* Toolbar */}
           <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 px-3 py-1.5 border-b border-slate-100 bg-slate-50/60">
             <p className="text-[11px] text-slate-500">

@@ -214,7 +214,7 @@ function StoryRow() {
 /** A key figure card (StatCard size "sm"): label and icon, then the value. */
 function Figure() {
   return (
-    <div className="flex h-full flex-col justify-between rounded-data border border-border bg-white px-2.5 py-1.5">
+    <div className="hgv-card-bone flex h-full flex-col justify-between rounded-data border border-border bg-white px-2.5 py-1.5">
       <div className="flex items-start justify-between gap-2">
         <Bone className="h-2.5 w-16" />
         <Bone className="h-4 w-4" />

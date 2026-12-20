@@ -47,7 +47,7 @@ export default function StatCard({
     <div
       className={`hgv-card-hover flex h-full flex-col justify-between border border-border bg-white rounded-data ${
         isLg ? "p-6" : isSm ? "px-2.5 py-1.5" : "p-5"
-      } ${className}`}
+      } ${tone === "amber" || tone === "red" ? "hgv-warn" : ""} ${className}`}
     >
       <div className="flex items-start justify-between gap-2">
         <p className={`font-medium uppercase tracking-wide text-text-muted ${isLg ? "text-xs" : "text-[11px]"} ${isSm ? "truncate" : ""}`}>{label}</p>

@@ -973,7 +973,7 @@ function ItemManagementPage() {
         )}
 
         {/* STAT CARDS */}
-        <div className={`grid grid-cols-2 sm:grid-cols-3 ${isCar ? "lg:grid-cols-7" : "lg:grid-cols-6"} gap-1.5 mb-2`}>
+        <div className={`hgv-stat-row grid grid-cols-2 sm:grid-cols-3 ${isCar ? "lg:grid-cols-7" : "lg:grid-cols-6"} gap-1.5 mb-2`}>
           {(isCar ? [
             { label: t("vehicle.in_stock"),         value: Math.max(0, stats.total - stats.outStock), color: "text-slate-900" },
             { label: t("vehicle.status_available"), value: Math.max(0, stats.total - stats.outStock - stats.pending - stats.rented), color: "text-slate-900" },
@@ -990,7 +990,7 @@ function ItemManagementPage() {
             ...(fin ? [{ label: t("items.stock_value"), value: stats.stockValue.toLocaleString(),      color: "text-slate-900" }] : []),
             ...(prof ? [{ label: t("items.pot_profit"),  value: stats.potentialProfit.toLocaleString(), color: "text-slate-900" }] : []),
           ]).map((card) => (
-            <div key={card.label} className="bg-white rounded-lg border border-slate-200 px-2.5 py-2">
+            <div key={card.label} className={`bg-white rounded-lg border border-slate-200 px-2.5 py-2 ${!isZero(card.value) && /amber|red/.test(card.color) ? "hgv-warn" : ""}`}>
               <div className="flex items-center gap-1 mb-1">
                 <p className="text-[11px] font-medium text-slate-500 leading-none truncate">{card.label}</p>
               </div>
@@ -1054,7 +1054,7 @@ function ItemManagementPage() {
             </div>
           </div>
         ) : (
-        <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+        <div className="hgv-rows bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
 
           {/* Table toolbar */}
           <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 px-3 py-1.5 border-b border-slate-100 bg-slate-50/60">

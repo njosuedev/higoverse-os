@@ -269,7 +269,7 @@ export default function ReportsPage() {
 
         {/* ── KEY FIGURES — one plain row, no profit ───────────────────────── */}
         {summary && (
-          <div className="grid grid-cols-2 lg:grid-cols-5 gap-2">
+          <div className="hgv-stat-row grid grid-cols-2 lg:grid-cols-5 gap-2">
             <Figure label={t("dash.chart_sales")} value={`${currency} ${fmtNum(summary.revenue + (otherIncome?.rentals ?? 0))}`}
               detail={`${fmtNum(summary.sales_count)} ${t("reports.sales_word")}` +
                 (otherIncome?.rentals ? ` · ${t("rental.incl_rentals")} ${fmtNum(otherIncome.rentals)}` : "")} />
@@ -293,7 +293,7 @@ export default function ReportsPage() {
             <div className="rounded-xl border border-slate-200 bg-white p-3">
               <p className="text-xs font-bold text-slate-700">{t("scope.report_title")}</p>
               <p className="text-[11px] text-slate-500 mb-2">{t("scope.report_hint")}</p>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              <div className="hgv-stat-row grid grid-cols-1 sm:grid-cols-3 gap-2">
                 <Figure label={t("scope.abroad")} value={`${currency} ${fmtNum(expenseSplit.abroad)}`}
                   detail={`${t("scope.spent")} · ${t("scope.received")} ${fmtNum(otherIncome?.abroad ?? 0)}`} />
                 <Figure label={t("scope.rwanda")} value={`${currency} ${fmtNum(expenseSplit.rwanda)}`}

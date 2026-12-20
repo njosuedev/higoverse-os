@@ -463,7 +463,7 @@ export default function PurchaseManagementPage() {
         )}
 
         {/* STAT CARDS */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-1.5 mb-2">
+        <div className="hgv-stat-row grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-1.5 mb-2">
           {[
             { label: t("purchases.stat_total_products"),   value: productsTotal,                         color: "text-slate-900" },
             { label: t("purchases.stat_what_you_paid"),    value: invStats.costValue.toLocaleString(),    color: "text-slate-900" },
@@ -472,7 +472,7 @@ export default function PurchaseManagementPage() {
             { label: t("purchases.stat_almost_finished"),  value: invStats.lowStock,                      color: "text-amber-600" },
             { label: t("purchases.stat_finished_empty"),   value: invStats.outStock,                      color: "text-red-600" },
           ].map((card) => (
-            <div key={card.label} className="bg-white rounded-lg border border-slate-200 px-2.5 py-2">
+            <div key={card.label} className={`bg-white rounded-lg border border-slate-200 px-2.5 py-2 ${!isZero(card.value) && /amber|red/.test(card.color) ? "hgv-warn" : ""}`}>
               <div className="flex items-center gap-1 mb-1">
                 <p className="text-[11px] font-medium text-slate-500 leading-none truncate">{card.label}</p>
               </div>
@@ -483,7 +483,7 @@ export default function PurchaseManagementPage() {
 
         {/* INVENTORY TABLE */}
         {tab === "inventory" && (
-          <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+          <div className="hgv-rows bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
             <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 px-3 py-1.5 border-b border-slate-100 bg-slate-50/60">
               <p className="text-[11px] text-slate-500">
                 <span className="font-semibold text-slate-700">{paginatedProducts.length}</span> {t("common.of")} <span className="font-semibold text-slate-700">{filteredProducts.length}</span> {t("purchases.products_word")}
@@ -580,7 +580,7 @@ export default function PurchaseManagementPage() {
 
         {/* HISTORY TABLE */}
         {tab === "history" && (
-          <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+          <div className="hgv-rows bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
             <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 px-3 py-1.5 border-b border-slate-100 bg-slate-50/60">
               <p className="text-[11px] text-slate-500">
                 <span className="font-semibold text-slate-700">{purchases.length}</span> {t("common.of")} <span className="font-semibold text-slate-700">{purchasesTotal}</span> {t("common.records")}

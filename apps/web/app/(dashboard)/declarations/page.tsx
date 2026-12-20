@@ -1,16 +1,15 @@
 "use client";
 
 // Tax declarations of a car company. The owner and the manager enter them
-// here; the accountant only reads it, laid out like their Home: the cards
-// choose what the list below shows.
+// here; the accountant only reads it. The cards choose what the list shows.
 
 import { useCallback, useEffect, useState } from "react";
-import { AlertTriangle, FileText, Files, Pencil, Plus, Trash2 } from "lucide-react";
+import { AlertTriangle, Files, Pencil, Plus, Trash2 } from "lucide-react";
 import { CARD_ICON, CARD_TONE } from "@/app/components/dashboard/declaration-cards";
-import DeclarationsTable, { DeclarationsGrid } from "@/app/components/dashboard/DeclarationsTable";
+import { DeclarationsGrid } from "@/app/components/dashboard/DeclarationsTable";
 import SmartCard, { SMART_GRID, SMART_PAGE, SMART_PANEL, SMART_TITLE, SmartCardBones } from "@/app/components/dashboard/SmartCard";
 import Modal from "@/app/components/ui/Modal";
-import { SkeletonRegion, SlimTableSkeleton } from "@/app/components/ui/Skeleton";
+import { SkeletonRegion } from "@/app/components/ui/Skeleton";
 import { isListedTax, TAX_TYPES, taxName } from "@/lib/admin-api";
 import { useAuth } from "@/lib/auth-context";
 import {
@@ -20,7 +19,6 @@ import {
 import { askConfirm, notify } from "@/lib/dialogs";
 import { apiError } from "@/lib/income";
 import { useLanguage } from "@/lib/language-context";
-import { useExpensesOnly } from "@/lib/permissions";
 import { useShop } from "@/lib/shop-context";
 import { useShopSettings } from "@/lib/shop-settings-context";
 
@@ -31,7 +29,6 @@ export default function DeclarationsPage() {
   const { t, lang } = useLanguage();
   const { user } = useAuth();
   const { currency } = useShopSettings();
-  const smart = useExpensesOnly();
   const canEdit = DECLARATION_WRITERS.has(user?.role ?? "");
   const thisYear = new Date().getFullYear();
   const [rows, setRows] = useState<Declaration[] | null>(null);
@@ -67,74 +64,40 @@ export default function DeclarationsPage() {
     </div>
   );
 
-  if (smart) {
-    const title = tab ? t(`decl.card_${tab}`) : t("decl.title");
-    return (
-      <div className="min-h-screen">
-        <main className={SMART_PAGE}>
-          {problem}
-          {!rows ? (!failed && <SkeletonRegion><SmartCardBones n={6} /></SkeletonRegion>) : (<>
-            <div className={`hgv-fade-in ${SMART_GRID}`}>
-              <SmartCard title={t("common.all")} value={mine.length.toLocaleString()} icon={Files} pressed={!tab} onClick={() => setTab("")} />
-              {TABS.map((k) => (
-                <SmartCard key={k} title={t(`decl.card_${k}`)} value={countOf(mine, k).toLocaleString()} icon={CARD_ICON[k]} tone={CARD_TONE[k]}
-                  pressed={tab === k} onClick={() => setTab(tab === k ? "" : k)} />
-              ))}
-            </div>
-            <section aria-labelledby="decl-list" className={`mt-3 md:mt-4 ${SMART_PANEL}`}>
-              <div className="mb-2 flex flex-wrap items-center justify-center gap-2 sm:relative">
-                <h1 id="decl-list" className={SMART_TITLE}>{title}</h1>
-                <span className="sm:absolute sm:right-0">{yearPicker}</span>
-              </div>
-              {shown.length === 0 ? <p className="px-4 py-8 text-center text-xs text-text-muted">{t(mine.length ? "decl.none_here" : "decl.empty")}</p>
-                : <DeclarationsGrid key={`${tab}${year}`} rows={shown} reference />}
-            </section>
-          </>)}
-        </main>
-      </div>
-    );
-  }
-
-  const chip = (on: boolean) => `rounded-full border px-2.5 py-1 text-xs font-semibold transition-colors ${on ? "border-ink bg-ink text-white" : "border-border bg-white text-text-muted hover:text-text"}`;
-
+  const title = tab ? t(`decl.card_${tab}`) : t("decl.title");
   return (
     <div className="min-h-screen">
-      <main className="mx-auto max-w-7xl space-y-2 px-3 py-3 sm:px-5 sm:py-4 compact:max-w-[1480px] compact:py-2">
-        <div className="flex flex-wrap items-center gap-2">
-          <h1 className="mr-auto flex items-center gap-2 text-base font-bold text-text"><FileText size={16} className="text-ink" /> {t("decl.title")}</h1>
-          {yearPicker}
-          {canEdit && (
-            <button type="button" onClick={() => setEditing("new")} className="flex h-7 items-center gap-1.5 rounded-lg bg-ink px-3 text-xs font-semibold text-white hover:bg-ink-dark">
-              <Plus size={13} /> {t("decl.add")}
-            </button>
-          )}
-        </div>
-
-        <div className="flex flex-wrap gap-1.5">
-          <button type="button" aria-pressed={!tab} onClick={() => setTab("")} className={chip(!tab)}>{t("common.all")} {rows ? mine.length : ""}</button>
-          {TABS.map((k) => (
-            <button key={k} type="button" aria-pressed={tab === k} onClick={() => setTab(k)} className={chip(tab === k)}>
-              {t(`decl.card_${k}`)} {rows ? countOf(mine, k) : ""}
-            </button>
-          ))}
-        </div>
-
+      <main className={SMART_PAGE}>
         {problem}
-
-        {!rows ? (!failed && <div className="overflow-hidden rounded-xl border border-border bg-white"><SlimTableSkeleton cols={[3, 2, 2, 2, 2, 2, 2, 2]} rows={10} /></div>) : (
-          <div className="overflow-hidden rounded-xl border border-border bg-white">
-            {shown.length === 0 ? (
-              <p className="px-4 py-10 text-center text-xs text-text-muted">{t(mine.length ? "decl.none_here" : canEdit ? "decl.empty_manager" : "decl.empty")}</p>
-            ) : (
-              <DeclarationsTable rows={shown} actions={canEdit ? (d) => (
-                <span className="flex justify-end gap-1">
+        {!rows ? (!failed && <SkeletonRegion><SmartCardBones n={6} /></SkeletonRegion>) : (<>
+          <div className={`hgv-fade-in ${SMART_GRID}`}>
+            <SmartCard title={t("common.all")} value={mine.length.toLocaleString()} icon={Files} pressed={!tab} onClick={() => setTab("")} />
+            {TABS.map((k) => (
+              <SmartCard key={k} title={t(`decl.card_${k}`)} value={countOf(mine, k).toLocaleString()} icon={CARD_ICON[k]} tone={CARD_TONE[k]}
+                pressed={tab === k} onClick={() => setTab(tab === k ? "" : k)} />
+            ))}
+          </div>
+          <section aria-labelledby="decl-list" className={`mt-3 md:mt-4 ${SMART_PANEL}`}>
+            <div className="mb-2 flex flex-wrap items-center justify-center gap-2 sm:relative">
+              <h1 id="decl-list" className={SMART_TITLE}>{title}</h1>
+              <span className="flex items-center gap-2 sm:absolute sm:right-0">
+                {yearPicker}
+                {canEdit && (
+                  <button type="button" onClick={() => setEditing("new")} className="flex h-7 items-center gap-1.5 rounded-lg bg-ink px-3 text-xs font-semibold text-white hover:bg-ink-dark">
+                    <Plus size={13} /> {t("decl.add")}
+                  </button>
+                )}
+              </span>
+            </div>
+            {shown.length === 0 ? <p className="px-4 py-8 text-center text-xs text-text-muted">{t(mine.length ? "decl.none_here" : canEdit ? "decl.empty_manager" : "decl.empty")}</p>
+              : <DeclarationsGrid key={`${tab}${year}`} rows={shown} reference actions={canEdit ? (d) => (
+                <span className="flex justify-center gap-1">
                   <button type="button" onClick={() => setEditing(d)} aria-label={t("common.edit")} title={t("common.edit")} className="rounded p-1 text-ink hover:bg-ink-soft"><Pencil size={13} /></button>
                   <button type="button" onClick={() => void remove(d)} aria-label={t("common.delete")} title={t("common.delete")} className="rounded p-1 text-accent-dark hover:bg-accent-soft"><Trash2 size={13} /></button>
                 </span>
-              ) : undefined} />
-            )}
-          </div>
-        )}
+              ) : undefined} />}
+          </section>
+        </>)}
       </main>
       {editing && <Form item={editing === "new" ? null : editing} currency={currency} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); void load(); }} />}
     </div>

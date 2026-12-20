@@ -4,7 +4,6 @@ import CurrencyAmountField from "@/app/components/finance/CurrencyAmountField";
 import { currencyForm, currencyPayload, isForeign, originalAmount, rememberRate, type PayCurrency } from "@/lib/currency";
 import { stampPdf } from "@/lib/printed-doc";
 import { useEffect, useRef, useState } from "react";
-import { isZero } from "@/lib/format";
 import { expenseRequest, expenseUploadProof } from "@/lib/expense-api";
 import { useLanguage } from "@/lib/language-context";
 import SmartCard, { SMART_PAGE, SMART_PANEL, SMART_TITLE } from "@/app/components/dashboard/SmartCard";
@@ -24,7 +23,7 @@ import RraLedgerDialog from "@/app/components/finance/RraLedgerDialog";
 import { NO_EBM_REASONS, SUPPORTS, type NoEbmReason, type Support } from "@/lib/rra-ledger";
 import type { DataValidation as ExcelDataValidation } from "exceljs";
 import { Wallet, TrendingUp, List,
-  Plus, Pencil, Trash2, X, Calendar, BarChart3, AlertCircle, Download, Upload, FileSpreadsheet, FileText, Paperclip, ImageIcon, FileIcon, Receipt, RefreshCw, Search, Filter, ChevronDown, ArrowRightLeft, History, Globe2, Landmark } from "lucide-react";
+  Plus, Pencil, Trash2, X, BarChart3, AlertCircle, Download, Upload, FileSpreadsheet, FileText, Paperclip, ImageIcon, FileIcon, Receipt, RefreshCw, Search, Filter, ChevronDown, ArrowRightLeft, History, Globe2, Landmark } from "lucide-react";
 import { ExpensesSkeleton } from "@/app/components/dashboard/PageSkeletons";
 import Spinner from "@/app/components/ui/Spinner";
 
@@ -1072,7 +1071,6 @@ export default function ExpenseManagementPage() {
   const filteredExpenses = expenses;
 
   const totalPages = Math.ceil(total / pageSize);
-  const hasDateFilter = dateFrom || dateTo;
 
   // ── Card values: from the server, over every record that matches the
   // dates, filters and search (spending only; money received apart) ──────
@@ -1146,10 +1144,10 @@ export default function ExpenseManagementPage() {
           </div>
         </div>
       )}
-      <div className={viewOnly ? SMART_PAGE : "max-w-7xl mx-auto px-3 sm:px-5 py-3 sm:py-4 compact:max-w-[1480px] compact:py-2"}>
+      <div className={SMART_PAGE}>
 
         {/* ── HEADER ─────────────────────────────────────────── */}
-        <div className={`hgv-surface relative overflow-hidden ${viewOnly ? "mb-3 rounded-lg !border-0 !shadow-none md:mb-4" : "mb-2 rounded-xl"}`}>
+        <div className="hgv-surface relative mb-3 overflow-hidden rounded-lg !border-0 !shadow-none md:mb-4">
 
           {/* Single title row */}
           <div className="relative flex items-center gap-2 px-4 pt-2.5 pb-2">
@@ -1225,7 +1223,7 @@ export default function ExpenseManagementPage() {
         </div>
 
         {/* ── STAT CARDS ─────────────────────────────────────── */}
-        <div className={viewOnly ? "mb-3 grid grid-cols-2 gap-3 md:mb-4 md:gap-4 xl:grid-cols-4" : "grid grid-cols-2 sm:grid-cols-4 gap-1.5 mb-2"}>
+        <div className="mb-3 grid grid-cols-2 gap-3 md:mb-4 md:gap-4 xl:grid-cols-4">
           {[
             {
               label: `${t("common.total")} · ${periodLabelLocalized}`,
@@ -1234,48 +1232,36 @@ export default function ExpenseManagementPage() {
                 ? `${t("scope.abroad_short")} ${summaryFiltered.abroad.toLocaleString()} · ${t("scope.rwanda_short")} ${summaryFiltered.rwanda.toLocaleString()}`
                 : `${displayCount} ${t("expenses.records")}`) +
                 (displayIn > 0 ? ` · +${displayIn.toLocaleString()} ${t("expenses.received_not_counted")}` : ""),
-              color: "text-slate-900",
             },
             {
               label: `${t("expenses.records")} · ${periodLabelLocalized}`,
               value: String(displayCount),
               sub: displayTotal.toLocaleString(),
-              color: "text-slate-900",
             },
             {
               label: t("expenses.top_category"),
               value: topCategory ? t(`expenses.cat.${topCategory.category}`) : "-",
               sub: topCategory ? topCategory.total.toLocaleString() : t("common.no_data"),
-              color: "text-slate-900",
             },
             {
               label: t("expenses.categories_used"),
               value: String(displayByCategory.length),
               sub: `${shownCategories.length} ${t("expenses.available")}`,
-              color: "text-slate-900",
             },
-          ].map((card, i) => viewOnly ? (
-            // The accountant's cards; the top category's one filters the list by it.
+          ].map((card, i) => (
+            // The top category's card filters the list by it.
             <SmartCard key={i} title={card.label} value={card.value} note={card.sub} icon={[Wallet, Receipt, TrendingUp, List][i]} tone={i === 2 ? "orange" : "blue"}
               pressed={i === 2 ? !!catFilter : undefined}
               onClick={i === 2 && topCategory ? () => { setCatFilter(catFilter ? "" : topCategory.category as Category); setPage(1); } : undefined} />
-          ) : (
-            <div key={card.label} className="bg-white rounded-lg border border-slate-200 px-2.5 py-2">
-              <div className="flex items-center gap-1 mb-1">
-                <p className="text-[11px] font-medium text-slate-500 leading-none truncate">{card.label}</p>
-              </div>
-              <p className={`text-xl font-bold leading-none tabular-nums ${isZero(card.value) ? "text-slate-900" : card.color}`}>{card.value}</p>
-              {card.sub && <p className="text-[11px] text-slate-500 mt-1 leading-tight truncate">{card.sub}</p>}
-            </div>
           ))}
         </div>
 
         {/* ── EXPENSES TABLE ─────────────────────────────────── */}
-        <div className={viewOnly ? SMART_PANEL : "bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden"}>
-          {viewOnly && <h2 className={`mb-1 ${SMART_TITLE}`}>{catFilter ? t(`expenses.cat.${catFilter}`) : t("nav.expenses")}</h2>}
+        <div className={`${SMART_PANEL} ${viewOnly ? "" : "hgv-grid-actions"}`}>
+          <h2 className={`mb-1 ${SMART_TITLE}`}>{catFilter ? t(`expenses.cat.${catFilter}`) : t("nav.expenses")}</h2>
 
           {/* toolbar */}
-          <div className={`flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 ${viewOnly ? "pb-2" : "border-b border-slate-100 bg-slate-50/60 px-3 py-1.5"}`}>
+          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 pb-2">
             <p className="text-[11px] text-slate-500">
               {t("common.showing")} <span className="font-semibold text-slate-700">{filteredExpenses.length.toLocaleString()}</span> {t("common.of")} <span className="font-semibold text-slate-700">{total.toLocaleString()}</span> {t("expenses.records")}
             </p>
@@ -1317,18 +1303,6 @@ export default function ExpenseManagementPage() {
             </div>
           </div>
           <input ref={fileInputRef} type="file" accept=".csv,.xlsx,.xls" className="hidden" onChange={handleImport} />
-
-          {hasDateFilter && !viewOnly && (
-            <div className="flex items-center gap-2 px-4 py-1.5 border-b border-slate-100 text-xs bg-[#EBF2FD]" style={{ color: "#0a66c2" }}>
-              <Calendar size={13} />
-              <span>
-                {dateFrom && <> {t("common.date")}: <span className="font-semibold">{dateFrom}</span></>}
-                {dateTo   && <> → <span className="font-semibold">{dateTo}</span></>}
-                {" "}· <span className="font-semibold">{total.toLocaleString()}</span> {t("expenses.records")}
-              </span>
-              <button onClick={() => { setDateFrom(""); setDateTo(""); setPage(1); }} className="ml-auto hover:opacity-70" style={{ color: "#0a66c2" }}><X size={13} /></button>
-            </div>
-          )}
 
           {canMoveScope && picked.size > 0 && (() => {
             const chosen = filteredExpenses.filter((e) => picked.has(e.id));
@@ -1534,7 +1508,7 @@ export default function ExpenseManagementPage() {
 
         {/* ── BY-CATEGORY BREAKDOWN ───────────────────────────── */}
         {byCategory.length > 0 && (
-          <div className={viewOnly ? `mt-3 md:mt-4 ${SMART_PANEL}` : "mt-2 bg-white rounded-xl border border-slate-200 px-3 py-2"}>
+          <div className={`mt-3 md:mt-4 ${SMART_PANEL}`}>
             <h2 className="text-xs font-semibold text-slate-700 mb-1.5 flex items-center gap-1.5">
               <BarChart3 size={13} style={{ color: "#0a66c2" }} />
               {t("expenses.breakdown_title")}

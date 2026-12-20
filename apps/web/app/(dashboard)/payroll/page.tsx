@@ -211,7 +211,7 @@ export default function PayrollPage() {
                 )}
               </div>
               {/* 1px gaps over the border colour draw the lines between tiles */}
-              <div className="grid grid-cols-2 gap-px overflow-hidden rounded-b-data bg-border lg:grid-cols-4">
+              <div className="hgv-stat-row hgv-stat-row-inset grid grid-cols-2 gap-px overflow-hidden rounded-b-data bg-border lg:grid-cols-4">
                 <Tile label={t("payroll.tile_total")} value={totals ? fmt(totals.paid_net + totals.due_gross) : "–"}
                   sub={totals ? t("payroll.people_n").replace("{n}", String(totals.employees)) : ""} />
                 <Tile label={t("payroll.paid")} value={totals ? fmt(totals.paid_net) : "–"} tone="success"
@@ -227,7 +227,7 @@ export default function PayrollPage() {
             {skeleton ? <RowsSkeleton /> : month === null ? <div className="min-h-[200px]" /> : month.rows.length === 0 ? (
               <Empty text={t("payroll.no_one_this_month")} action={t("payroll.add_employee")} onAction={() => setEditing("new")} />
             ) : (
-              <section className="hgv-fade-in overflow-hidden rounded-data border border-border bg-white">
+              <section className="hgv-rows hgv-fade-in overflow-hidden rounded-data border border-border bg-white">
                 {/* Every pay slip of the month at once (one A4 page each), and the month's sheet */}
                 <div className="flex flex-wrap items-center gap-2 border-b border-border px-4 py-2.5">
                   <label className="relative mr-auto w-full sm:w-64">
@@ -496,7 +496,7 @@ function Tile({ label, value, sub, tone, progress }: {
 }) {
   const color = tone === "success" ? "text-success" : tone === "warning" ? "text-warning" : "text-text";
   return (
-    <div className="bg-white px-4 py-3">
+    <div className={`bg-white px-4 py-3 ${tone === "warning" ? "hgv-warn" : ""}`}>
       <p className="text-[11px] font-semibold uppercase tracking-wide text-text-muted">{label}</p>
       <p className={`hgv-figure mt-1 text-xl font-bold ${color}`}>{value}</p>
       {progress !== undefined && (

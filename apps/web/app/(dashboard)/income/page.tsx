@@ -262,7 +262,7 @@ export default function IncomePage() {
 
         {/* Figures: no zeros before they are known */}
         {loading && rows.length === 0 ? <IncomeFigures /> : (
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 mb-2">
+        <div className="hgv-stat-row grid grid-cols-2 lg:grid-cols-4 gap-2 mb-2">
           <Figure label={isCar && scopeFilter ? `${t("income.total")} · ${t(scopeFilter === "abroad" ? "scope.abroad_short" : "scope.rwanda_short")}` : t("income.total")}
             value={`${currency} ${money(isCar && scopeFilter ? (totals?.[scopeFilter] ?? 0) : (totals?.total ?? 0))}`}
             detail={`${rows.length} ${t("income.records")}`} strong />

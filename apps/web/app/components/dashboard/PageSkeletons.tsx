@@ -62,14 +62,13 @@ function Banner({ chips = 0, tabs = false, search = true, filter = true, dates =
 }
 
 /** The row of figures under the banner. */
-function Figures({ n, cols, note = false }: { n: number; cols: string; note?: boolean }) {
+function Figures({ n, cols }: { n: number; cols: string }) {
   return (
     <div className={`mb-2 grid gap-1.5 ${cols}`}>
       {Array.from({ length: n }, (_, i) => (
-        <div key={i} className="rounded-lg border border-slate-200 bg-white px-2.5 py-2">
+        <div key={i} className="hgv-card-bone rounded-lg border border-slate-200 bg-white px-2.5 py-2">
           <Bone className="h-2.5" style={{ width: [72, 56, 84, 64][i % 4] }} />
           <Bone className="mt-1.5 h-[23px] compact:h-[15px]" style={{ width: [40, 88, 32, 64][i % 4] }} />
-          {note && <Bone className="mt-2 h-3 w-16" />}
         </div>
       ))}
     </div>
@@ -217,7 +216,7 @@ export function ExpensesSkeleton() {
         </div>
         <Dates />
       </div>
-      {viewOnly ? <SmartCardBones n={4} className="mb-3 grid grid-cols-2 gap-3 md:mb-4 md:gap-4 xl:grid-cols-4" /> : <Figures n={4} cols="grid-cols-2 sm:grid-cols-4" note />}
+      <SmartCardBones n={4} className="mb-3 grid grid-cols-2 gap-3 md:mb-4 md:gap-4 xl:grid-cols-4" />
       <TableSkeleton cols={[3, 6, 3, 3, 2, 3, 3, 3]} main={1} rows={9} />
     </Page>
   );
@@ -248,7 +247,7 @@ export function IncomeFigures() {
     <SkeletonRegion className="mb-2">
       <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
         {[0, 1, 2, 3].map((i) => (
-          <div key={i} className={`rounded-xl border px-3.5 py-3 compact:px-2.5 compact:py-1.5 ${i ? "border-slate-200 bg-white" : "border-[#0a66c2]/25 bg-[#EBF2FD]"}`}>
+          <div key={i} className={`hgv-card-bone rounded-xl border px-3.5 py-3 compact:px-2.5 compact:py-1.5 ${i ? "border-slate-200 bg-white" : "border-[#0a66c2]/25 bg-[#EBF2FD]"}`}>
             <Bone className="my-[3px] h-2.5 w-24 max-w-full" />
             <Bone className="mt-2.5 h-5 w-28 max-w-full compact:h-3.5" />
             <Bone className="mb-0.5 mt-2.5 h-3 w-20" />
@@ -317,15 +316,7 @@ export function LedgerSkeleton() {
 }
 
 function DeclarationsSkeleton() {
-  const viewOnly = useExpensesOnly();
-  if (viewOnly) return <div className={SMART_PAGE}><SkeletonRegion><SmartCardBones n={6} /></SkeletonRegion></div>;
-  return (
-    <Page>
-      <div className="mb-2 flex items-center gap-2"><Bone className="mr-auto h-4 w-36" /><Bone className="h-7 w-16 !rounded-lg" /></div>
-      <div className="mb-2 flex flex-wrap gap-1.5">{[52, 88, 76, 80, 84, 72].map((w, i) => <Bone key={i} className="h-[26px] !rounded-full" style={{ width: w }} />)}</div>
-      <TableSkeleton cols={[3, 2, 2, 2, 2, 2, 2, 2]} rows={10} tools={0} />
-    </Page>
-  );
+  return <div className={SMART_PAGE}><SkeletonRegion><SmartCardBones n={6} /></SkeletonRegion></div>;
 }
 
 export function ReportsSkeleton({ isCar }: { isCar: boolean }) {

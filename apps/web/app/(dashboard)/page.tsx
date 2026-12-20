@@ -407,7 +407,7 @@ function DesktopHome() {
         <div className={isCar ? "" : "flex flex-col gap-2 lg:flex-row lg:items-stretch"}>
 
         {/* ── KEY FIGURES — one compact row ─────────────────────────────────── */}
-        <section className={`grid grid-cols-2 gap-2 sm:grid-cols-3 ${isCar ? (fin ? "lg:grid-cols-6" : "lg:grid-cols-5") : "min-w-0 flex-1 content-center lg:grid-cols-3"}`}>
+        <section className={`hgv-stat-row grid grid-cols-2 gap-2 sm:grid-cols-3 ${isCar ? (fin ? "lg:grid-cols-6" : "lg:grid-cols-5") : "min-w-0 flex-1 content-center lg:grid-cols-3"}`}>
           {fin && <StatCard size="sm"
             label={t("dash.revenue_week")}
             value={fmtCurrency(stats.revenue)}

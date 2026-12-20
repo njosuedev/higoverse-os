@@ -14,7 +14,7 @@ import { MessagesSkeleton } from "@/app/components/dashboard/PageSkeletons";
 import EmojiPicker from "@/app/components/EmojiPicker";
 import { isDoc, type FileRef } from "@/lib/chat-crypto";
 import { useLanguage } from "@/lib/language-context";
-import { useExpensesOnly } from "@/lib/permissions";
+import { useExpensesOnly, useSmartLook } from "@/lib/permissions";
 import { FADE, toneStyle } from "@/app/components/dashboard/SmartCard";
 import { useShop } from "@/lib/shop-context";
 import { codeWith, downloadDoc, loadThread, MAX_DOC_BYTES, MAX_DOCS, MAX_PHOTOS, photoUrl, send, setOpenConversation, startChat, unreadTotal, useChat, type Member, type Msg } from "@/lib/chat";
@@ -67,12 +67,13 @@ function ago(iso: string) {
 }
 
 const PLAIN_FRAME = "mx-auto flex h-[calc(var(--hgv-dvh,100dvh)-52px-env(safe-area-inset-top)-var(--hgv-tabbar,0px))] max-w-7xl overflow-hidden border-x border-border bg-white";
-/** A car company's accountant: a box with air around it, like their Home. */
+/** Owners, managers and accountants: a box with air around it. */
 const SMART_FRAME = `${PLAIN_FRAME} md:my-4 md:!h-[calc(var(--hgv-dvh,100dvh)-84px-env(safe-area-inset-top)-var(--hgv-tabbar,0px))] md:w-[calc(100%-2.5rem)] md:rounded-lg md:border-x-0 compact:max-w-[1440px]`;
 
 function MessagesInner() {
   const { t } = useLanguage();
-  const smart = useExpensesOnly();
+  const smart = useSmartLook();
+  const viewOnly = useExpensesOnly();
   const chat = useChat();
   const params = useSearchParams();
   const router = useRouter();
@@ -108,8 +109,8 @@ function MessagesInner() {
       <aside className={`${person ? "hidden md:flex" : "flex"} w-full flex-col border-r border-border md:w-[360px] md:flex-none`}>
         <div className={`flex items-center justify-between px-4 ${smart ? `mb-2 py-3 ${FADE}` : "pb-2 pt-4"}`} style={smart ? toneStyle("blue") : undefined}>
           <h1 className={`font-display text-xl font-bold ${smart ? "text-white" : "text-text"}`}>{t("chat.title")}</h1>
-          {chat.canManage && !smart && (
-            <Link href="/team" className="flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold text-ink hover:bg-ink-soft">
+          {chat.canManage && !viewOnly && (
+            <Link href="/team" className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold text-ink ${smart ? "bg-white" : "hover:bg-ink-soft"}`}>
               <UserPlus size={14} /> {t("team.title")}
             </Link>
           )}
