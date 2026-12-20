@@ -4,6 +4,7 @@
 // company's tax declarations, and nothing else. The manager enters the
 // declarations (Tax declarations page); a card opens the ones it counts.
 
+import type React from "react";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { AlertTriangle, CalendarClock, CircleCheck, FileCheck2, FileText, HandCoins, List, type LucideIcon } from "lucide-react";
@@ -15,11 +16,13 @@ const REFRESH_MS = 60_000;
 const ICON: Record<CardKey, LucideIcon> = {
   current: FileText, late: CalendarClock, declared: FileCheck2, paid: CircleCheck, unpaid: HandCoins, types: List,
 };
-/** The two colours of the Higoverse logo (a touch deeper, so white reads on
- *  them): orange for what needs attention, blue for the rest. Set as styles:
- *  dark mode re-colours the blue classes. */
-const BLUE = "#0062d1", ORANGE = "#cc4c00";
-const FILL: Record<CardKey, string> = { current: BLUE, late: ORANGE, declared: BLUE, paid: BLUE, unpaid: ORANGE, types: BLUE };
+/** The two colours of the Higoverse logo, deep on the left and fading to pale
+ *  on the right: orange for what needs attention, blue for the rest. The text
+ *  stays over the deep part; on phones it fills the card, so the fade stops at
+ *  the logo's own colour. Set as styles: dark mode re-colours the blue classes. */
+const BLUE = { "--a": "#0055bd", "--b": "#1473e6", "--c": "#c3e1ff", color: "#0062d1" } as React.CSSProperties;
+const ORANGE = { "--a": "#bd4400", "--b": "#e65c00", "--c": "#ffdcbd", color: "#cc4c00" } as React.CSSProperties;
+const FILL: Record<CardKey, React.CSSProperties> = { current: BLUE, late: ORANGE, declared: BLUE, paid: BLUE, unpaid: ORANGE, types: BLUE };
 
 const PAGE = "mx-auto max-w-7xl px-3 py-3 sm:px-5 sm:py-4 compact:max-w-[1480px]";
 const GRID = "grid grid-cols-2 gap-3 md:grid-cols-3 md:gap-4";
@@ -57,14 +60,14 @@ export default function AccountantHome() {
               const Icon = ICON[k];
               return (
                 <Link key={k} href={`/declarations${k === "types" ? "" : `?status=${k}`}`}
-                  className="flex min-h-[104px] items-center gap-3 rounded-lg px-4 py-3 text-white transition-[filter] hover:brightness-110 md:px-5"
-                  style={{ background: FILL[k] }}>
-                  <div className="min-w-0 flex-1">
+                  className="flex min-h-[104px] items-center gap-3 rounded-lg bg-[linear-gradient(100deg,var(--a),var(--b))] px-4 py-3 transition-[filter] hover:brightness-105 md:bg-[linear-gradient(100deg,var(--a),var(--b)_55%,var(--c))] md:px-5"
+                  style={FILL[k]}>
+                  <div className="min-w-0 flex-1 text-white">
                     <h2 className="text-[13px] font-semibold leading-tight md:text-[16px]">{t(`decl.card_${k}`)}</h2>
                     <span aria-hidden="true" className="mt-2 block h-0.5 w-full max-w-[210px] bg-white/35"><span className="block h-full w-2/5" style={{ background: "#fff" }} /></span>
                     <p className="mt-1.5 text-[26px] font-bold leading-none tabular-nums md:text-[30px]">{n.toLocaleString()}</p>
                   </div>
-                  <span aria-hidden="true" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/15 max-sm:hidden"><Icon size={18} /></span>
+                  <span aria-hidden="true" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full max-sm:hidden" style={{ background: "#fff" }}><Icon size={18} /></span>
                 </Link>
               );
             })}
