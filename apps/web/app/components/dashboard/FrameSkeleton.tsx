@@ -47,7 +47,7 @@ export function SideMenuSkeleton({ role = "owner", isCar }: { role?: string; isC
   const ledger = boss && isCar !== false;
   const groups = [
     1,
-    viewer ? 1 : (books ? 2 : 0) + (reports ? 1 : 0) + (ledger ? 1 : 0),
+    viewer ? 2 : (books ? (isCar ? 3 : 2) : 0) + (reports ? 1 : 0) + (ledger ? 1 : 0),
     !viewer && PAYROLL_ROLES.includes(role) ? 2 : 0,
   ].filter(Boolean);
   return (

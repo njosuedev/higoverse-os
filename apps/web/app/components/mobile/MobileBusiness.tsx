@@ -15,7 +15,7 @@ import { useAuth } from "@/lib/auth-context";
 import { useLanguage } from "@/lib/language-context";
 import { useShop } from "@/lib/shop-context";
 import { useShopSettings } from "@/lib/shop-settings-context";
-import { useCanSeeFinancials, useCanUseExpenses, useCanUseLedger } from "@/lib/permissions";
+import { useCanSeeFinancials, useCanUseExpenses, useCanUseDeclarations, useCanUseLedger } from "@/lib/permissions";
 import { useThemePref } from "@/lib/theme";
 import { LANGUAGES } from "@/lib/i18n";
 import { settingsRequest } from "@/lib/settings-api";
@@ -35,6 +35,7 @@ export default function MobileBusiness() {
   const fin = useCanSeeFinancials();
   const expenses = useCanUseExpenses();
   const ledger = useCanUseLedger();
+  const declarations = useCanUseDeclarations();
   const [themePref, setThemePref] = useThemePref();
   const chat = useChat();
   const isCar = layout === "car";
@@ -79,6 +80,7 @@ export default function MobileBusiness() {
         <Row icon={<UsersRound size={20} />} title={t("team.title")} sub={t("team.menu_sub")} href="/team" />
         {expenses && <Row icon={<Receipt size={20} />} title={t("exp.title")} sub={t("exp.menu_sub")} href="/expenses" />}
         {expenses && <Row icon={<TrendingUp size={20} />} title={t("income.title")} sub={t("income.menu_sub")} href="/income" />}
+        {declarations && <Row icon={<FileText size={20} />} title={t("decl.title")} href="/declarations" />}
         {ledger && <Row icon={<BookOpen size={20} />} title={t("ledger.title")} href="/ledger" />}
       </Group>
 

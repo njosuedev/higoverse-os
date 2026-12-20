@@ -8,7 +8,8 @@ security = HTTPBearer()
 
 
 # A car company's accountant may only view the expense book: reading
-# /expenses (the list, totals, receipts, the RRA pack). Adding, editing,
+# /expenses (the list, totals, receipts, the RRA pack) and the company's tax
+# declarations (entered by the manager). Adding, editing,
 # deleting, income, payroll and the general ledger are closed to them.
 def expenses_only(payload: dict) -> bool:
     return payload.get("layout") == "car" and payload.get("role") == "accountant"
@@ -17,7 +18,7 @@ def expenses_only(payload: dict) -> bool:
 def _expense_read(request: Request) -> bool:
     route = getattr(request.scope.get("route"), "path", "") or request.url.path
     return request.method in ("GET", "HEAD") and any(
-        route == base or route.startswith(base + "/") for base in ("/expenses",))
+        route == base or route.startswith(base + "/") for base in ("/expenses", "/declarations"))
 
 
 def get_current_user(

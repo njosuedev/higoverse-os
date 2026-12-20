@@ -14,12 +14,12 @@ import { useShop } from "@/lib/shop-context";
 import { useAppTheme, useThemePref } from "@/lib/theme";
 import { LANGUAGES } from "@/lib/i18n";
 import { settingsRequest } from "@/lib/settings-api";
-import { useCanSeeFinancials, useCanUseExpenses, useCanUseLedger, useExpensesOnly } from "@/lib/permissions";
+import { useCanSeeFinancials, useCanUseDeclarations, useCanUseExpenses, useCanUseLedger, useExpensesOnly } from "@/lib/permissions";
 import { ScanBarcode, Sun, Moon, Monitor,
   Home, Package, Truck, ShoppingCart, BarChart3,
   Users, ChevronDown, Receipt,
   Settings, LogOut, Globe,
-  MessageCircle, Search, UsersRound, HandCoins, CalendarCheck, TrendingUp, BookOpen } from "lucide-react";
+  MessageCircle, Search, UsersRound, HandCoins, CalendarCheck, TrendingUp, BookOpen, FileText } from "lucide-react";
 import {
   House, Gear, Package as PackageTab, Car, ChatCircleDots, Receipt as ReceiptTab, Storefront, type Icon as PhosphorIcon,
 } from "@phosphor-icons/react";
@@ -45,6 +45,7 @@ const BUSINESS_MENUS: NavItem[] = [
   { key: "nav.messages",  href: "/messages",  icon: MessageCircle },
   { key: "nav.expenses",  href: "/expenses",  icon: Receipt      },
   { key: "nav.income",    href: "/income",    icon: TrendingUp   },
+  { key: "decl.menu",     href: "/declarations", icon: FileText },
   { key: "nav.ledger",    href: "/ledger",    icon: BookOpen     },
   { key: "nav.reports",   href: "/reports",   icon: BarChart3    },
   { key: "nav.payroll",   href: "/payroll",   icon: HandCoins    },
@@ -121,6 +122,7 @@ export default function DashboardHeader({ loading = false }: { loading?: boolean
   const canUseExpenses = useCanUseExpenses();
   // The General Ledger: a car company's owner and accountant.
   const canUseLedger = useCanUseLedger();
+  const canUseDeclarations = useCanUseDeclarations();
   // The platform admin gets a frame of their own: no business menus at all.
   // Known as soon as the user is (an admin has no business to wait for).
   if (ready && isPlatformRole(user?.role)) return <AdminChrome />;
@@ -139,8 +141,9 @@ export default function DashboardHeader({ loading = false }: { loading?: boolean
     // Payroll: the owner, managers and the accountant.
     .filter((m) => m.href !== "/payroll" || PAYROLL_ROLES.includes(user?.role ?? ""))
     .filter((m) => m.href !== "/ledger" || canUseLedger)
-    // A car company's accountant: Expenses and Messages only.
-    .filter((m) => !expensesOnly || ["/expenses", "/messages"].includes(m.href));
+    .filter((m) => m.href !== "/declarations" || canUseDeclarations)
+    // A car company's accountant: Tax declarations, Expenses and Messages only.
+    .filter((m) => !expensesOnly || ["/declarations", "/expenses", "/messages"].includes(m.href));
 
   // Tablets and computers: Home, Vehicles / Inventory, Customers / Partners
   // and Sales across the top; everything else down the sidebar.
@@ -488,7 +491,7 @@ function TopLink({ menu, pathname, t }: { menu: NavItem; pathname: string; t: (k
 
 /** Sidebar pages, by section. */
 const BUSINESS_SIDE = ["/purchases", "/messages"];
-const FINANCE_SIDE = ["/expenses", "/income", "/ledger", "/reports"];
+const FINANCE_SIDE = ["/expenses", "/income", "/declarations", "/ledger", "/reports"];
 
 /** A sidebar section: its name on computers, a thin line on tablets. */
 function SideGroup({ label, first = false, children }: { label: string; first?: boolean; children: React.ReactNode }) {

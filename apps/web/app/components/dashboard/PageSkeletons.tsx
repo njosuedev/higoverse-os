@@ -315,6 +315,16 @@ export function LedgerSkeleton() {
   return <Page><MoneyBanner ledger /><LedgerRows /></Page>;
 }
 
+function DeclarationsSkeleton() {
+  return (
+    <Page>
+      <div className="mb-2 flex items-center gap-2"><Bone className="mr-auto h-4 w-36" /><Bone className="h-7 w-16 !rounded-lg" /></div>
+      <div className="mb-2 flex flex-wrap gap-1.5">{[52, 88, 76, 80, 84, 72].map((w, i) => <Bone key={i} className="h-[26px] !rounded-full" style={{ width: w }} />)}</div>
+      <TableSkeleton cols={[3, 2, 2, 2, 2, 2, 2, 2]} rows={10} tools={0} />
+    </Page>
+  );
+}
+
 export function ReportsSkeleton({ isCar }: { isCar: boolean }) {
   return (
     <Page>
@@ -497,6 +507,7 @@ export function RouteSkeleton({ pathname, isCar }: { pathname: string; isCar: bo
       case "purchases":  return <PurchasesSkeleton />;
       case "expenses":   return <ExpensesSkeleton />;
       case "income":     return <IncomeSkeleton />;
+      case "declarations": return <DeclarationsSkeleton />;
       case "ledger":     return <LedgerSkeleton />;
       case "reports":    return <ReportsSkeleton isCar={isCar} />;
       case "attendance": return <StaffSkeleton />;

@@ -261,7 +261,7 @@ def _car_accountant_may(method: str, path: str) -> bool:
     if SERVICE == "sale-service" and path.startswith("/chat/"):
         return True
     if SERVICE == "expense-service":
-        return method == "GET" and (path == "/expenses" or path.startswith("/expenses/"))
+        return method == "GET" and (path in ("/expenses", "/declarations") or path.startswith("/expenses/"))
     if SERVICE in ("shop-service", "settings-service"):
         return method == "GET"
     return SERVICE == "auth-service"  # their own account: sign-in, password
@@ -721,3 +721,38 @@ def test_search_totals_cover_every_match(client):
         for x in made_in:
             client.delete(f"/incomes/{x}", headers=owner)
         client.delete(f"/expenses/{b_id}", headers=other)
+
+
+def test_tax_declarations(client):
+    """The manager enters them, the accountant only reads, cashiers and other
+    companies get nothing, and one tax has one declaration per period."""
+    if SERVICE != "expense-service":
+        pytest.skip("expense-service only")
+    mgr = auth(token(SHOP_A, "manager", layout="car"))
+    acct = auth(token(SHOP_A, "accountant", layout="car"))
+    body = {"tax_type": "vat", "period": "2026-11", "due_date": "2026-12-15", "amount": 500000}
+    for role, layout in (("accountant", "car"), ("accountant", "retail"), ("cashier", "car")):
+        assert client.post("/declarations", json=body, headers=auth(token(SHOP_A, role, layout=layout))).status_code == 403
+    r = client.post("/declarations", json=body, headers=mgr)
+    assert r.status_code == 200, r.text[:300]
+    did = r.json()["data"]["id"]
+    try:
+        assert r.json()["data"]["declared_on"] is None
+        assert client.post("/declarations", json=body, headers=mgr).status_code == 409
+        for bad in ({"period": "2026-13"}, {"period": "Nov"}, {"paid": 10}, {"amount": -1},
+                    {"declared_on": "2026-12-10", "paid": 500001}):
+            assert client.post("/declarations", json={**body, "period": "2026-10", **bad}, headers=mgr).status_code == 422, bad
+        assert did in client.get("/declarations", headers=acct).text
+        assert client.get("/declarations", headers=auth(token(SHOP_A, "cashier", layout="car"))).status_code == 403
+        full = {**body, "declared_on": "2026-12-10", "paid": 200000, "reference": "R-1"}
+        assert client.put(f"/declarations/{did}", json=full, headers=acct).status_code == 403
+        assert client.delete(f"/declarations/{did}", headers=acct).status_code == 403
+        r = client.put(f"/declarations/{did}", json=full, headers=mgr)
+        assert r.status_code == 200 and r.json()["data"]["paid"] == 200000
+        b = auth(token(SHOP_B, "owner", layout="car"))
+        assert did not in client.get("/declarations", headers=b).text
+        assert client.put(f"/declarations/{did}", json=full, headers=b).status_code == 404
+        assert client.delete(f"/declarations/{did}", headers=b).status_code == 404
+    finally:
+        assert client.delete(f"/declarations/{did}", headers=mgr).status_code == 200
+    assert did not in client.get("/declarations", headers=acct).text

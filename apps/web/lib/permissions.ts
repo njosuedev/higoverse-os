@@ -50,7 +50,7 @@ export function isExpensesOnly(role: string | undefined, layout: string | undefi
 }
 
 /** The pages a car company's accountant may open (view only). */
-export const EXPENSES_ONLY_ROUTES = ["/", "/expenses", "/messages", "/settings"];
+export const EXPENSES_ONLY_ROUTES = ["/", "/declarations", "/expenses", "/messages", "/settings"];
 
 /** Whether the signed-in user may only view expenses. Accountants count as
  *  restricted until the shop's layout has loaded (fails closed). */
@@ -60,6 +60,14 @@ export function useExpensesOnly(): boolean {
   if (user?.role !== "accountant") return false;
   if (loading) return true;
   return isExpensesOnly(user.role, shop?.layout);
+}
+
+/** Tax declarations: car companies only. The owner and the manager enter
+ *  them, the accountant reads them (routes/declarations.py). */
+export function useCanUseDeclarations(): boolean {
+  const books = useCanUseExpenses();
+  const { shop, loading } = useShop();
+  return books && !loading && normalizeLayout(shop?.layout) === "car";
 }
 
 /** The General Ledger (Ledger page): a car company's owner (and admins).
