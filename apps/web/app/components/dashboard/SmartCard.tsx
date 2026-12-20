@@ -28,7 +28,7 @@ export const SMART_GRID = "grid grid-cols-2 gap-3 md:grid-cols-3 md:gap-4";
 export const SMART_PANEL = "hgv-grid rounded-lg bg-white px-3 pb-3 pt-3 md:px-6";
 export const SMART_TITLE = "text-center text-[19px] font-bold text-text";
 
-const BOX = "flex min-h-[104px] min-w-0 items-center gap-3 rounded-lg px-4 py-3 text-left md:px-5";
+const BOX = "hgv-smart-card flex min-h-[104px] min-w-0 items-center gap-3 rounded-lg px-4 py-3 text-left md:px-5";
 
 export default function SmartCard({ title, value, note, icon: Icon, tone = "blue", busy, pressed, expanded, onClick }: {
   title: string; value: string; note?: string; icon: LucideIcon; tone?: Tone;

@@ -665,12 +665,13 @@ select:-webkit-autofill {
    The look of the car accountant's Home, for everyone signed in,
    the admin panel too (html[data-smart], set by CompactView). Rows of figures marked
    .hgv-stat-row become cards in the logo's blue, orange (.hgv-warn) for what
-   needs attention; the boxes lose their border; tables have lines all around
+   needs attention, on Home only (html[data-cards]; also the car accountant's
+   pages and the admin panel): elsewhere cards stay white; the boxes lose their border; tables have lines all around
    and are centred (phones show each row as a block instead). */
-html[data-smart] .hgv-stat-row { gap: 10px; }
-html[data-smart] .hgv-stat-row-inset { padding: 10px; background: transparent; }
-html[data-smart] .hgv-stat-row > :not(a),
-html[data-smart] .hgv-stat-row > a > div {
+html[data-smart][data-cards] .hgv-stat-row { gap: 10px; }
+html[data-smart][data-cards] .hgv-stat-row-inset { padding: 10px; background: transparent; }
+html[data-smart][data-cards] .hgv-stat-row > :not(a),
+html[data-smart][data-cards] .hgv-stat-row > a > div {
   --card: #0055bd, #1473e6 70%, #5ea3f3;
   display: block;
   min-height: 84px;
@@ -679,25 +680,25 @@ html[data-smart] .hgv-stat-row > a > div {
   border-radius: 8px;
   background: linear-gradient(100deg, var(--card)) !important;
 }
-html[data-smart] .hgv-stat-row > .hgv-warn,
-html[data-smart] .hgv-stat-row > a > .hgv-warn { --card: #bd4400, #d95600 75%, #f0934f; }
-html[data-smart] .hgv-stat-row :is(p, h3, span, svg, div) { color: #ffffff !important; }
+html[data-smart][data-cards] .hgv-stat-row > .hgv-warn,
+html[data-smart][data-cards] .hgv-stat-row > a > .hgv-warn { --card: #bd4400, #d95600 75%, #f0934f; }
+html[data-smart][data-cards] .hgv-stat-row :is(p, h3, span, svg, div) { color: #ffffff !important; }
 /* The name, over a short line; then the figure. */
-html[data-smart] .hgv-stat-row > :not(a) > :first-child,
-html[data-smart] .hgv-stat-row > a > div > :first-child {
+html[data-smart][data-cards] .hgv-stat-row > :not(a) > :first-child,
+html[data-smart][data-cards] .hgv-stat-row > a > div > :first-child {
   margin: 0 0 8px;
   padding-bottom: 7px;
   background: linear-gradient(90deg, #ffffff 40%, rgb(255 255 255 / 0.35) 0) left bottom / 100% 2px no-repeat;
 }
-html[data-smart] .hgv-stat-row > * > p:first-child,
-html[data-smart] .hgv-stat-row > * > :first-child p { font-size: 12.5px; font-weight: 600; line-height: 1.25; letter-spacing: 0; text-transform: none; }
-html[data-smart] .hgv-stat-row > * > p:nth-child(2),
-html[data-smart] .hgv-stat-row h3 { margin: 0; font-size: 20px !important; font-weight: 700; line-height: 1.15 !important; }
+html[data-smart][data-cards] .hgv-stat-row > * > p:first-child,
+html[data-smart][data-cards] .hgv-stat-row > * > :first-child p { font-size: 12.5px; font-weight: 600; line-height: 1.25; letter-spacing: 0; text-transform: none; }
+html[data-smart][data-cards] .hgv-stat-row > * > p:nth-child(2),
+html[data-smart][data-cards] .hgv-stat-row h3 { margin: 0; font-size: 20px !important; font-weight: 700; line-height: 1.15 !important; }
 /* A badge or icon tile in a card: no tint of its own behind the white. */
-html[data-smart] .hgv-stat-row > * > :first-child :is(span, div) { border-color: transparent; background-color: transparent !important; }
-html[data-smart] .hgv-stat-row > * > :first-child > span { padding: 0; font-size: 12.5px; }
-html[data-smart] .hgv-stat-row > [aria-pressed="true"] { outline: 2px solid var(--color-ink); outline-offset: 2px; }
-html[data-smart] .hgv-card-bone { min-height: 84px; border-radius: 8px; }
+html[data-smart][data-cards] .hgv-stat-row > * > :first-child :is(span, div) { border-color: transparent; background-color: transparent !important; }
+html[data-smart][data-cards] .hgv-stat-row > * > :first-child > span { padding: 0; font-size: 12.5px; }
+html[data-smart][data-cards] .hgv-stat-row > [aria-pressed="true"] { outline: 2px solid var(--color-ink); outline-offset: 2px; }
+html[data-smart][data-cards] .hgv-card-bone { min-height: 84px; border-radius: 8px; }
 
 html[data-smart] main .hgv-surface,
 html[data-smart] .hgv-surface:not([role="dialog"], .fixed *),
@@ -707,10 +708,21 @@ html[data-smart] .hgv-rows { border-color: transparent; border-radius: 8px; box-
 html[data-smart]:not([data-theme="dark"]) :is(div, section, a):is(.rounded-xl, .rounded-data).border.bg-white:not(.bg-white *, .hgv-surface *, header *, aside *, .fixed, .fixed *, .absolute, [role="dialog"], [role="menu"]) { border-color: transparent; }
 
 /* The phone screens' own cards, filled with the same colours. */
-html[data-smart] .hgv-fill { border-color: transparent; background: linear-gradient(100deg, #0055bd, #1473e6 70%, #5ea3f3) !important; }
-html[data-smart] .hgv-fill.hgv-warn { background: linear-gradient(100deg, #bd4400, #d95600 75%, #f0934f) !important; }
-html[data-smart] .hgv-fill :is(p, span, svg) { color: #ffffff !important; }
-html[data-smart] .hgv-fill span:has(> svg), html[data-smart] .hgv-fill .rounded-full { background-color: rgb(255 255 255 / 0.2) !important; }
+html[data-smart][data-cards] .hgv-fill { border-color: transparent; background: linear-gradient(100deg, #0055bd, #1473e6 70%, #5ea3f3) !important; }
+html[data-smart][data-cards] .hgv-fill.hgv-warn { background: linear-gradient(100deg, #bd4400, #d95600 75%, #f0934f) !important; }
+html[data-smart][data-cards] .hgv-fill :is(p, span, svg) { color: #ffffff !important; }
+html[data-smart][data-cards] .hgv-fill span:has(> svg), html[data-smart][data-cards] .hgv-fill .rounded-full { background-color: rgb(255 255 255 / 0.2) !important; }
+
+/* SmartCard away from Home: a white card with the figure in ink. */
+html:not([data-cards]) .hgv-smart-card { background: #ffffff !important;
+}
+html[data-theme="dark"]:not([data-cards]) .hgv-smart-card { background: var(--surface) !important; }
+html:not([data-cards]) .hgv-smart-card { border: 1px solid var(--color-border); }
+html:not([data-cards]) .hgv-smart-card :is(h2, p) { color: var(--color-text) !important; }
+html:not([data-cards]) .hgv-smart-card h2 { color: var(--color-text-muted) !important; }
+html:not([data-cards]) .hgv-smart-card > div > span[aria-hidden] { background: var(--color-border) !important; }
+html:not([data-cards]) .hgv-smart-card > div > span[aria-hidden] > span { background: currentColor !important; }
+html:not([data-cards]) .hgv-smart-card > span[aria-hidden] { background: var(--color-paper-dim) !important; }
 
 @media (min-width: 640px) {
   :is(.hgv-grid, html[data-smart] .hgv-rows) table { border-collapse: collapse; }

@@ -4,9 +4,14 @@
 // small text, slim rows. The sizes are in globals.css ("COMPACT PAGES") and
 // in the compact:… classes. Phones and tablets keep their size, and the
 // admin panel has its own compact layout. Every page, the admin panel
-// included, has the colour cards and centred tables ("SMART PAGES").
+// included, has the centred tables ("SMART PAGES"); the colour cards are
+// on Home only, and on every page of a car company's accountant and the
+// admin panel (data-cards).
 
 import { useLayoutEffect } from "react";
+import { usePathname } from "next/navigation";
+import { useLanguage } from "@/lib/language-context";
+import { isAdminRoute } from "@/lib/admin-nav";
 import { isPlatformRole } from "@/lib/auth";
 import { useAuth } from "@/lib/auth-context";
 
@@ -23,5 +28,12 @@ export default function CompactView() {
     if (smart) document.documentElement.dataset.smart = "";
     else delete document.documentElement.dataset.smart;
   }, [smart]);
+  const path = usePathname();
+  const { layout } = useLanguage();
+  const cards = smart && (path === "/" || isAdminRoute(path) || isPlatformRole(user.role) || (user.role === "accountant" && layout === "car"));
+  useLayoutEffect(() => {
+    if (cards) document.documentElement.dataset.cards = "";
+    else delete document.documentElement.dataset.cards;
+  }, [cards]);
   return null;
 }
