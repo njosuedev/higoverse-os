@@ -2,13 +2,12 @@
 
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { useReportReady } from "@/lib/home-ready";
-import Link from "next/link";
-import { Car, Images, Sparkles, TriangleAlert, Clock, X } from "lucide-react";
+import { Car, Sparkles, TriangleAlert, Clock } from "lucide-react";
 import CarQuickView from "@/app/components/items/CarQuickView";
 import { itemRequest } from "@/lib/product-api";
 import { useLanguage } from "@/lib/language-context";
 import { useAutoRefresh } from "@/lib/hooks";
-import { carTypeLabel, parseAttributes } from "@/lib/business-layout";
+import { parseAttributes } from "@/lib/business-layout";
 
 interface CarRow { id: string; name: string; thumbnail?: string | null; attributes?: string | null; created_at?: string | null; selling_price?: number | null }
 type Kind = "added" | "fines" | "pending";
@@ -16,7 +15,6 @@ type Kind = "added" | "fines" | "pending";
 interface Entry { key: string; kind: Kind; car: CarRow; day: string; at?: string; detail?: string }
 
 const DAYS = 3;
-const MAX_SHOWN = 8;
 
 // Status dates are written as UTC calendar days (VehicleGrid `today()`), and
 // created_at is a UTC timestamp — so compare everything on the UTC day.
@@ -28,15 +26,6 @@ const toIso = (ts?: string | null) => {
   return isNaN(d.getTime()) ? "" : d.toISOString();
 };
 const utcDay = (ts?: string | null) => toIso(ts).slice(0, 10);
-
-const COLOR: Record<Kind, string> = {
-  added: "var(--color-success)",
-  fines: "var(--color-accent)",
-  pending: "var(--color-warning)",
-};
-const BADGE: Record<Kind, string> = {
-  added: "bg-emerald-600", fines: "bg-red-600", pending: "bg-amber-500",
-};
 
 async function loadEntries(): Promise<Entry[]> {
   const window = new Set(Array.from({ length: DAYS }, (_, i) => utcDayOffset(i)));
@@ -74,9 +63,8 @@ async function loadEntries(): Promise<Entry[]> {
 }
 
 /** Car companies: what changed in the last three days — cars added, fines
- *  found, cars put on pending — as listing cards (sharp photo, price, specs,
- *  chassis and plate, what happened and when). A card opens the car's quick
- *  view: every photo and every detail. Eight, then "+N". */
+ *  found, cars put on pending — as three counters, each naming its first
+ *  cars (wide screens); a name opens the car's quick view. */
 export default function TodayStatus({ leading }: {
   /** Shown first in the top band, at its own width (the stories tray); the
    *  "last 3 days" counters take whatever room is left, so the band is never
@@ -89,15 +77,6 @@ export default function TodayStatus({ leading }: {
   // Sharp covers (the list only carries a small thumbnail).
   const [covers, setCovers] = useState<Record<string, string>>({});
   const [open, setOpen] = useState<CarRow | null>(null);
-  // A counter, once tapped, shows only those cards.
-  const [filter, setFilter] = useState<Kind | null>(null);
-  // Ticks so "Now" / "10 min ago" stay true while the page is open.
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const id = setInterval(() => setNow(Date.now()), 30_000);
-    return () => clearInterval(id);
-  }, []);
-
   useEffect(() => {
     let alive = true;
     loadEntries().then((e) => { if (alive) setEntries(e); }).catch(() => { if (alive) setEntries([]); });
@@ -105,35 +84,12 @@ export default function TodayStatus({ leading }: {
   }, []);
   useAutoRefresh(useCallback(() => { loadEntries().then(setEntries).catch(() => {}); }, []));
 
-  // "Now", "10 min ago", "3 h ago", "1 day ago", "3 days ago". Older records
-  // only have a date, so the same day reads "Today".
-  const when = (e: Entry) => {
-    const days = (n: number) => (n === 1 ? t("dash.time_day") : t("dash.days_ago_n").replace("{n}", String(n)));
-    if (e.at) {
-      const s = Math.max(0, (now - new Date(e.at).getTime()) / 1000);
-      if (s < 60) return t("dash.time_now");
-      if (s < 3600) return t("dash.time_min").replace("{n}", String(Math.floor(s / 60)));
-      if (s < 86400) return t("dash.time_hour").replace("{n}", String(Math.floor(s / 3600)));
-      return days(Math.floor(s / 86400));
-    }
-    const today = new Date(now).toISOString().slice(0, 10);
-    const n = Math.round((Date.parse(`${today}T00:00:00Z`) - Date.parse(`${e.day}T00:00:00Z`)) / 86_400_000);
-    return n <= 0 ? t("dash.day_today") : days(n);
-  };
   const kindLabel: Record<Kind, string> = {
     added: t("dash.recent_added"), fines: t("dash.recent_fines"), pending: t("dash.recent_pending"),
   };
   const count = (k: Kind) => entries?.filter((e) => e.kind === k).length ?? 0;
-  // One card per car: a car added and then put on pending shows once, with
-  // what matters most (entries are sorted fines → pending → added). The
-  // counters above still count each event.
-  const visible = filter
-    ? (entries ?? []).filter((e) => e.kind === filter)
-    : (entries ?? []).filter((e, i, all) => all.findIndex((x) => x.car.id === e.car.id) === i);
-  const shown = visible.slice(0, MAX_SHOWN);
-  const extra = visible.length - shown.length;
   // Sharp photos for the cards and the counters' little faces (max 30).
-  const shownIds = [...new Set([...shown, ...(entries ?? [])].map((e) => e.car.id))].slice(0, 30).join(",");
+  const shownIds = [...new Set((entries ?? []).map((e) => e.car.id))].slice(0, 30).join(",");
   useEffect(() => {
     if (!shownIds) return;
     let alive = true;
@@ -157,11 +113,6 @@ export default function TodayStatus({ leading }: {
         <section aria-label={t("dash.last_3_days")} className="flex min-w-0 flex-1 flex-col rounded-xl border border-border bg-white p-2">
           <div className="mb-1.5 flex items-center justify-between gap-2 px-1">
             <h2 className="text-[11px] font-semibold uppercase tracking-[0.14em] text-text-muted">{t("dash.last_3_days")}</h2>
-            {filter && (
-              <button type="button" onClick={() => setFilter(null)} className="flex items-center gap-1 text-xs font-semibold text-ink hover:underline">
-                <X size={12} /> {t("dash.show_all_recent")}
-              </button>
-            )}
           </div>
           <div className="grid flex-1 grid-cols-3 gap-2">
             {(["added", "pending", "fines"] as Kind[]).map((k) => {
@@ -169,11 +120,8 @@ export default function TodayStatus({ leading }: {
               const { icon: Icon, tone } = TILE[k];
               const ofKind = (entries ?? []).filter((e) => e.kind === k);
               const faces = ofKind.slice(0, 3);
-              const active = filter === k;
               return (
-                <button key={k} type="button" disabled={!entries || n === 0} aria-pressed={active}
-                  onClick={() => setFilter(active ? null : k)}
-                  className={`flex min-h-[72px] min-w-0 flex-col justify-start rounded-lg border p-2 text-left transition disabled:cursor-default ${active ? "border-ink ring-2 ring-ink/20" : "border-border hover:border-border-strong"} disabled:hover:border-border`}>
+                <div key={k} className="flex min-h-[72px] min-w-0 flex-col justify-start rounded-lg border border-border p-2 text-left">
                   <span className="flex items-start justify-between gap-2">
                     <span className={`flex h-6 w-6 items-center justify-center rounded-full ${tone}`}><Icon size={12} /></span>
                     {/* Who it is: up to three photos of those cars */}
@@ -197,81 +145,22 @@ export default function TodayStatus({ leading }: {
                       <span className="mt-1 hidden border-t border-border pt-1 lg:block">
                         {ofKind.slice(0, 2).map((e) => {
                           const plate = parseAttributes(e.car.attributes).plate_no;
-                          return <span key={e.key} className="block truncate text-[11px] text-text-faint">{e.car.name}{plate ? ` · ${plate}` : ""}</span>;
+                          return (
+                            <button key={e.key} type="button" onClick={() => setOpen(e.car)}
+                              className="block w-full truncate text-left text-[11px] text-text-faint hover:text-ink hover:underline">{e.car.name}{plate ? ` · ${plate}` : ""}</button>
+                          );
                         })}
                         {ofKind.length > 2 && <span className="block text-[11px] font-medium text-text-muted">{t("dash.n_more").replace("{n}", String(ofKind.length - 2))}</span>}
                       </span>
                     )}
                   </span>
-                </button>
+                </div>
               );
             })}
           </div>
         </section>
       </div>
 
-    <section className={`rounded-xl border border-border bg-white p-2 ${entries && entries.length === 0 ? "hidden" : ""}`}>
-      {entries === null ? (
-        <div className="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-2">
-          {Array.from({ length: 6 }, (_, i) => <div key={i} className="hgv-shimmer h-[180px] rounded-xl" />)}
-        </div>
-      ) : entries.length === 0 ? (
-        <p className="mt-3 text-center text-sm text-text-muted">{t("dash.recent_nothing")}</p>
-      ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-2">
-          {shown.map((e) => {
-            const a = parseAttributes(e.car.attributes);
-            const fineText = `${e.detail} ${Number(e.detail) === 1 ? t("vehicle.fine") : t("vehicle.fines")}`;
-            const event = e.kind === "fines"
-              ? `${fineText}${a.penalty_amount ? ` · ${Number(a.penalty_amount).toLocaleString()} RWF` : ""}`
-              : e.kind === "pending" ? `${kindLabel.pending}${e.detail ? ` · ${e.detail}` : ""}` : kindLabel.added;
-            const specs = [a.year, a.car_type && carTypeLabel(t, a.car_type), a.color, a.battery_range && `${a.battery_range} km`].filter(Boolean).join(" · ");
-            const photo = covers[e.car.id] || e.car.thumbnail;
-            return (
-              <button key={e.key} type="button" onClick={() => setOpen(e.car)} title={`${e.car.name} · ${event}, ${when(e)}`}
-                className="group overflow-hidden rounded-xl border border-border bg-white text-left transition hover:-translate-y-0.5 hover:border-border-strong hover:shadow-[0_10px_24px_-14px_rgb(0_0_0_/_0.45)] focus:outline-none focus-visible:ring-2 focus-visible:ring-ink">
-                <span className="relative block aspect-[16/10] w-full bg-paper-dim overflow-hidden">
-                  {photo
-                    // eslint-disable-next-line @next/next/no-img-element
-                    ? <img src={photo} alt={e.car.name} loading="lazy" className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.03]" />
-                    : <span className="flex h-full w-full items-center justify-center"><Car size={28} className="text-text-faint" /></span>}
-                  {/* What happened, as a badge on the photo */}
-                  <span className={`absolute left-1.5 top-1.5 rounded-full px-1.5 text-[11px] font-bold text-white shadow ${BADGE[e.kind]}`}>
-                    {e.kind === "fines" ? fineText : kindLabel[e.kind]}
-                  </span>
-                  <span className="absolute right-2 top-2 flex h-7 w-7 items-center justify-center rounded-full bg-black/55 text-white opacity-0 transition group-hover:opacity-100" aria-hidden>
-                    <Images size={14} />
-                  </span>
-                  <span className="absolute left-1.5 bottom-1.5 rounded-full bg-black/60 px-1.5 text-[11px] font-medium text-white">{when(e)}</span>
-                </span>
-                <span className="block p-2">
-                  <span className="flex items-start justify-between gap-2">
-                    <span className="min-w-0 truncate text-xs font-semibold text-text group-hover:text-ink">{e.car.name}</span>
-                    {e.car.selling_price ? <span className="shrink-0 text-xs font-bold tabular-nums text-text">{Math.round(e.car.selling_price).toLocaleString()}</span> : null}
-                  </span>
-                  {specs && <span className="block truncate text-[11px] text-text-muted">{specs}</span>}
-                  <span className="mt-1 flex flex-wrap gap-1">
-                    {a.plate_no && <span className="rounded border border-border bg-paper px-1 font-mono text-[11px] tracking-wide text-text">{a.plate_no}</span>}
-                    {a.chassis_no && <span className="max-w-full truncate rounded border border-border bg-paper px-1 font-mono text-[11px] tracking-wide text-text-muted">{a.chassis_no}</span>}
-                  </span>
-                  <span className="mt-1 flex items-center gap-1.5 text-[11px] text-text-muted">
-                    <span className="inline-block h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: COLOR[e.kind] }} />
-                    <span className="truncate">{event}</span>
-                  </span>
-                </span>
-              </button>
-            );
-          })}
-          {extra > 0 && (
-            <Link href="/items" title={`+${extra}`}
-              className="flex min-h-[150px] flex-col items-center justify-center rounded-xl border border-dashed border-border-strong bg-paper text-text transition hover:border-ink hover:text-ink">
-              <span className="font-display text-lg font-semibold">+{extra}</span>
-              <span className="text-xs text-text-muted">{t("dash.view_all")}</span>
-            </Link>
-          )}
-        </div>
-      )}
-    </section>
       {open && <CarQuickView productId={open.id} cover={covers[open.id] || open.thumbnail} onClose={() => setOpen(null)} />}
     </div>
   );

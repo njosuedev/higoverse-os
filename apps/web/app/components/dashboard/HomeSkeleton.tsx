@@ -36,21 +36,6 @@ export default function HomeSkeleton({ isCar, fin, prof }: { isCar: boolean; fin
                   </div>
                 </div>
               </div>
-              {/* The cars of those days: photo, name and price, details */}
-              <div className="grid grid-cols-1 gap-2 rounded-xl border border-border bg-white p-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
-                {[0, 1, 2, 3, 4, 5].map((i) => (
-                  <div key={i} className={`overflow-hidden rounded-xl border border-border ${i > 2 ? "hidden sm:block" : ""}`}>
-                    <Bone className="aspect-[16/10] !rounded-none" />
-                    <div className="space-y-2.5 p-2 pb-3">
-                      <div className="flex justify-between gap-2"><Bone className="h-3 w-20" /><Bone className="h-3 w-14" /></div>
-                      <Bone className="h-2.5 w-4/5" />
-                      <Bone className="h-4 w-20" />
-                      <Bone className="h-4 w-28 max-w-full" />
-                      <Bone className="h-2.5 w-16" />
-                    </div>
-                  </div>
-                ))}
-              </div>
               <div className={`grid grid-cols-2 gap-2 sm:grid-cols-3 ${fin ? "lg:grid-cols-6" : "lg:grid-cols-5"}`}>
                 {Array.from({ length: figures }, (_, i) => <Figure key={i} />)}
               </div>
