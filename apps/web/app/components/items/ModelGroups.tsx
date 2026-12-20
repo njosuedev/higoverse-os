@@ -96,11 +96,11 @@ export default function ModelGroups({ q, status, extra = {}, rentals = EMPTY_REN
           : `${m.min_price.toLocaleString()} – ${(m.max_price ?? 0).toLocaleString()}`;
         return (
           <section key={m.name}>
-            <div className="flex items-center gap-2 px-3 py-2.5 hover:bg-slate-50/70">
+            <div className="flex items-center gap-2 px-3 py-2.5 compact:py-1 hover:bg-slate-50/70">
               <button onClick={() => toggle(m.name)} aria-expanded={isOpen}
                 className="flex min-w-0 flex-1 items-center gap-2.5 text-left">
                 {isOpen ? <ChevronDown size={15} className="shrink-0 text-slate-500" /> : <ChevronRight size={15} className="shrink-0 text-slate-500" />}
-                <span className="min-w-0">
+                <span className="min-w-0 compact:flex compact:items-baseline compact:gap-2">
                   <span className="block truncate text-sm font-bold text-slate-800">{m.name}</span>
                   <span className="flex flex-wrap gap-x-2 text-[11px] text-slate-500">
                     {price && <span className="tabular-nums">{price}</span>}
@@ -109,7 +109,7 @@ export default function ModelGroups({ q, status, extra = {}, rentals = EMPTY_REN
                   </span>
                 </span>
               </button>
-              <span className="shrink-0 rounded-full bg-slate-100 px-2.5 py-1 text-xs font-bold tabular-nums text-slate-800">
+              <span className="shrink-0 rounded-full bg-slate-100 px-2.5 py-1 compact:py-px text-xs font-bold tabular-nums text-slate-800">
                 {t("models.cars").replace("{n}", String(m.count))}
               </span>
             </div>
@@ -230,7 +230,7 @@ function ModelCars({ name, status, extra, rentals, refreshKey, onEdit, onChanged
                 className={input(repeated(f, value(c, f)) || (conflict?.carId === c.id && conflict.field === f))}
                 placeholder={t(`vehicle.${f}`)} value={value(c, f)} onChange={(e) => set(c.id, f, e.target.value)} />;
           return (
-            <div key={c.id} className="grid grid-cols-2 sm:grid-cols-[2.5rem_minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,0.8fr)_6rem_minmax(0,0.8fr)_4.5rem] items-center gap-2 rounded-lg border border-slate-100 bg-white px-2 py-1.5">
+            <div key={c.id} className="grid grid-cols-2 sm:grid-cols-[2.5rem_minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,0.8fr)_6rem_minmax(0,0.8fr)_4.5rem] items-center gap-2 rounded-lg border border-slate-100 bg-white px-2 py-1.5 compact:py-0.5">
               <span className="text-xs font-bold tabular-nums text-slate-700">#{i + 1}</span>
               <span className="sm:hidden justify-self-end"><span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${st.cls}`} title={rental ? `${rental.customer} · ${t("vehicle.rent_until")} ${rental.end_date}` : undefined}>{st.label}</span></span>
               <span className="col-span-2 sm:col-span-1 min-w-0 flex">{cell("chassis_no")}</span>

@@ -376,7 +376,7 @@ function DesktopHome() {
         out of reach, then shown all at once. */}
     <div className={ready ? "min-h-screen hgv-fade-in" : "pointer-events-none invisible fixed inset-x-0 top-0 -z-10"}
       aria-hidden={!ready} inert={!ready}>
-      <main className="max-w-7xl mx-auto px-3 sm:px-5 py-2 sm:py-2.5 space-y-2">
+      <main className="max-w-7xl mx-auto px-3 sm:px-5 py-2 sm:py-2.5 compact:max-w-[1480px] space-y-2">
 
         {/* ── PRODUCT SERVICE ERROR BANNER ───────────────────────────────────── */}
         {productServiceError && (

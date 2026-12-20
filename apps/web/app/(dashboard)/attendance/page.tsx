@@ -52,7 +52,7 @@ export default function AttendancePage() {
 
   return (
     <div className="min-h-screen">
-      <main className="mx-auto max-w-5xl space-y-3 px-3 py-3 sm:px-5">
+      <main className="mx-auto max-w-5xl space-y-3 px-3 py-3 sm:px-5 compact:max-w-[1480px] compact:space-y-2 compact:py-2">
         <div className="flex flex-wrap items-center gap-3">
           <div className="mr-auto">
             <h1 className="font-display text-xl font-bold text-text">{t("att.title")}</h1>
@@ -116,7 +116,7 @@ function DayView() {
 
   return (
     <>
-      <section className="flex flex-wrap items-center gap-3 rounded-data border border-border bg-white p-3">
+      <section className="flex flex-wrap items-center gap-3 rounded-data border border-border bg-white p-3 compact:px-3 compact:py-1.5">
         <div className="flex items-center gap-1">
           <button onClick={() => setDay((d) => shiftDay(d, -1))} aria-label={t("att.prev_day")} className="rounded-press p-1.5 text-text-muted hover:bg-paper-dim hover:text-text"><ChevronLeft size={18} /></button>
           <span className="min-w-[200px] text-center font-display text-base font-semibold capitalize text-text">{label}</span>
@@ -154,9 +154,9 @@ function DayView() {
       ) : (
         <section className="hgv-fade-in overflow-hidden rounded-data border border-border bg-white">
           {data.rows.map(({ employee: e, mark }) => (
-            <div key={e.id} className="hgv-ledger-row flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
-              <div className="min-w-[160px] flex-1">
-                <p className="font-semibold text-text">{e.full_name}</p>
+            <div key={e.id} className="hgv-ledger-row flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 compact:px-3 compact:py-1">
+              <div className="min-w-[160px] flex-1 compact:flex compact:items-baseline compact:gap-2">
+                <p className="font-semibold text-text compact:text-xs">{e.full_name}</p>
                 <p className="text-xs text-text-muted">
                   {[e.position, mark?.marked_by_name && t("att.marked_by").replace("{name}", mark.marked_by_name)].filter(Boolean).join(" · ")}
                 </p>
@@ -168,7 +168,7 @@ function DayView() {
                     <button key={s} type="button" role="radio" aria-checked={on} disabled={busy !== null}
                       // Tapping the chosen one again clears the mark.
                       onClick={() => save([{ employee_id: e.id, status: on ? null : s, note: notes[e.id] || null }], e.id)}
-                      className={`rounded-press border px-2.5 py-1.5 text-xs font-semibold transition-colors disabled:opacity-60 ${on ? TONE[s].on : "border-border text-text-muted hover:bg-paper-dim hover:text-text"}`}>
+                      className={`rounded-press border px-2.5 py-1.5 compact:py-0.5 text-xs font-semibold transition-colors disabled:opacity-60 ${on ? TONE[s].on : "border-border text-text-muted hover:bg-paper-dim hover:text-text"}`}>
                       {t(`att.${s}`)}
                     </button>
                   );
@@ -178,7 +178,7 @@ function DayView() {
               <input value={notes[e.id] ?? ""} onChange={(ev) => setNotes((n) => ({ ...n, [e.id]: ev.target.value }))}
                 onBlur={() => { if (mark && (notes[e.id] ?? "") !== (mark.note ?? "")) void save([{ employee_id: e.id, status: mark.status, note: notes[e.id] || null }], e.id); }}
                 placeholder={t("att.note_hint")} disabled={!mark} maxLength={255}
-                className="w-full rounded-press border border-border bg-white px-2.5 py-1.5 text-sm text-text outline-none focus:border-ink disabled:opacity-50 sm:w-56" />
+                className="w-full rounded-press border border-border bg-white px-2.5 py-1.5 compact:py-0.5 text-sm text-text outline-none focus:border-ink disabled:opacity-50 sm:w-56" />
             </div>
           ))}
         </section>
@@ -213,7 +213,7 @@ function MonthView() {
 
   return (
     <>
-      <section className="flex flex-wrap items-center gap-3 rounded-data border border-border bg-white p-3">
+      <section className="flex flex-wrap items-center gap-3 rounded-data border border-border bg-white p-3 compact:px-3 compact:py-1.5">
         <div className="flex items-center gap-1">
           <button onClick={() => setPeriod((p) => shiftPeriod(p, -1))} aria-label={t("payroll.prev_month")} className="rounded-press p-1.5 text-text-muted hover:bg-paper-dim hover:text-text"><ChevronLeft size={18} /></button>
           <span className="min-w-[150px] text-center font-display text-base font-semibold capitalize text-text">{monthLabel(period, lang)}</span>
@@ -239,9 +239,9 @@ function MonthView() {
       ) : (
         <section className="hgv-fade-in overflow-hidden rounded-data border border-border bg-white">
           {data.rows.map(({ employee: e, counts, days: marks }) => (
-            <div key={e.id} className="hgv-ledger-row px-4 py-3">
+            <div key={e.id} className="hgv-ledger-row px-4 py-3 compact:px-3 compact:py-1.5">
               <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-                <p className="mr-auto font-semibold text-text">{e.full_name}</p>
+                <p className="mr-auto font-semibold text-text compact:text-xs">{e.full_name}</p>
                 {ATTENDANCE.map((s) => (
                   <span key={s} className="text-sm text-text-muted">{t(`att.${s}`)} <b className="hgv-figure text-text">{counts[s]}</b></span>
                 ))}

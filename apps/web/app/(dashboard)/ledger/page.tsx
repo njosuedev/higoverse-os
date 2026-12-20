@@ -76,7 +76,7 @@ export default function LedgerPage() {
 
   return (
     <div className="min-h-screen">
-      <div className="max-w-7xl mx-auto px-3 sm:px-5 py-3 sm:py-4">
+      <div className="max-w-7xl mx-auto px-3 sm:px-5 py-3 sm:py-4 compact:max-w-[1480px] compact:py-2">
         {/* Header */}
         <div className="rounded-xl mb-2 overflow-hidden border border-slate-200 bg-white">
           <div className="flex items-center gap-2 px-4 pt-3 pb-2 flex-wrap">

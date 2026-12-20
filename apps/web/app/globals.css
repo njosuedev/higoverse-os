@@ -1,7 +1,7 @@
 @import "tailwindcss";
 
-/* compact:… applies where an accountant's pages are drawn small
-   (see COMPACT FOR ACCOUNTANTS below). */
+/* compact:… applies where pages are drawn small: a business's pages on
+   computers (see COMPACT PAGES below). */
 @custom-variant compact {
   @media (pointer: fine) and (min-width: 1024px) {
     html[data-compact] & { @slot; }
@@ -637,8 +637,8 @@ select:-webkit-autofill {
   .min-h-screen { min-height: calc(100vh / 0.9); }
 }
 
-/* ── COMPACT FOR ACCOUNTANTS ────────────────────────────────────
-   CompactView marks the page for an accountant: on computers, tables, stat
+/* ── COMPACT PAGES ──────────────────────────────────────────────
+   CompactView marks a business's pages: on computers, tables, stat
    cards, filters and the sidebar take the Ledger's size (12px text, slim
    rows). Dialogs keep their size, so typing stays comfortable. */
 @media (pointer: fine) and (min-width: 1024px) {

@@ -359,7 +359,7 @@ export default function PurchaseManagementPage() {
 
   return (
     <div className="min-h-screen">
-      <div className="max-w-7xl mx-auto px-3 sm:px-5 py-3 sm:py-4">
+      <div className="max-w-7xl mx-auto px-3 sm:px-5 py-3 sm:py-4 compact:max-w-[1480px] compact:py-2">
 
         {/* HEADER */}
         <div className="hgv-surface relative rounded-2xl mb-2 overflow-hidden">
@@ -524,12 +524,12 @@ export default function PurchaseManagementPage() {
                   return (
                     <tr key={p.id} className="hover:bg-slate-50/60 transition-colors">
                       <td className="px-3 py-1.5">
-                        <p className="font-semibold text-slate-800 text-xs">{p.name}</p>
-                        <p className="text-[11px] text-slate-400 font-mono">{p.id?.slice(0, 8)}</p>
+                        <p title={p.name} className="font-semibold text-slate-800 text-xs compact:inline-block compact:max-w-[18rem] compact:truncate compact:align-bottom">{p.name}</p>
+                        <p className="text-[11px] text-slate-400 font-mono compact:ml-1.5 compact:inline">{p.id?.slice(0, 8)}</p>
                       </td>
                       {!isCar && <td className="px-3 py-1.5">
                         {supplier
-                          ? <div><p className="font-medium text-slate-700 text-xs">{supplier.name}</p>{supplier.phone && <p className="text-[11px] text-slate-400">{supplier.phone}</p>}</div>
+                          ? <div className="compact:flex compact:items-baseline compact:gap-1.5"><p className="font-medium text-slate-700 text-xs">{supplier.name}</p>{supplier.phone && <p className="text-[11px] text-slate-400 whitespace-nowrap">{supplier.phone}</p>}</div>
                           : <Link href="/partners" className="text-[11px] text-[#0a66c2] hover:underline flex items-center gap-0.5"><Truck size={10} /> {t("common.add")}</Link>}
                       </td>}
                       <td className="px-3 py-1.5 text-slate-600 font-medium tabular-nums text-xs">{Number(p.cost_price).toLocaleString()}</td>
@@ -632,19 +632,19 @@ export default function PurchaseManagementPage() {
                     <tr key={p.id} className="hover:bg-slate-50/60 transition-colors">
                       <td className="px-3 py-1.5 whitespace-nowrap">
                         {d ? (
-                          <div>
+                          <div title={d.toLocaleString()}>
                             <p className="text-[11px] font-medium text-slate-700">{toDateStr(d)}</p>
-                            <p className="text-[11px] text-slate-400">{d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</p>
+                            <p className="text-[11px] text-slate-400 compact:hidden">{d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</p>
                           </div>
                         ) : <span className="text-slate-300 text-xs">-</span>}
                       </td>
                       <td className="px-3 py-1.5">
-                        <p className="font-semibold text-slate-800 text-xs">{p.product_name}</p>
-                        {p.product_id && <p className="text-[11px] text-slate-400 font-mono">{p.product_id.slice(0, 8)}</p>}
+                        <p title={p.product_name} className="font-semibold text-slate-800 text-xs compact:inline-block compact:max-w-[18rem] compact:truncate compact:align-bottom">{p.product_name}</p>
+                        {p.product_id && <p className="text-[11px] text-slate-400 font-mono compact:ml-1.5 compact:inline">{p.product_id.slice(0, 8)}</p>}
                       </td>
                       {!isCar && <td className="px-3 py-1.5">
                         {supplier
-                          ? <div><p className="font-medium text-slate-700 text-xs">{supplier.name}</p>{supplier.phone && <p className="text-[11px] text-slate-400">{supplier.phone}</p>}</div>
+                          ? <div className="compact:flex compact:items-baseline compact:gap-1.5"><p className="font-medium text-slate-700 text-xs">{supplier.name}</p>{supplier.phone && <p className="text-[11px] text-slate-400 whitespace-nowrap">{supplier.phone}</p>}</div>
                           : <span className="text-slate-300 text-xs italic">-</span>}
                       </td>}
                       <td className="px-3 py-1.5 font-medium text-slate-700 tabular-nums text-xs">{p.quantity_added}</td>

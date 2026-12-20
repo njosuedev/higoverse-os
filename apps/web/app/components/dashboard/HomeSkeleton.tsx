@@ -13,7 +13,7 @@ export default function HomeSkeleton({ isCar, fin, prof }: { isCar: boolean; fin
   const figures = fin ? 6 : 5;
   return (
     <div className="min-h-screen">
-      <SkeletonRegion className="max-w-7xl mx-auto px-3 sm:px-5 py-2 sm:py-2.5">
+      <SkeletonRegion className="max-w-7xl mx-auto px-3 sm:px-5 py-2 sm:py-2.5 compact:max-w-[1480px]">
         <div className="space-y-2">
           {isCar ? (
             <>

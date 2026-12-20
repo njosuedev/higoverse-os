@@ -165,7 +165,7 @@ export default function PayrollPage() {
     || [r.payment?.employee_name ?? r.employee?.full_name, r.payment?.position ?? r.employee?.position].some((v) => v?.toLowerCase().includes(q)));
   return (
     <div className="min-h-screen">
-      <main className="mx-auto max-w-6xl space-y-3 px-3 py-3 sm:px-5">
+      <main className="mx-auto max-w-6xl space-y-3 px-3 py-3 sm:px-5 compact:max-w-[1480px] compact:space-y-2 compact:py-2">
         {/* Title, tabs and month */}
         <div className="flex flex-wrap items-center gap-3">
           <div className="mr-auto">
@@ -293,15 +293,15 @@ export default function PayrollPage() {
                         const marked = att ? att.present + att.absent + att.late + att.leave + (att.sick ?? 0) : 0;
                         return (
                           <Fragment key={p?.id ?? e?.id}>
-                            <tr className={`border-b border-border align-top last:border-0 hover:bg-paper-dim/40 ${picked.has(rowKey) ? "bg-ink-soft/40" : ""}`}>
+                            <tr className={`border-b border-border align-top last:border-0 compact:align-middle hover:bg-paper-dim/40 ${picked.has(rowKey) ? "bg-ink-soft/40" : ""}`}>
                               <td className="px-3 py-2.5">
                                 <input type="checkbox" className="h-4 w-4 cursor-pointer accent-[var(--color-ink)] align-middle" checked={picked.has(rowKey)}
                                   onChange={() => togglePick(rowKey)} aria-label={t("payroll.select_slip").replace("{name}", name)} />
                               </td>
                               <td className="px-3 py-2.5 text-xs text-text-faint tabular-nums">{i + 1}</td>
                               <td className="px-3 py-2.5">
-                                <p className="font-semibold text-text">{name}</p>
-                                <p className="text-xs text-text-muted">{p?.position ?? e?.position ?? ""}</p>
+                                <p className="font-semibold text-text compact:inline">{name}</p>
+                                <p className="text-xs text-text-muted compact:ml-1.5 compact:inline">{p?.position ?? e?.position ?? ""}</p>
                               </td>
                               <td className="hgv-figure px-3 py-2.5 text-right">{fmt(p?.gross ?? e?.monthly_salary ?? 0)}</td>
                               <td className="hgv-figure px-3 py-2.5 text-right"
@@ -329,14 +329,14 @@ export default function PayrollPage() {
                               </td>
                               <td className="px-3 py-2.5">
                                 {p ? (
-                                  <div>
-                                    <span className="whitespace-nowrap rounded-full bg-success/10 px-2.5 py-1 text-xs font-semibold text-success">
+                                  <div className="compact:whitespace-nowrap">
+                                    <span className="whitespace-nowrap rounded-full bg-success/10 px-2.5 py-1 text-xs compact:px-1.5 compact:py-px font-semibold text-success">
                                       {t("payroll.status_paid")}
                                     </span>
-                                    <p className="mt-1.5 whitespace-nowrap text-[11px] text-text-faint">{p.paid_on} · {t(`payroll.method_${p.method}`)}</p>
+                                    <p className="mt-1.5 whitespace-nowrap text-[11px] text-text-faint compact:ml-1.5 compact:inline">{p.paid_on} · {t(`payroll.method_${p.method}`)}</p>
                                   </div>
                                 ) : (
-                                  <span className="whitespace-nowrap rounded-full bg-warning/10 px-2.5 py-1 text-xs font-semibold text-warning">{t("payroll.status_due")}</span>
+                                  <span className="whitespace-nowrap rounded-full bg-warning/10 px-2.5 py-1 text-xs compact:px-1.5 compact:py-px font-semibold text-warning">{t("payroll.status_due")}</span>
                                 )}
                               </td>
                               <td className="px-3 py-2.5">
@@ -525,10 +525,10 @@ function RowsSkeleton() {
   return (
     <SkeletonRegion className="overflow-hidden rounded-data border border-border bg-white">
       {[150, 120, 170, 110].map((w, i) => (
-        <div key={i} className="flex items-center gap-4 border-b border-border px-4 py-3.5 last:border-b-0 compact:py-1.5">
-          <div className="flex-1 space-y-1.5">
+        <div key={i} className="flex items-center gap-4 border-b border-border px-4 py-3.5 last:border-b-0 compact:px-3 compact:py-1">
+          <div className="flex-1 space-y-1.5 compact:flex compact:items-center compact:gap-2 compact:space-y-0">
             <Bone className="h-3.5 compact:h-2.5" style={{ width: w }} />
-            <Bone className="h-2.5 w-40" />
+            <Bone className="h-2.5 w-40 compact:h-2 compact:w-24" />
           </div>
           <Bone className="h-6 w-14 rounded-full" />
           <Bone className="h-7 w-20 rounded-press" />

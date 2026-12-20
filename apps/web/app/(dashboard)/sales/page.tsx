@@ -784,7 +784,7 @@ function SaleManagementPage() {
 
   return (
     <div className="min-h-screen">
-      <div className="max-w-7xl mx-auto px-3 sm:px-5 py-3 sm:py-4">
+      <div className="max-w-7xl mx-auto px-3 sm:px-5 py-3 sm:py-4 compact:max-w-[1480px] compact:py-2">
 
         <DeepLink keys={["new", "product", "tab", "pay", "debt", "proforma"]} onParams={handleDeepLink} />
 
@@ -1002,9 +1002,9 @@ function SaleManagementPage() {
                   <tr key={s.id} className="hover:bg-slate-50/60 transition-colors">
                     <td className="px-3 py-2 whitespace-nowrap">
                       {saleDate ? (
-                        <div>
+                        <div title={saleDate.toLocaleString()}>
                           <p className="text-xs font-medium text-slate-700">{toDateStr(saleDate)}</p>
-                          <p className="text-xs text-slate-400">{saleDate.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</p>
+                          <p className="text-xs text-slate-400 compact:hidden">{saleDate.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</p>
                         </div>
                       ) : <span className="text-slate-300 text-xs">-</span>}
                     </td>
@@ -1013,8 +1013,8 @@ function SaleManagementPage() {
                         const name = s.product_name || product?.name;
                         const costPrice = product?.cost_price;
                         return name
-                          ? <div>
-                              <p className="font-semibold text-slate-800">
+                          ? <div title={fin && costPrice != null ? `${name} · cost ${costPrice.toLocaleString()} · sell ${s.unit_price.toLocaleString()}` : name}>
+                              <p className="font-semibold text-slate-800 compact:max-w-[17rem] compact:truncate">
                                 {name}
                                 {refundBadge(s, t) && (
                                   <span className={`ml-1.5 whitespace-nowrap rounded-full border px-1.5 py-px align-middle text-[11px] font-semibold ${s.refund_of ? "border-red-200 bg-red-50 text-red-600" : "border-slate-200 bg-slate-50 text-slate-500"}`}>
@@ -1023,7 +1023,7 @@ function SaleManagementPage() {
                                 )}
                               </p>
                               {fin && costPrice != null && (
-                                <p className="text-[11px] text-slate-400 mt-0.5">
+                                <p className="text-[11px] text-slate-400 mt-0.5 compact:hidden">
                                   cost {costPrice.toLocaleString()} · sell {s.unit_price.toLocaleString()}
                                 </p>
                               )}
@@ -1033,7 +1033,7 @@ function SaleManagementPage() {
                     </td>
                     <td className="px-3 py-2">
                       {customer
-                        ? <div><p className="font-medium text-slate-700">{customer.name}</p>{customer.phone && <p className="text-xs text-slate-400">{customer.phone}</p>}</div>
+                        ? <div className="compact:flex compact:items-baseline compact:gap-1.5" title={customer.name}><p className="font-medium text-slate-700 compact:max-w-[10rem] compact:truncate">{customer.name}</p>{customer.phone && <p className="text-xs text-slate-400 whitespace-nowrap">{customer.phone}</p>}</div>
                         : <span className="text-slate-400 text-xs italic">-</span>}
                     </td>
                     <td className="px-3 py-2 whitespace-nowrap">
@@ -1066,10 +1066,10 @@ function SaleManagementPage() {
                         </td>
                       );
                     })()}
-                    {prof && <td className={`px-3 py-2 tabular-nums ${isProfit ? "text-slate-900" : "text-red-600"}`}>
+                    {prof && <td className={`px-3 py-2 tabular-nums whitespace-nowrap ${isProfit ? "text-slate-900" : "text-red-600"}`}>
                       <span className="font-semibold">{isProfit ? "+" : ""}{(s.profit || 0).toLocaleString()}</span>
                       {s.total_amount > 0 && (
-                        <span className="block text-[11px] font-normal opacity-60">
+                        <span className="block text-[11px] font-normal opacity-60 compact:ml-1 compact:inline">
                           {Math.round(((s.profit || 0) / s.total_amount) * 100)}% {t("sales.margin_suffix")}
                         </span>
                       )}
@@ -1084,7 +1084,7 @@ function SaleManagementPage() {
                               setPrintMenu(printMenu === s.id ? null : s.id);
                             }} title={t("common.print")}
                             aria-haspopup="menu" aria-expanded={printMenu === s.id}
-                            className="relative p-1.5 rounded-lg bg-slate-50 hover:bg-slate-100 text-slate-500 transition">
+                            className="relative p-1.5 compact:p-1 rounded-lg bg-slate-50 hover:bg-slate-100 text-slate-500 transition">
                             <Printer size={14} />
                             {ebmCfg?.enabled && ebmBySale[s.id] && (
                               <span title={t(`ebm.badge_${ebmBySale[s.id].refunded ? "refunded" : ebmBySale[s.id].status}`)}
@@ -1128,7 +1128,7 @@ function SaleManagementPage() {
                           if (e && !e.refunded) return (
                             <span title={t(e.status === "failed" ? "ebm.locked_failed" : "ebm.locked_hint")}
                               aria-label={t(e.status === "failed" ? "ebm.locked_failed" : "ebm.locked_hint")}
-                              className="p-1.5 rounded-lg text-slate-400 bg-slate-50 cursor-help">
+                              className="p-1.5 compact:p-1 rounded-lg text-slate-400 bg-slate-50 cursor-help">
                               <Lock size={14} />
                             </span>
                           );
@@ -1136,7 +1136,7 @@ function SaleManagementPage() {
                           return <>
                             {mayRefund && leftToRefund(s) > 0 && (
                               <button onClick={() => setRefundSale(s)} title={t("refund.title")} aria-label={t("refund.title")}
-                                className="p-1.5 rounded-lg text-slate-500 hover:bg-red-50 hover:text-red-600 transition">
+                                className="p-1.5 compact:p-1 rounded-lg text-slate-500 hover:bg-red-50 hover:text-red-600 transition">
                                 <Undo2 size={14} />
                               </button>
                             )}

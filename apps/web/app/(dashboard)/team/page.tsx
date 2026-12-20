@@ -33,7 +33,7 @@ export default function TeamPage() {
   const act = async (f: () => Promise<void>) => { setMenu(null); try { await f(); } catch (e) { notify(e instanceof Error ? e.message : String(e)); } };
 
   return (
-    <div className="mx-auto max-w-3xl px-4 py-6">
+    <div className="mx-auto max-w-3xl px-4 py-6 compact:max-w-5xl compact:py-2">
       <div className="flex items-start justify-between gap-4">
         <div>
           <h1 className="font-display text-2xl font-bold text-text">{t("team.title")}</h1>
@@ -49,17 +49,17 @@ export default function TeamPage() {
         )}
       </div>
 
-      <div className="mt-6 divide-y divide-slate-100 overflow-visible rounded-data border border-border bg-white">
+      <div className="mt-6 compact:mt-2 divide-y divide-slate-100 overflow-visible rounded-data border border-border bg-white">
         {chat.members.length === 0 && <SkeletonRows rows={5} avatar />}
         {chat.members.map((m) => {
           const employee = ROLES.includes(m.role);
           return (
-            <div key={m.id} className="relative flex items-center gap-3 px-4 py-3">
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-ink-soft text-sm font-bold text-ink">
+            <div key={m.id} className="relative flex items-center gap-3 px-4 py-3 compact:px-3 compact:py-1">
+              <span className="flex h-10 w-10 compact:h-6 compact:w-6 shrink-0 items-center justify-center rounded-full bg-ink-soft text-sm font-bold text-ink">
                 {m.name.split(/\s+/).map((w) => w[0]).slice(0, 2).join("").toUpperCase()}
               </span>
-              <div className="min-w-0 flex-1">
-                <p className="truncate font-semibold text-text">{m.name}{m.id === chat.me ? ` (${t("chat.you")})` : ""}</p>
+              <div className="min-w-0 flex-1 compact:flex compact:items-baseline compact:gap-2">
+                <p className="truncate font-semibold text-text compact:text-xs">{m.name}{m.id === chat.me ? ` (${t("chat.you")})` : ""}</p>
                 <p className={`truncate text-xs ${m.is_active ? "text-text-faint" : "text-warning"}`}>
                   {t(`role.${m.role}`)}{m.email ? ` · ${m.email}` : ""}{!m.is_active ? ` · ${t("team.off")}` : ""}
                 </p>

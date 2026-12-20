@@ -333,7 +333,7 @@ export default function PartnerManagementPage() {
 
   return (
     <div className="min-h-screen">
-      <div className="max-w-7xl mx-auto px-3 sm:px-5 py-3 sm:py-4">
+      <div className="max-w-7xl mx-auto px-3 sm:px-5 py-3 sm:py-4 compact:max-w-[1480px] compact:py-2">
 
         {/* HEADER BANNER */}
         <div
@@ -469,8 +469,8 @@ export default function PartnerManagementPage() {
                   return (
                     <tr key={p.id} className="group border-b border-slate-50 last:border-0 hover:bg-slate-50/70 transition-colors">
                       <td className="px-3 py-1.5">
-                        <p className="font-semibold text-slate-800 text-xs leading-tight">{p.name}</p>
-                        <p className="text-[11px] text-slate-400 font-mono">{p.id?.slice(0, 8)}</p>
+                        <p title={p.name} className="font-semibold text-slate-800 text-xs leading-tight compact:inline-block compact:max-w-[16rem] compact:truncate compact:align-bottom">{p.name}</p>
+                        <p className="text-[11px] text-slate-400 font-mono compact:ml-1.5 compact:inline">{p.id?.slice(0, 8)}</p>
                       </td>
                       {!isCar && <td className="px-3 py-1.5">
                         <span className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[11px] font-semibold ${isSupplier ? "bg-[#D5E8FB] text-[#0a66c2]" : "bg-slate-100 text-slate-600"}`}>

@@ -770,7 +770,7 @@ function ItemManagementPage() {
 
   return (
     <div className="min-h-screen">
-      <div className="max-w-7xl mx-auto px-3 sm:px-5 py-3 sm:py-4">
+      <div className="max-w-7xl mx-auto px-3 sm:px-5 py-3 sm:py-4 compact:max-w-[1480px] compact:py-2">
 
         <DeepLink keys={["stock", "add", "name", "status", "open", "do", "stockin", "assign"]} onParams={handleDeepLink} />
 
@@ -807,13 +807,13 @@ function ItemManagementPage() {
               ]).map((s) => (
                 <div
                   key={s.label}
-                  className={`flex flex-col items-center px-3 py-1.5 rounded-xl border min-w-[68px] transition-all
+                  className={`flex flex-col items-center px-3 py-1.5 rounded-xl border min-w-[68px] transition-all compact:flex-row compact:gap-1.5 compact:rounded-lg compact:px-2 compact:py-1
                     ${s.highlight
                       ? "bg-white/20 border-white/30"
                       : "bg-white/10 border-white/15"}`}
                 >
                   <p className="text-[11px] font-bold text-white/60 uppercase tracking-wider leading-none">{s.label}</p>
-                  <p className={`text-lg font-extrabold leading-tight tabular-nums mt-0.5 ${s.accent}`}>{s.value}</p>
+                  <p className={`text-lg font-extrabold leading-tight tabular-nums mt-0.5 compact:mt-0 compact:text-xs ${s.accent}`}>{s.value}</p>
                 </div>
               ))}
             </div>
@@ -1179,19 +1179,19 @@ function ItemManagementPage() {
                         <div className="flex items-center gap-2">
                           {isCar ? (
                             <button type="button" onClick={() => setGalleryFor(p)} title={t("vehicle.view_photos")}
-                              className="w-10 h-10 rounded-lg bg-slate-100 flex items-center justify-center flex-shrink-0 overflow-hidden hover:ring-2 hover:ring-[#0a66c2]/40 transition">
+                              className="w-10 h-10 compact:w-6 compact:h-6 compact:rounded bg-slate-100 flex items-center justify-center flex-shrink-0 overflow-hidden hover:ring-2 hover:ring-[#0a66c2]/40 transition">
                               {p.thumbnail
                                 // eslint-disable-next-line @next/next/no-img-element
                                 ? <img src={p.thumbnail} alt={p.name} className="w-full h-full object-cover" />
                                 : <Car size={14} className="text-slate-400" />}
                             </button>
                           ) : null}
-                          <div className="min-w-0">
-                            <div className="flex items-center gap-1.5 flex-wrap">
-                              <p className="font-semibold text-slate-800 text-xs leading-tight">{p.name}</p>
+                          <div className="min-w-0 compact:flex compact:items-center compact:gap-1.5">
+                            <div className="flex items-center gap-1.5 flex-wrap compact:min-w-0">
+                              <p title={p.name} className="font-semibold text-slate-800 text-xs leading-tight compact:max-w-[15rem] compact:truncate">{p.name}</p>
                             </div>
                             {isCar && carIds(parseAttributes(p.attributes)) && (
-                              <p className="text-[11px] text-slate-500 max-w-[240px] truncate">{carIds(parseAttributes(p.attributes))}</p>
+                              <p className="text-[11px] text-slate-500 max-w-[240px] truncate compact:max-w-[11rem]">{carIds(parseAttributes(p.attributes))}</p>
                             )}
                             {isCar && p.quantity > 0 && rentals.now[p.id] && (
                               <p className="text-[11px] font-semibold text-[#0a66c2] max-w-[240px] truncate">
@@ -1207,7 +1207,7 @@ function ItemManagementPage() {
                               );
                             })()}
                             {!isCar && p.description && (
-                              <p className="text-[11px] text-slate-400 max-w-[160px] truncate">{p.description}</p>
+                              <p title={p.description} className="text-[11px] text-slate-400 max-w-[160px] truncate compact:max-w-[7rem]">{p.description}</p>
                             )}
                           </div>
                         </div>
@@ -1304,11 +1304,11 @@ function ItemManagementPage() {
                       {/* Date added */}
                       <td className="px-3 py-1.5 whitespace-nowrap">
                         {p.created_at ? (
-                          <div>
+                          <div title={new Date(p.created_at).toLocaleString()}>
                             <p className="text-[11px] font-medium text-slate-600">
                               {new Date(p.created_at).toLocaleDateString(undefined, { day: "2-digit", month: "short", year: "numeric" })}
                             </p>
-                            <p className="text-[11px] text-slate-400">
+                            <p className="text-[11px] text-slate-400 compact:hidden">
                               {new Date(p.created_at).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })}
                             </p>
                           </div>

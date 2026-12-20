@@ -203,7 +203,7 @@ export default function ReportsPage() {
 
   return (
     <div className="min-h-screen">
-      <div className="max-w-7xl mx-auto px-3 sm:px-5 py-3 sm:py-4 space-y-3">
+      <div className="max-w-7xl mx-auto px-3 sm:px-5 py-3 sm:py-4 compact:max-w-[1480px] compact:py-2 space-y-3">
 
         {/* ── HEADER ─────────────────────────────────────────────────────────── */}
         <div className="hgv-surface relative rounded-2xl mb-2 overflow-hidden">
@@ -403,9 +403,9 @@ export default function ReportsPage() {
 /** One key figure: label, value, one line of context. */
 function Figure({ label, value, detail }: { label: string; value: string; detail: string }) {
   return (
-    <div className="min-w-0 rounded-xl border border-slate-200 bg-white px-3.5 py-3">
+    <div className="min-w-0 rounded-xl border border-slate-200 bg-white px-3.5 py-3 compact:px-2.5 compact:py-1.5">
       <p className="truncate text-[11px] font-semibold uppercase tracking-wide text-slate-500">{label}</p>
-      <p className="mt-1 truncate text-xl font-bold text-slate-900 tabular-nums">{value}</p>
+      <p className="mt-1 compact:mt-0 truncate text-xl font-bold text-slate-900 tabular-nums">{value}</p>
       <p className="mt-0.5 truncate text-xs text-slate-500">{detail}</p>
     </div>
   );
@@ -414,7 +414,7 @@ function Figure({ label, value, detail }: { label: string; value: string; detail
 function Panel({ title, sub, action, children }: { title: string; sub?: string; action?: React.ReactNode; children: React.ReactNode }) {
   return (
     <section className="overflow-hidden rounded-xl border border-slate-200 bg-white">
-      <div className="flex items-center justify-between gap-3 border-b border-slate-100 px-4 py-2.5">
+      <div className="flex items-center justify-between gap-3 border-b border-slate-100 px-4 py-2.5 compact:px-3 compact:py-1.5">
         <div className="min-w-0">
           <h2 className="truncate text-sm font-semibold text-slate-800">{title}</h2>
           {sub && <p className="truncate text-xs text-slate-500">{sub}</p>}
