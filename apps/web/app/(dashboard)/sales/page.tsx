@@ -31,7 +31,8 @@ import { useShop } from "@/lib/shop-context";
 import { formatPublicAddress } from "@/lib/product-meta";
 import Pagination from "@/app/components/ui/Pagination";
 import ProductPicker, { type PickerProduct } from "@/app/components/ui/ProductPicker";
-import { parseAttributes } from "@/lib/business-layout";
+import { depositSummary, parseAttributes, parseDeposits } from "@/lib/business-layout";
+import { printVehiclePartialInvoice } from "@/lib/vehicle-proforma";
 import { useAuth } from "@/lib/auth-context";
 import RefundDialog from "@/app/components/sales/RefundDialog";
 import { leftToRefund, refundBadge, refundWhy, REFUND_ROLES } from "@/lib/refund";
@@ -54,6 +55,8 @@ import { usePageLoading } from "@/lib/page-load";
 type Sale = SaleRow;
 interface Product { id: string; name: string; selling_price: number; cost_price: number; quantity: number; }
 interface Partner { id: string; name: string; phone?: string | null; address?: string | null; id_number?: string | null; }
+/** A car booked by a buyer (deposits paid, not sold yet), as a row of the table. */
+interface BookedCar { id: string; name: string; selling_price: number; attributes?: string | null; }
 interface LineItem { id: string; product_id: string; quantity: number; unit_price: number; }
 interface Debt {
   id: string; debtor_name: string; phone?: string;
@@ -152,6 +155,7 @@ function SaleManagementPage() {
   const [sales, setSales] = useState<Sale[]>([]);
   const [salesTotal, setSalesTotal] = useState(0);
   const [refundsTotal, setRefundsTotal] = useState(0); // how many of those are refunds
+  const [bookedCars, setBookedCars] = useState<BookedCar[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
   const [customers, setCustomers] = useState<Partner[]>([]);
   const knownLayout = useKnownLayout(); // the skeleton's shape
@@ -635,9 +639,13 @@ function SaleManagementPage() {
   const exportName = (s: Sale) =>
     [s.product_name || productMap[s.product_id]?.name, s.refund_of && `(${t("refund.badge")})`].filter(Boolean).join(" ");
 
+  /** A booked car's deposits in words: "2026-10-08 5,000,000 Cash". */
+  const depositLines = (b: (typeof booked)[number], word: (k: string) => string) =>
+    b.deposits.map((d) => `${d.date} ${d.amount.toLocaleString()} ${word(`sales.pm_${d.method}`)}`);
+
   async function exportSalesExcel() {
     const XLSX = await import("xlsx");
-    const data = filtered.map((s) => ({
+    const data: Record<string, unknown>[] = filtered.map((s) => ({
       Date: s.created_at ? new Date(s.created_at).toLocaleDateString() : "",
       Product: exportName(s),
       Customer: customerMap[s.customer_id || ""]?.name || "",
@@ -645,8 +653,14 @@ function SaleManagementPage() {
       Qty: s.quantity,
       "Unit Price": s.unit_price,
       Total: s.total_amount,
+      ...(isCar ? { Paid: salePaid(s).paid ?? "", Balance: salePaid(s).balance ?? "", Notes: s.notes || "" } : {}),
       ...(prof ? { Profit: s.profit || 0 } : {}),
     }));
+    data.unshift(...booked.map((b) => ({
+      Date: b.date ? new Date(b.date + "T00:00:00").toLocaleDateString() : "", Product: b.car.name, Customer: b.customer,
+      Payment: "Booked", Qty: 1, "Unit Price": b.price, Total: b.price, Paid: b.paid, Balance: b.balance,
+      Notes: [...depositLines(b, t), b.a.pending_note].filter(Boolean).join("; "),
+    })));
     const ws = companySheet(XLSX, await getPrintShop(), "Sales report", periodText(dateFrom, dateTo), data);
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, "Sales");
@@ -661,8 +675,12 @@ function SaleManagementPage() {
     const startY = pdfCompanyHeader(doc, shop, await imageForPdf(shop.logo_url), pt("pdf.sales_report"), periodText(dateFrom, dateTo));
     autoTable(doc, {
       startY,
-      head: [[pt("pdf.date"), pt("pdf.product"), pt("pdf.customer"), pt("pdf.payment"), pt("pdf.qty"), pt("pdf.unit_price"), pt("pdf.total"), ...(prof ? [pt("pdf.profit")] : [])]],
-      body: filtered.map((s) => [
+      head: [[pt("pdf.date"), pt("pdf.product"), pt("pdf.customer"), pt("pdf.payment"), pt("pdf.qty"), pt("pdf.unit_price"), pt("pdf.total"), ...(isCar ? [pt("vehicle.paid"), pt("vehicle.balance"), pt("vehicle.deposits_title")] : []), ...(prof ? [pt("pdf.profit")] : [])]],
+      body: [...booked.map((b) => [
+        b.date ? pdfDate(new Date(b.date + "T00:00:00")) : "-", b.car.name, b.customer || "-", pt("vehicle.status_pending"), "1",
+        b.price.toLocaleString(), b.price.toLocaleString(), b.paid.toLocaleString(), b.balance.toLocaleString(),
+        depositLines(b, pt).join("\n") || "-", ...(prof ? ["-"] : []),
+      ]), ...filtered.map((s) => [
         s.created_at ? pdfDate(new Date(s.created_at)) : "-",
         exportName(s) || "-",
         customerMap[s.customer_id || ""]?.name || "-",
@@ -670,8 +688,9 @@ function SaleManagementPage() {
         String(s.quantity),
         s.unit_price.toLocaleString(),
         s.total_amount.toLocaleString(),
+        ...(isCar ? [salePaid(s).paid?.toLocaleString() ?? "-", salePaid(s).balance?.toLocaleString() ?? "-", "-"] : []),
         ...(prof ? [(s.profit || 0).toLocaleString()] : []),
-      ]),
+      ])],
       styles: { fontSize: 7 },
       headStyles: { fillColor: [19, 114, 230] },
     });
@@ -705,6 +724,17 @@ function SaleManagementPage() {
     });
   }
 
+  // Car companies: the cars booked now. Their deposits are kept on the car
+  // until it is sold, so they come from the stock, not from the sales.
+  useEffect(() => {
+    if (!isCar || !lastUpdated) return;
+    let live = true;
+    itemRequest("/products?status=pending&limit=1000")
+      .then((res) => { if (live) setBookedCars(res?.data?.items || []); })
+      .catch(() => { /* keeps the ones already listed */ });
+    return () => { live = false; };
+  }, [isCar, lastUpdated]);
+
   const productMap = useMemo(() => {
     const m: Record<string, Product> = {};
     products.forEach((p) => { m[p.id] = p; });
@@ -723,6 +753,7 @@ function SaleManagementPage() {
       const name = (s.product_name || productMap[s.product_id]?.name || "").toLowerCase();
       const cust = customerMap[s.customer_id || ""]?.name?.toLowerCase() || "";
       if (q && !name.includes(q) && !cust.includes(q) && !(s.notes || "").toLowerCase().includes(q)) return false;
+      if (filter === "booked") return false;
       if (filter === "ebm:unsigned") return !s.refund_of && !s.refunded_quantity && ebmBySale[s.id]?.status !== "signed";
       if (filter === "ebm:signed") return ebmBySale[s.id]?.status === "signed" && !ebmBySale[s.id]?.refunded;
       if (filter === "ebm:refunded") return !!ebmBySale[s.id]?.refunded;
@@ -733,6 +764,49 @@ function SaleManagementPage() {
       return true;
     });
   }, [sales, debouncedSearch, filter, productMap, customerMap, ebmBySale]);
+
+  // The booked cars listed above the sales (first page): booked, or with a
+  // deposit paid, in the chosen period, and matching the search and filter.
+  const booked = useMemo(() => {
+    const byPayment = filter.startsWith("pay:") ? filter.slice(4) : "";
+    if (!isCar || page !== 1 || !(filter === "all" || filter === "booked" || byPayment)) return [];
+    const q = debouncedSearch.trim().toLowerCase();
+    const inPeriod = (d: string) => !!d && (!dateFrom || d >= dateFrom) && (!dateTo || d <= dateTo);
+    return bookedCars.map((c) => {
+      const a = parseAttributes(c.attributes);
+      const deposits = parseDeposits(a).sort((x, y) => (x.date || "").localeCompare(y.date || ""));
+      const buyer = customerMap[a.buyer_customer_id || ""];
+      return {
+        car: c, a, deposits, ...depositSummary(a, c.selling_price),
+        date: a.pending_since || deposits[0]?.date || "",
+        customer: buyer?.name || a.buyer_name || "", phone: buyer?.phone || a.buyer_phone || "",
+      };
+    }).filter((b) => {
+      if (byPayment && !b.deposits.some((d) => d.method === byPayment)) return false;
+      if ((dateFrom || dateTo) && ![b.date, ...b.deposits.map((d) => d.date)].some(inPeriod)) return false;
+      return !q || [b.car.name, b.customer, b.phone, b.a.color, b.a.chassis_no, b.a.plate_no, b.a.pending_note]
+        .some((x) => x?.toLowerCase().includes(q));
+    }).sort((x, y) => y.date.localeCompare(x.date));
+  }, [isCar, page, filter, debouncedSearch, dateFrom, dateTo, bookedCars, customerMap]);
+
+  // What was paid on a car sale and what is still owed: the debt tied to the
+  // sale has the payments made since. null when it can't be told per car.
+  const debtBySale = useMemo(() => {
+    const m: Record<string, Debt> = {};
+    debts.forEach((d) => { if (d.sale_id) m[d.sale_id] = d; });
+    return m;
+  }, [debts]);
+  function salePaid(s: Sale): { paid: number | null; balance: number | null } {
+    if (s.refund_of || s.refunded_quantity) return { paid: s.amount_paid ?? null, balance: null };
+    const d = debtBySale[s.id];
+    if (d) {
+      if (d.amount_owed > s.total_amount) return { paid: null, balance: null };   // one debt for several cars
+      const balance = d.is_paid ? 0 : Math.max(0, d.balance);
+      return { paid: s.total_amount - balance, balance };
+    }
+    if (s.payment_method === "debt" || (s.amount_paid && s.amount_paid < s.total_amount)) return { paid: null, balance: null };
+    return { paid: s.total_amount, balance: 0 };
+  }
 
   // How many of the loaded sales RRA signed, still has to sign, or refunded.
   const ebmCounts = useMemo(() => {
@@ -861,6 +935,7 @@ function SaleManagementPage() {
                 <select value={filter} onChange={(e) => { setFilter(e.target.value); setPage(1); }}
                   >
                   <option value="all" className="text-gray-800">{t("sales.all")}</option>
+                  {isCar && <option value="booked" className="text-gray-800">{t("vehicle.status_pending")}</option>}
                   <option value="refunds" className="text-gray-800">{t("refund.filter")}</option>
                   {prof && <option value="profit" className="text-gray-800">{t("sales.profit")}</option>}
                   {prof && <option value="loss" className="text-gray-800">{t("sales.loss")}</option>}
@@ -956,6 +1031,7 @@ function SaleManagementPage() {
           <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 px-3 py-1.5 border-b border-slate-100 bg-slate-50/60">
             <p className="text-[11px] text-slate-500">
               <span className="font-semibold text-slate-700">{filtered.length.toLocaleString()}</span> {t("common.of")} <span className="font-semibold text-slate-700">{salesTotal.toLocaleString()}</span> {t("sales.sales_word")}
+              {booked.length > 0 && <> · <span className="font-semibold text-slate-700">{booked.length.toLocaleString()}</span> {t("vehicle.status_pending")}</>}
             </p>
             <div className="flex flex-wrap items-center gap-1.5">
               {!ebmCfg?.enabled && <>
@@ -982,19 +1058,70 @@ function SaleManagementPage() {
           <div className="hgv-rows"><div className="overflow-x-auto">
           {(debouncedSearch || filter !== "all") && (
             <div className="px-4 py-2.5 border-b border-slate-100 text-xs text-slate-500 bg-slate-50">
-              <span className="font-semibold text-slate-700">{filtered.length.toLocaleString()}</span> {t("common.results")}
+              <span className="font-semibold text-slate-700">{(filtered.length + booked.length).toLocaleString()}</span> {t("common.results")}
               {debouncedSearch && <> {t("common.search_for")} &ldquo;<span className="font-medium">{debouncedSearch}</span>&rdquo;</>}
             </div>
           )}
           <table className="w-full text-sm">
             <thead>
               <tr className="bg-slate-50 border-b border-slate-200">
-                {[t("sales.col_date"), t("sales.col_product"), t("sales.col_customer"), t("sales.payment"), t("sales.col_qty"), t("sales.col_price"), t("sales.col_total"), ...(ebmCfg?.enabled ? ["RRA"] : []), ...(prof ? [t("sales.profit_margin_col")] : []), t("common.notes"), ""].map((h) => (
+                {[t("sales.col_date"), t("sales.col_product"), t("sales.col_customer"), t("sales.payment"), t("sales.col_qty"), t("sales.col_price"), t("sales.col_total"), ...(isCar ? [t("vehicle.paid"), t("vehicle.balance")] : []), ...(ebmCfg?.enabled ? ["RRA"] : []), ...(prof ? [t("sales.profit_margin_col")] : []), t("common.notes"), ""].map((h) => (
                   <th key={h} data-primary={h === t("sales.col_product") || undefined} className="px-3 py-2 text-left text-xs font-semibold uppercase tracking-wide text-gray-400 whitespace-nowrap">{h}</th>
                 ))}
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
+              {booked.map((b) => (
+                <tr key={`booked-${b.car.id}`} className="hover:bg-slate-50/60 transition-colors">
+                  <td className="px-3 py-2 whitespace-nowrap text-xs font-medium text-slate-700">{b.date || "-"}</td>
+                  <td className="px-3 py-2">
+                    <Link href={`/items?open=${b.car.id}`} title={[b.car.name, b.a.plate_no, b.a.chassis_no].filter(Boolean).join(" · ")}
+                      className="block font-semibold text-slate-800 hover:underline compact:max-w-[17rem] compact:truncate">{b.car.name}</Link>
+                  </td>
+                  <td className="px-3 py-2">
+                    {b.customer
+                      ? <div className="compact:flex compact:items-baseline compact:gap-1.5" title={b.customer}>
+                          <p className="font-medium text-slate-700 compact:max-w-[10rem] compact:truncate">{b.customer}</p>
+                          {b.phone && <p className="text-xs text-slate-400 whitespace-nowrap">{b.phone}</p>}
+                        </div>
+                      : <span className="text-slate-400 text-xs italic">-</span>}
+                  </td>
+                  <td className="px-3 py-2 whitespace-nowrap">
+                    <span className="text-[11px] font-semibold px-1.5 py-0.5 rounded border bg-amber-100 text-amber-700 border-amber-200">{t("vehicle.status_pending")}</span>
+                  </td>
+                  <td className="px-3 py-2 font-medium text-slate-700 tabular-nums">1</td>
+                  <td className="px-3 py-2 text-slate-600 tabular-nums">{b.price.toLocaleString()}</td>
+                  <td className="px-3 py-2 font-semibold tabular-nums text-slate-800">{b.price.toLocaleString()}</td>
+                  <td className="px-3 py-2 font-semibold tabular-nums text-green-700">{b.paid.toLocaleString()}</td>
+                  <td className={`px-3 py-2 font-semibold tabular-nums ${b.balance > 0 ? "text-amber-600" : "text-slate-500"}`}>{b.balance.toLocaleString()}</td>
+                  {ebmCfg?.enabled && <td className="px-3 py-2 text-slate-300">-</td>}
+                  {prof && <td className="px-3 py-2 text-slate-300">-</td>}
+                  <td className="px-3 py-2 text-xs text-slate-500">
+                    {/* Every deposit: when, how much, how. */}
+                    {b.deposits.map((d, i) => (
+                      <p key={i} className="whitespace-nowrap tabular-nums">{d.date} · <span className="font-semibold text-slate-700">{d.amount.toLocaleString()}</span> · {t(`sales.pm_${d.method}`)}</p>
+                    ))}
+                    {b.a.pending_note && <p className="max-w-44 truncate text-slate-400" title={b.a.pending_note}>{b.a.pending_note}</p>}
+                    {!b.deposits.length && !b.a.pending_note && <span className="text-slate-200">-</span>}
+                  </td>
+                  <td className="px-3 py-2">
+                    <button onClick={() => void printVehiclePartialInvoice(b.car, b.a, t).catch(() => notify(t("common.error")))}
+                      title={t("common.print")} aria-label={t("common.print")}
+                      className="p-1.5 compact:p-1 rounded-lg bg-slate-50 hover:bg-slate-100 text-slate-500 transition">
+                      <Printer size={14} />
+                    </button>
+                  </td>
+                </tr>
+              ))}
+              {booked.length > 1 && (
+                <tr className="bg-slate-50 border-y-2 border-slate-200 text-xs font-semibold text-slate-500">
+                  <td className="px-4 py-2" colSpan={6}>{t("sales.subtotal_label")} · {booked.length} {t("vehicle.status_pending")}</td>
+                  <td className="px-4 py-2 tabular-nums text-slate-700">{booked.reduce((n, b) => n + b.price, 0).toLocaleString()}</td>
+                  <td className="px-4 py-2 tabular-nums text-green-700">{booked.reduce((n, b) => n + b.paid, 0).toLocaleString()}</td>
+                  <td className="px-4 py-2 tabular-nums text-amber-600">{booked.reduce((n, b) => n + b.balance, 0).toLocaleString()}</td>
+                  <td colSpan={2 + (ebmCfg?.enabled ? 1 : 0) + (prof ? 1 : 0)} />
+                </tr>
+              )}
               {filtered.map((s) => {
                 const product = productMap[s.product_id];
                 const customer = customerMap[s.customer_id || ""];
@@ -1044,6 +1171,13 @@ function SaleManagementPage() {
                     <td className="px-3 py-2 font-medium text-slate-700 tabular-nums">{s.quantity}</td>
                     <td className="px-3 py-2 text-slate-600 tabular-nums">{s.unit_price.toLocaleString()}</td>
                     <td className={`px-3 py-2 font-semibold tabular-nums ${s.refund_of ? "text-red-600" : "text-slate-800"}`}>{s.total_amount.toLocaleString()}</td>
+                    {isCar && (() => {
+                      const { paid, balance } = salePaid(s);
+                      return <>
+                        <td className={`px-3 py-2 font-semibold tabular-nums ${(paid ?? 0) < 0 ? "text-red-600" : "text-green-700"}`}>{paid?.toLocaleString() ?? <span className="text-slate-300">-</span>}</td>
+                        <td className={`px-3 py-2 font-semibold tabular-nums ${balance ? "text-amber-600" : "text-slate-500"}`}>{balance?.toLocaleString() ?? <span className="text-slate-300">-</span>}</td>
+                      </>;
+                    })()}
                     {ebmCfg?.enabled && (() => {
                       const e = ebmBySale[s.id];
                       // Refunds, and sales refunded before RRA had them, aren't sent to RRA.
@@ -1157,6 +1291,10 @@ function SaleManagementPage() {
                   <tr className="bg-slate-50 border-t-2 border-slate-200 text-xs font-semibold text-slate-500">
                     <td className="px-4 py-2" colSpan={6}>{t("sales.subtotal_label")} · {filtered.length} {t("sales.sales_word")}</td>
                     <td className="px-4 py-2 tabular-nums text-slate-700">{fRev.toLocaleString()}</td>
+                    {isCar && <>
+                      <td className="px-4 py-2 tabular-nums text-green-700">{filtered.reduce((n, x) => n + (salePaid(x).paid ?? 0), 0).toLocaleString()}</td>
+                      <td className="px-4 py-2 tabular-nums text-amber-600">{filtered.reduce((n, x) => n + (salePaid(x).balance ?? 0), 0).toLocaleString()}</td>
+                    </>}
                     {ebmCfg?.enabled && <td />}
                     {prof &&<td className={`px-4 py-2 tabular-nums ${fProfit >= 0 ? "text-slate-900" : "text-red-600"}`}>
                       {fProfit >= 0 ? "+" : ""}{fProfit.toLocaleString()}
@@ -1170,7 +1308,7 @@ function SaleManagementPage() {
           </table>
           </div></div>
 
-          {filtered.length === 0 && (
+          {filtered.length === 0 && booked.length === 0 && (
             <div className="flex flex-col items-center justify-center py-16 text-slate-400">
               <div className="p-4 bg-slate-100 rounded-2xl mb-3"><ShoppingBag size={32} className="opacity-40" /></div>
               <p className="font-medium text-slate-500 text-sm">{t("sales.no_sales")}</p>
