@@ -25,3 +25,12 @@ export function printHtml(html: string) {
   doc.write(html);
   doc.close();
 }
+
+/** Prints a landscape sheet; `html(autoPrint)` builds the page. The desktop
+ *  app's print dialog starts on portrait whatever the page asks: it prints the
+ *  sheet itself, set to landscape (desktop 1.8.2+). */
+export function printLandscape(html: (autoPrint: boolean) => string) {
+  const desktop = (window as { higoverseDesktop?: { printHtml?: (html: string, o: { landscape: boolean }) => Promise<boolean> } }).higoverseDesktop;
+  if (desktop?.printHtml) desktop.printHtml(html(false), { landscape: true }).catch(() => printHtml(html(true)));
+  else printHtml(html(true));
+}

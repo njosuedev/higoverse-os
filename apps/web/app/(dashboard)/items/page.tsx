@@ -18,7 +18,9 @@ import { useShopSettings } from "@/lib/shop-settings-context";
 import { parseImages, shrinkDataUrl } from "@/lib/image";
 import CarImagesPicker from "@/app/components/items/CarImagesPicker";
 import CarGallery from "@/app/components/items/CarGallery";
-import { EMPTY_RENTALS, loadRentals, type RentalsByCar } from "@/lib/rentals-now";
+import { EMPTY_RENTALS, loadRentals, localDay, type RentalsByCar } from "@/lib/rentals-now";
+import { forSaleSignsHtml } from "@/lib/for-sale-print";
+import { printLandscape } from "@/lib/print-frame";
 import VehicleGrid from "@/app/components/items/VehicleGrid";
 import AssignCarsModal from "@/app/components/items/AssignCarsModal";
 import ModelGroups from "@/app/components/items/ModelGroups";
@@ -27,7 +29,7 @@ import DeepLink from "@/app/components/DeepLink";
 import Pagination from "@/app/components/ui/Pagination";
 import { useCanSeeFinancials, useShowsProfit } from "@/lib/permissions";
 import {
-  Package, AlertCircle, Search, Filter, Plus, Trash2, Pencil, X, ShoppingCart,
+  Package, AlertCircle, Search, Filter, Plus, Trash2, Pencil, X, ShoppingCart, Tag,
   TrendingUp, TrendingDown, RefreshCw, ChevronDown,
   FileSpreadsheet, FileText, Upload, Download, CheckCircle, XCircle, Car, LayoutGrid, List, Hash, Layers, Share2, Printer,
 } from "lucide-react";
@@ -645,6 +647,31 @@ function ItemManagementPage() {
     } finally { setExporting(false); }
   }
 
+  /** A FOR SALE sign for every available car (not booked, rented or sold),
+   *  one page each, whatever the status filter; a search narrows them. */
+  async function printForSaleSigns() {
+    setExporting(true);
+    try {
+      const [r, shop] = await Promise.all([loadRentals(true), getPrintShop()]);
+      const cars: Product[] = [];
+      for (let pageNo = 1, seen = 0; ; pageNo++) {
+        const qs = new URLSearchParams({ page: String(pageNo), limit: String(EXPORT_PAGE), status: "available" });
+        if (search.trim()) qs.set("q", search.trim());
+        const res = await itemRequest(`/products?${qs}`);
+        const items: Product[] = res?.data?.items || [];
+        seen += items.length;
+        cars.push(...items.filter((p) => vehicleStatus(p.quantity, parseAttributes(p.attributes), !!r.now[p.id]) === "available"));
+        if (items.length < EXPORT_PAGE || seen >= (res?.data?.total ?? 0)) break;
+      }
+      if (!cars.length) { notify(t("forsale.none")); return; }
+      cars.sort((x, y) => x.name.localeCompare(y.name));
+      const signs = cars.map((p) => ({ name: p.name, attributes: parseAttributes(p.attributes) }));
+      printLandscape((autoPrint) => forSaleSignsHtml(signs, shop, localDay(), t, { autoPrint }));
+    } catch (err) {
+      console.warn(err); notify(t("items.export_failed"));
+    } finally { setExporting(false); }
+  }
+
   function downloadTemplate() {
     import("xlsx").then(({ utils, writeFile }) => {
       const ws = utils.aoa_to_sheet([["Name *", "Description", "Cost Price *", "Selling Price *", "Quantity *", "Supplier Name"]]);
@@ -848,6 +875,18 @@ function ItemManagementPage() {
                 >
                   {exporting ? <Spinner size={12} /> : <Printer size={12} strokeWidth={2.5} />}
                   <span className="hidden sm:inline">{t("common.print")}</span>
+                </button>
+              )}
+              {isCar && (
+                <button
+                  onClick={printForSaleSigns}
+                  disabled={exporting}
+                  title={t("forsale.print_hint")}
+                  aria-label={t("forsale.print_hint")}
+                  className="flex items-center gap-1.5 bg-white/10 hover:bg-white/20 border border-white/20 text-white px-3 py-1.5 rounded-lg text-xs font-bold active:scale-95 transition-all disabled:opacity-50"
+                >
+                  <Tag size={12} strokeWidth={2.5} />
+                  <span className="hidden sm:inline">{t("forsale.button")}</span>
                 </button>
               )}
               <button
