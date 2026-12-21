@@ -128,7 +128,7 @@ export default function ChangeBuyerForm({ car, currency, onClose, onSaved }: {
         {mode === "saved" ? (
           <div>
             <span className={labelCls}>{t("buyer.customer")} <span className="text-accent">*</span></span>
-            <CustomerPicker customers={customers.filter((c) => c.id !== a.buyer_customer_id)} value={customerId} onChange={setCustomerId}
+            <CustomerPicker inline customers={customers.filter((c) => c.id !== a.buyer_customer_id)} value={customerId} onChange={setCustomerId}
               placeholder={t(customers.length ? "buyer.pick_placeholder" : "buyer.none")} invalid={tried && (!picked || incomplete)} />
             {incomplete && <p className="mt-1 text-xs font-semibold text-accent">{t("buyer.incomplete")}</p>}
           </div>

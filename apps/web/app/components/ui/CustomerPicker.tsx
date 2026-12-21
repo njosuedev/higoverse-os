@@ -9,7 +9,6 @@ export interface PickerCustomer {
   company?: string | null; email?: string | null; created_at?: string | null;
 }
 
-const MAX_SHOWN = 50;
 const NEW_DAYS = 3;
 
 /** Ignores case, accents and spaces, so "jean-claude" finds "Jean Claude". */
@@ -26,7 +25,7 @@ function isNew(c: PickerCustomer): boolean {
 /** Saved customers, newest first (the order the API sends them), with a
  *  search on name, phone, ID number, company and email. Arrow keys move,
  *  Enter picks, Escape closes. */
-export default function CustomerPicker({ customers, value, onChange, placeholder, clearLabel, invalid = false, disabled = false }: {
+export default function CustomerPicker({ customers, value, onChange, placeholder, clearLabel, invalid = false, disabled = false, inline = false }: {
   customers: PickerCustomer[];
   value: string | null | undefined;
   onChange: (id: string) => void;
@@ -35,6 +34,9 @@ export default function CustomerPicker({ customers, value, onChange, placeholder
   clearLabel?: string;
   invalid?: boolean;
   disabled?: boolean;
+  /** The list opens in the page and pushes what follows down, for a pop-up
+   *  that would cut off a floating list. */
+  inline?: boolean;
 }) {
   const { t } = useLanguage();
   const listId = useId();
@@ -46,11 +48,15 @@ export default function CustomerPicker({ customers, value, onChange, placeholder
   const selected = customers.find((c) => c.id === value) ?? null;
 
   const matches = useMemo(() => {
+    // Everyone, never a cut-off list. The words may come in any order
+    // ("Claude Sagamba"); a phone or ID may be typed with spaces.
     const q = fold(query);
-    const hits = q
-      ? customers.filter((c) => [c.name, c.phone, c.id_number, c.company, c.email].some((v) => fold(v).includes(q)))
-      : customers;
-    return hits.slice(0, MAX_SHOWN);
+    if (!q) return customers;
+    const words = query.split(/\s+/).map(fold).filter(Boolean);
+    return customers.filter((c) => {
+      const fields = [c.name, c.phone, c.id_number, c.company, c.email].map(fold);
+      return fields.some((v) => v.includes(q)) || words.every((w) => fields.some((v) => v.includes(w)));
+    });
   }, [customers, query]);
 
   // Closes when the person clicks or taps anywhere else.
@@ -116,7 +122,7 @@ export default function CustomerPicker({ customers, value, onChange, placeholder
 
       {open && (
         <ul id={listId} role="listbox"
-          className="absolute left-0 right-0 top-full z-30 mt-1 max-h-72 overflow-y-auto rounded-lg border border-slate-200 bg-white py-1 shadow-lg">
+          className={`${inline ? "" : "absolute left-0 right-0 top-full z-30 shadow-lg"} mt-1 max-h-72 overflow-y-auto rounded-lg border border-slate-200 bg-white py-1`}>
           {clearLabel && !query && value && (
             <li role="option" aria-selected="false" onPointerDown={(e) => e.preventDefault()} onClick={() => { onChange(""); setOpen(false); }}
               className="cursor-pointer border-b border-slate-100 px-3 py-2 text-sm text-slate-600 hover:bg-slate-50">{clearLabel}</li>
