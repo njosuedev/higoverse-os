@@ -8,6 +8,7 @@ import { isZero } from "@/lib/format";
 import PhoneOr from "@/app/components/mobile/PhoneOr";
 import MobileStock from "@/app/components/mobile/MobileStock";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { itemRequest } from "@/lib/product-api";
 import { partnerRequest } from "@/lib/supplier-api";
 import { useAutoRefresh, useDebounce } from "@/lib/hooks";
@@ -21,7 +22,7 @@ import CarGallery from "@/app/components/items/CarGallery";
 import { EMPTY_RENTALS, loadRentals, localDay, type RentalsByCar } from "@/lib/rentals-now";
 import { forSaleSignsHtml } from "@/lib/for-sale-print";
 import { printLandscape } from "@/lib/print-frame";
-import VehicleGrid from "@/app/components/items/VehicleGrid";
+import VehicleGrid, { DepositForm } from "@/app/components/items/VehicleGrid";
 import ChangeBuyerForm from "@/app/components/items/ChangeBuyerForm";
 import AssignCarsModal from "@/app/components/items/AssignCarsModal";
 import ModelGroups from "@/app/components/items/ModelGroups";
@@ -32,7 +33,7 @@ import { useCanSeeFinancials, useShowsProfit } from "@/lib/permissions";
 import {
   Package, AlertCircle, Search, Filter, Plus, Trash2, Pencil, X, ShoppingCart, Tag,
   TrendingUp, TrendingDown, RefreshCw, ChevronDown,
-  FileSpreadsheet, FileText, Upload, Download, CheckCircle, XCircle, Car, LayoutGrid, List, Hash, Layers, Share2, Printer, UserPen,
+  FileSpreadsheet, FileText, Upload, Download, CheckCircle, XCircle, Car, LayoutGrid, List, Hash, Layers, Share2, Printer, UserPen, Wallet,
 } from "lucide-react";
 import { ItemsSkeleton } from "@/app/components/dashboard/PageSkeletons";
 import { useKnownLayout } from "@/lib/layout-hint";
@@ -183,6 +184,8 @@ function ItemManagementPage() {
   // card for car companies) until "Show all". `autoForm` then opens that
   // car's fines or pending form once its card is on screen.
   const [focusId, setFocusId] = useState<string | null>(null);
+  const [depositFor, setDepositFor] = useState<Pick<Product, "id" | "name" | "selling_price" | "attributes"> | null>(null);
+  const router = useRouter();
   const [buyerFor, setBuyerFor] = useState<Product | null>(null);
   const [autoForm, setAutoForm] = useState<{ id: string; form: "fines" | "pending" } | null>(null);
   // Car companies: rentals running today and booked ahead, by car.
@@ -807,7 +810,12 @@ function ItemManagementPage() {
 
         {buyerFor && (
           <ChangeBuyerForm car={buyerFor} currency={currency} onClose={() => setBuyerFor(null)}
-            onSaved={() => { setBuyerFor(null); void loadData(true); }} />
+            onSaved={(car) => { setBuyerFor(null); setDepositFor(car); void loadData(true); }} />
+        )}
+        {depositFor && (
+          <DepositForm v={depositFor} currency={currency} onClose={() => setDepositFor(null)}
+            onSaved={() => { setDepositFor(null); void loadData(true); }} onRefresh={() => void loadData(true)}
+            onSellByHand={() => { setDepositFor(null); router.push(`/sales?new=1&product=${depositFor.id}`); }} />
         )}
 
         {/* HEADER BANNER */}
@@ -1350,12 +1358,16 @@ function ItemManagementPage() {
                                 <Hash size={11} />
                               </button>
                             )}
-                            {p.quantity > 0 && parseAttributes(p.attributes).sale_status === "pending" && (
+                            {p.quantity > 0 && parseAttributes(p.attributes).sale_status === "pending" && (<>
+                              <button onClick={() => setDepositFor(p)} title={t("vehicle.deposits_and_proforma")} aria-label={t("vehicle.deposits_and_proforma")}
+                                className="p-1 rounded text-amber-600 hover:bg-amber-50 transition">
+                                <Wallet size={11} />
+                              </button>
                               <button onClick={() => setBuyerFor(p)} title={t("vehicle.change_buyer")} aria-label={t("vehicle.change_buyer")}
                                 className="p-1 rounded text-slate-500 hover:bg-slate-100 hover:text-slate-900 transition">
                                 <UserPen size={11} />
                               </button>
-                            )}
+                            </>)}
                           </>) : needsRestock && (
                             <Link href={restockUrl} title={t("purchases.restock")}
                               className="p-1 rounded text-slate-500 hover:bg-slate-100 hover:text-slate-900 transition">

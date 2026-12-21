@@ -69,7 +69,7 @@ const CLEAR_PENDING: Attributes = {
  *  keeps the record the company holds on to: the car's plate and chassis and
  *  every deposit with its date and method. False when the reservation has no
  *  customer record (older ones): sell it by hand. */
-async function sellPaidCar(v: Vehicle, a: Attributes, t: (k: string) => string): Promise<boolean> {
+async function sellPaidCar(v: Pick<Vehicle, "id" | "selling_price">, a: Attributes, t: (k: string) => string): Promise<boolean> {
   if (!a.buyer_customer_id) return false;
   const deposits = parseDeposits(a);
   // The sale carries one payment method: the one most of the money came by.
@@ -162,7 +162,7 @@ export default function VehicleGrid({ vehicles, currency, onOpenGallery, onEdit,
       {depositFor && <DepositForm v={depositFor} currency={currency} onClose={() => setDepositFor(null)}
         onSaved={() => { setDepositFor(null); onChanged(); }} onRefresh={onChanged}
         onSellByHand={() => { setDepositFor(null); onChanged(); router.push(`/sales?new=1&product=${depositFor.id}`); }} />}
-      {buyerFor && <ChangeBuyerForm car={buyerFor} currency={currency} onClose={() => setBuyerFor(null)} onSaved={() => { setBuyerFor(null); onChanged(); }} />}
+      {buyerFor && <ChangeBuyerForm car={buyerFor} currency={currency} onClose={() => setBuyerFor(null)} onSaved={(car) => { setBuyerFor(null); setDepositFor({ ...buyerFor, ...car }); onChanged(); }} />}
       {penaltyFor && <PenaltyForm v={penaltyFor} onClose={() => setPenaltyFor(null)} onSaved={() => { setPenaltyFor(null); onChanged(); }} />}
     </>
   );
@@ -368,7 +368,7 @@ function Sheet({ title, subtitle, onClose, children, footer }: {
           <button onClick={onClose} aria-label={t("common.close")} className="rounded-full p-1 text-text-faint hover:bg-paper-dim hover:text-text"><X size={18} /></button>
         </div>
         <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-5 py-4">{children}</div>
-        <div className="flex justify-end gap-2 border-t border-border px-5 py-3">{footer}</div>
+        <div className="flex flex-wrap justify-end gap-2 border-t border-border px-5 py-3 [&>button]:whitespace-nowrap">{footer}</div>
       </div>
     </div>
   );
@@ -499,8 +499,8 @@ function MethodPicker({ value, onChange }: { value: string; onChange: (m: string
 
 /** Add a deposit to a pending car. The one that completes the price records
  *  the sale to the reserved customer, which takes the car out of stock. */
-function DepositForm({ v, currency, onClose, onSaved, onRefresh, onSellByHand }: {
-  v: Vehicle; currency: string; onClose: () => void; onSaved: () => void; onRefresh: () => void; onSellByHand: () => void;
+export function DepositForm({ v, currency, onClose, onSaved, onRefresh, onSellByHand }: {
+  v: Pick<Vehicle, "id" | "name" | "selling_price" | "attributes">; currency: string; onClose: () => void; onSaved: () => void; onRefresh: () => void; onSellByHand: () => void;
 }) {
   const { t } = useLanguage();
   const { user } = useAuth();

@@ -34,7 +34,9 @@ function reason(err: unknown): string {
 }
 
 export default function ChangeBuyerForm({ car, currency, onClose, onSaved }: {
-  car: BookedCar; currency: string; onClose: () => void; onSaved: () => void;
+  car: BookedCar; currency: string; onClose: () => void;
+  /** The car with its new buyer, e.g. to go on to its deposits and proforma. */
+  onSaved: (car: BookedCar) => void;
 }) {
   const { t } = useLanguage();
   const a = parseAttributes(car.attributes);
@@ -87,11 +89,11 @@ export default function ChangeBuyerForm({ car, currency, onClose, onSaved }: {
         setCustomerId(id);
         setMode("saved");
       }
-      await saleRequest(`/proforma/booked-cars/${car.id}/buyer`, {
+      const res = await saleRequest(`/proforma/booked-cars/${car.id}/buyer`, {
         method: "POST", body: JSON.stringify({ customer_id: id, from_customer_id: a.buyer_customer_id ?? "" }),
       });
       notify(t("vehicle.buyer_changed"), "success");
-      onSaved();
+      onSaved({ ...car, attributes: res?.data?.attributes ?? car.attributes });
     } catch (err) { notify(reason(err) || t("items.update_failed")); }
     finally { setSaving(false); }
   }

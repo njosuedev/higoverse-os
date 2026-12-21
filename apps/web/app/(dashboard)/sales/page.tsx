@@ -33,7 +33,8 @@ import Pagination from "@/app/components/ui/Pagination";
 import ProductPicker, { type PickerProduct } from "@/app/components/ui/ProductPicker";
 import { depositSummary, parseAttributes, parseDeposits } from "@/lib/business-layout";
 import ChangeBuyerForm from "@/app/components/items/ChangeBuyerForm";
-import { printVehiclePartialInvoice } from "@/lib/vehicle-proforma";
+import { DepositForm } from "@/app/components/items/VehicleGrid";
+import { printVehiclePartialInvoice, printVehicleProforma } from "@/lib/vehicle-proforma";
 import { useAuth } from "@/lib/auth-context";
 import RefundDialog from "@/app/components/sales/RefundDialog";
 import { leftToRefund, refundBadge, refundWhy, REFUND_ROLES } from "@/lib/refund";
@@ -156,6 +157,7 @@ function SaleManagementPage() {
   const [sales, setSales] = useState<Sale[]>([]);
   const [salesTotal, setSalesTotal] = useState(0);
   const [refundsTotal, setRefundsTotal] = useState(0); // how many of those are refunds
+  const [depositFor, setDepositFor] = useState<BookedCar | null>(null);
   const [buyerFor, setBuyerFor] = useState<BookedCar | null>(null);
   const [bookedCars, setBookedCars] = useState<BookedCar[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
@@ -866,7 +868,12 @@ function SaleManagementPage() {
 
         {buyerFor && (
           <ChangeBuyerForm car={buyerFor} currency={currency} onClose={() => setBuyerFor(null)}
-            onSaved={() => { setBuyerFor(null); void loadData(true); }} />
+            onSaved={(car) => { setBuyerFor(null); setDepositFor(car); void loadData(true); }} />
+        )}
+        {depositFor && (
+          <DepositForm v={depositFor} currency={currency} onClose={() => setDepositFor(null)}
+            onSaved={() => { setDepositFor(null); void loadData(true); }} onRefresh={() => void loadData(true)}
+            onSellByHand={() => { setDepositFor(null); handleDeepLink(new URLSearchParams({ new: "1", product: depositFor.id })); }} />
         )}
         <DeepLink keys={["new", "product", "tab", "pay", "debt", "proforma"]} onParams={handleDeepLink} />
 
@@ -1112,10 +1119,33 @@ function SaleManagementPage() {
                   </td>
                   <td className="px-3 py-2">
                     <div className="flex items-center gap-1.5">
-                    <button onClick={() => void printVehiclePartialInvoice(b.car, b.a, t).catch(() => notify(t("common.error")))}
-                      title={t("common.print")} aria-label={t("common.print")}
+                    <button onClick={(e) => {
+                        const r = e.currentTarget.getBoundingClientRect(), z = pageZoom(), id = `booked-${b.car.id}`;
+                        setPrintAt({ top: (r.bottom + 4) / z, right: (window.innerWidth - r.right) / z });
+                        setPrintMenu(printMenu === id ? null : id);
+                      }} title={t("common.print")} aria-label={t("common.print")}
+                      aria-haspopup="menu" aria-expanded={printMenu === `booked-${b.car.id}`}
                       className="p-1.5 compact:p-1 rounded-lg bg-slate-50 hover:bg-slate-100 text-slate-500 transition">
                       <Printer size={14} />
+                    </button>
+                    {printMenu === `booked-${b.car.id}` && (
+                      <span role="menu" style={{ top: printAt.top, right: printAt.right }}
+                        className="fixed z-[90] flex w-56 flex-col overflow-hidden rounded-lg border border-slate-200 bg-white py-1 text-left shadow-lg">
+                        <button role="menuitem" onClick={() => { setPrintMenu(null); void printVehicleProforma(b.car, b.a, t, { salesperson: user?.name, qr: printPrefs.showQr }).catch(() => notify(t("common.error"))); }}
+                          className="flex !justify-start items-center gap-2 px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50">
+                          <FileText size={13} /> {t("nav.proforma")}
+                        </button>
+                        {b.paid > 0 && (
+                          <button role="menuitem" onClick={() => { setPrintMenu(null); void printVehiclePartialInvoice(b.car, b.a, t, { salesperson: user?.name }).catch(() => notify(t("common.error"))); }}
+                            className="flex !justify-start items-center gap-2 px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50">
+                            <ReceiptText size={13} /> {t("invoice.partial_button")}
+                          </button>
+                        )}
+                      </span>
+                    )}
+                    <button onClick={() => setDepositFor(b.car)} title={t("vehicle.deposits_and_proforma")} aria-label={t("vehicle.deposits_and_proforma")}
+                      className="p-1.5 compact:p-1 rounded-lg text-amber-600 hover:bg-amber-50 transition">
+                      <Wallet size={14} />
                     </button>
                     <button onClick={() => setBuyerFor(b.car)} title={t("vehicle.change_buyer")} aria-label={t("vehicle.change_buyer")}
                       className="p-1.5 compact:p-1 rounded-lg text-slate-500 hover:bg-slate-100 transition">
