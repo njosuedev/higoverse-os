@@ -11,6 +11,15 @@ export const LANGUAGES: { code: Lang; label: string; flag: string }[] = [
 const dict: Record<Lang, Record<string, string>> = {
   // ─── ENGLISH ─────────────────────────────────────────────
   en: {
+    "common.reconnecting": "Reconnecting…",
+    "partners.col_activity": "Bought",
+    "partners.bought_n": "{n} bought",
+    "partners.booked_n": "{n} booked",
+    "partners.owes": "Owes",
+    "partners.see_sales": "See what they bought and booked",
+    "partners.sell_to": "New sale for this customer",
+    "partners.open_one": "This customer's record",
+    "sales.of_customer": "Everything for {name}, all dates",
     "pos.short": "POS",
     "pos.title": "Point of sale",
     "pos.search": "Search an item to sell…",
@@ -3086,6 +3095,15 @@ const dict: Record<Lang, Record<string, string>> = {
 
   // ─── KINYARWANDA ─────────────────────────────────────────
   rw: {
+    "common.reconnecting": "Birongera guhuzwa…",
+    "partners.col_activity": "Yaguze",
+    "partners.bought_n": "{n} yaguzwe",
+    "partners.booked_n": "{n} zitegereje",
+    "partners.owes": "Arimo",
+    "partners.see_sales": "Reba ibyo yaguze n'ibyo yafashe",
+    "partners.sell_to": "Igurisha rishya ry'uyu mukiriya",
+    "partners.open_one": "Umwirondoro w'uyu mukiriya",
+    "sales.of_customer": "Ibya {name} byose, amatariki yose",
     "pos.short": "POS",
     "pos.title": "Aho bagurishiriza",
     "pos.search": "Shakisha icyo ugurisha…",
@@ -6141,6 +6159,15 @@ const dict: Record<Lang, Record<string, string>> = {
 
   // ─── FRANÇAIS ────────────────────────────────────────────
   fr: {
+    "common.reconnecting": "Reconnexion…",
+    "partners.col_activity": "Achats",
+    "partners.bought_n": "{n} acheté(s)",
+    "partners.booked_n": "{n} en attente",
+    "partners.owes": "Doit",
+    "partners.see_sales": "Voir ses achats et réservations",
+    "partners.sell_to": "Nouvelle vente pour ce client",
+    "partners.open_one": "Fiche de ce client",
+    "sales.of_customer": "Tout pour {name}, toutes dates",
     "pos.short": "POS",
     "pos.title": "Point de vente",
     "pos.search": "Chercher un article à vendre…",
@@ -9199,6 +9226,15 @@ const dict: Record<Lang, Record<string, string>> = {
 
   // ─── KISWAHILI ───────────────────────────────────────────
   sw: {
+    "common.reconnecting": "Inaunganisha tena…",
+    "partners.col_activity": "Alinunua",
+    "partners.bought_n": "{n} amenunua",
+    "partners.booked_n": "{n} inasubiri",
+    "partners.owes": "Anadaiwa",
+    "partners.see_sales": "Ona alichonunua na kuhifadhi",
+    "partners.sell_to": "Mauzo mapya kwa mteja huyu",
+    "partners.open_one": "Rekodi ya mteja huyu",
+    "sales.of_customer": "Yote ya {name}, tarehe zote",
     "pos.short": "POS",
     "pos.title": "Sehemu ya mauzo",
     "pos.search": "Tafuta bidhaa ya kuuza…",
@@ -11911,6 +11947,15 @@ const dict: Record<Lang, Record<string, string>> = {
 
   // ─── 中文（简体） ────────────────────────────────────────
   zh: {
+    "common.reconnecting": "正在重新连接…",
+    "partners.col_activity": "购买",
+    "partners.bought_n": "已购 {n}",
+    "partners.booked_n": "待过户 {n}",
+    "partners.owes": "欠款",
+    "partners.see_sales": "查看其购买和预订",
+    "partners.sell_to": "为该客户新建销售",
+    "partners.open_one": "该客户的记录",
+    "sales.of_customer": "{name} 的全部记录(所有日期)",
     "pos.short": "POS",
     "pos.title": "收银台",
     "pos.search": "搜索要销售的商品…",

@@ -25,6 +25,7 @@ let retry: ReturnType<typeof setTimeout> | null = null;
 let backoff = 1000;
 let wanted = false;
 let wasLive = false;
+const statusListeners = new Set<() => void>();
 let hello: LiveMessage | null = null;   // who is online, for those who listen later
 
 /** Every message from the server. Starts with who is online, if connected. */
@@ -38,6 +39,17 @@ export function onLive(fn: (m: LiveMessage) => void): () => void {
 export function onDataChanged(fn: (area: Area | null) => void): () => void {
   dataListeners.add(fn);
   return () => { dataListeners.delete(fn); };
+}
+
+/** Is this tab connected right now? For the small "Live" dot. */
+export const isLive = () => hello !== null;
+export function onLiveStatus(fn: () => void): () => void {
+  statusListeners.add(fn);
+  return () => { statusListeners.delete(fn); };
+}
+function setHello(m: LiveMessage | null) {
+  hello = m;
+  statusListeners.forEach((l) => l());
 }
 
 function changed(area: Area | null) {
@@ -58,7 +70,7 @@ export function stopLive() {
   ping = retry = null;
   if (ws) { ws.onclose = null; ws.onmessage = null; ws.close(); }
   ws = null;
-  hello = null;
+  setHello(null);
   wasLive = false;
   backoff = 1000;
   setAnswersTrusted(false);
@@ -79,7 +91,7 @@ function connect() {
     try { msg = JSON.parse(String(ev.data)); } catch { return; }
     if (msg.type === "hello") {
       backoff = 1000;
-      hello = msg;
+      setHello(msg);
       forgetAnswers();   // from before the connection: may be out of date
       setAnswersTrusted(true);
       if (wasLive) changed(null);   // back after a drop: changes were missed
@@ -99,7 +111,7 @@ function connect() {
     if (ping) clearInterval(ping);
     ping = null;
     ws = null;
-    hello = null;
+    setHello(null);
     setAnswersTrusted(false);
     if (ev.code === 4001) await refreshAccessToken(getToken()).catch(() => null);
     if (ev.code === 4003 || !wanted || ws) return;   // 4003: no business to follow

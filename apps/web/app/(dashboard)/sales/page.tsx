@@ -29,6 +29,7 @@ import { useLanguage } from "@/lib/language-context";
 import { useShopSettings } from "@/lib/shop-settings-context";
 import { useShop } from "@/lib/shop-context";
 import { formatPublicAddress } from "@/lib/product-meta";
+import LiveDot from "@/app/components/ui/LiveDot";
 import Pagination from "@/app/components/ui/Pagination";
 import ProductPicker, { type PickerProduct } from "@/app/components/ui/ProductPicker";
 import { depositSummary, parseAttributes, parseDeposits } from "@/lib/business-layout";
@@ -44,8 +45,8 @@ import DateRangeFilter from "@/app/components/ui/DateRangeFilter";
 import { companySheet, getPrintShop, imageForPdf, pdfCompanyHeader, periodText } from "@/lib/print-shop";
 import { pdfDate, pdfInLanguage, pt } from "@/lib/pdf-i18n";
 import {
-  ShoppingBag, Filter, Plus, Trash2, Pencil, X, ReceiptText, Printer, Wallet, AlertCircle, CheckCircle2, Phone, ChevronDown, Download, Upload, FileSpreadsheet, FileText, RefreshCw, Search, Info,
-  Landmark, Undo2, 
+  ShoppingBag, Filter, Plus, Trash2, Pencil, X, ReceiptText, Printer, Wallet, AlertCircle, CheckCircle2, ChevronDown, Download, Upload, FileSpreadsheet, FileText, RefreshCw, Search, Info,
+  Landmark, Undo2,
   Lock, CarFront, UserPen } from "lucide-react";
 import { SalesSkeleton } from "@/app/components/dashboard/PageSkeletons";
 import { useKnownLayout } from "@/lib/layout-hint";
@@ -273,13 +274,15 @@ function SaleManagementPage() {
   // Sales | Proforma. A proforma (vehicles + customer) is approved first and
   // becomes sales once the customer decides to buy. /sales?tab=proforma
   // Car companies also have Rentals (/sales?tab=rentals).
+  // One customer's cars and sales, whatever the dates (/sales?customer=<id>).
+  const [customerId, setCustomerId] = useState("");
   const [tab, setTab] = useState<"sales" | "proforma" | "rentals">("sales");
   const [rentCarId, setRentCarId] = useState<string | null>(null);
   const [proformaNew, setProformaNew] = useState(false);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   // Keep figures current without polling hidden tabs.
-  useAutoRefresh(() => loadData(true));
+  useAutoRefresh(() => { void loadData(true); void loadDebts(true); });
 
   const debouncedSearch = useDebounce(search, 350);
 
@@ -293,15 +296,17 @@ function SaleManagementPage() {
     ebmApi.lookup(sales.map((s) => s.id)).then((r) => setEbmBySale(r.data)).catch(() => {});
   }, [sales, ebmCfg?.enabled]);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => { if (!loading) loadData(true); }, [dateFrom, dateTo, page, pageSize]);
+  useEffect(() => { if (!loading) loadData(true); }, [dateFrom, dateTo, page, pageSize, customerId]);
 
   async function loadData(soft = false) {
     try {
       if (!soft) setLoading(true); else setRefreshing(true);
       const params = new URLSearchParams({
         page: String(page), limit: String(pageSize),
-        ...(dateFrom && { from_date: dateFrom }),
-        ...(dateTo && { to_date: dateTo }),
+        ...(customerId ? { customer_id: customerId } : {
+          ...(dateFrom && { from_date: dateFrom }),
+          ...(dateTo && { to_date: dateTo }),
+        }),
       });
       const [salesRes, productsRes, partnersRes, settingsRes] = await Promise.all([
         saleRequest(`/sales?${params}`),
@@ -324,9 +329,9 @@ function SaleManagementPage() {
     finally { setLoading(false); setRefreshing(false); }
   }
 
-  async function loadDebts() {
+  async function loadDebts(quiet = false) {
     try {
-      setDebtsLoading(true);
+      if (!quiet) setDebtsLoading(true);
       const res = await saleRequest("/debts");
       setDebts(res?.data?.items || []);
       setDebtsTotalOutstanding(res?.data?.total_outstanding || 0);
@@ -367,9 +372,14 @@ function SaleManagementPage() {
       setShowDebtModal(true);
       return;
     }
-    if (params.get("new") !== "1") return;
+    const who = params.get("customer");
+    if (params.get("new") !== "1") {
+      if (who) { setCustomerId(who); setSearch(""); setFilter("all"); setPage(1); }
+      return;
+    }
     const id = params.get("product");
     openCreateModal(!id);
+    if (who) setSaleCustomerAndDebtor(who);
     if (!id) return;
     itemRequest(`/products/${id}`)
       .then((res) => {
@@ -647,6 +657,8 @@ function SaleManagementPage() {
   const depositLines = (b: (typeof booked)[number], word: (k: string) => string) =>
     b.deposits.map((d) => `${d.date} ${d.amount.toLocaleString()} ${word(`sales.pm_${d.method}`)}`);
 
+  const period = () => customerId ? customerMap[customerId]?.name ?? "" : periodText(dateFrom, dateTo);
+
   async function exportSalesExcel() {
     const XLSX = await import("xlsx");
     const data: Record<string, unknown>[] = filtered.map((s) => ({
@@ -666,7 +678,7 @@ function SaleManagementPage() {
       Payment: "Booked", Qty: 1, "Unit Price": b.price, Total: b.price, Paid: b.paid, Balance: b.balance,
       Notes: [...depositLines(b, t), b.a.pending_note].filter(Boolean).join("; "),
     })));
-    const ws = companySheet(XLSX, await getPrintShop(), "Sales report", periodText(dateFrom, dateTo), data);
+    const ws = companySheet(XLSX, await getPrintShop(), "Sales report", period(), data);
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, "Sales");
     XLSX.writeFile(wb, "sales.xlsx");
@@ -677,7 +689,7 @@ function SaleManagementPage() {
     const { default: autoTable } = await import("jspdf-autotable");
     const doc = await pdfInLanguage(new jsPDF({ orientation: "landscape" }));
     const shop = await getPrintShop();
-    const startY = pdfCompanyHeader(doc, shop, await imageForPdf(shop.logo_url), pt("pdf.sales_report"), periodText(dateFrom, dateTo));
+    const startY = pdfCompanyHeader(doc, shop, await imageForPdf(shop.logo_url), pt("pdf.sales_report"), period());
     autoTable(doc, {
       startY,
       head: [[pt("pdf.date"), pt("pdf.product"), ...(isCar ? [pt("vehicle.plate_no")] : []), pt("pdf.customer"), pt("pdf.payment"), pt("pdf.qty"), pt("pdf.unit_price"), pt("pdf.total"), ...(isCar ? [pt("vehicle.paid"), pt("vehicle.balance"), pt("vehicle.deposits_title")] : []), ...(prof ? [pt("pdf.profit")] : [])]],
@@ -766,6 +778,7 @@ function SaleManagementPage() {
       const buyer = customerMap[s.customer_id || ""];
       const text = [s.product_name || productMap[s.product_id]?.name, buyer?.name, buyer?.phone, plateOf[s.product_id], s.notes].join(" ").toLowerCase();
       if (!words.every((w) => text.includes(w))) return false;
+      if (customerId && s.customer_id !== customerId) return false;
       if (filter === "booked") return false;
       if (filter === "ebm:unsigned") return !s.refund_of && !s.refunded_quantity && ebmBySale[s.id]?.status !== "signed";
       if (filter === "ebm:signed") return ebmBySale[s.id]?.status === "signed" && !ebmBySale[s.id]?.refunded;
@@ -776,7 +789,7 @@ function SaleManagementPage() {
       if (filter.startsWith("pay:")) return (s.payment_method || "cash") === filter.slice(4);
       return true;
     });
-  }, [sales, debouncedSearch, filter, productMap, plateOf, customerMap, ebmBySale]);
+  }, [sales, debouncedSearch, filter, productMap, plateOf, customerMap, ebmBySale, customerId]);
 
   // The booked cars listed above the sales (first page): booked, or with a
   // deposit paid, in the chosen period, and matching the search and filter.
@@ -798,13 +811,14 @@ function SaleManagementPage() {
       };
     }).filter((b) => {
       if (byPayment && !b.deposits.some((d) => d.method === byPayment)) return false;
-      if (!words.length && (dateFrom || dateTo) && ![b.date, ...b.deposits.map((d) => d.date)].some(inPeriod)) return false;
+      if (customerId && b.a.buyer_customer_id !== customerId) return false;
+      if (!customerId && !words.length && (dateFrom || dateTo) && ![b.date, ...b.deposits.map((d) => d.date)].some(inPeriod)) return false;
       // Not the buyers it had before (kept in its note): the car is no longer theirs.
       const note = (b.a.pending_note ?? "").split("Changed from")[0];
       const text = [b.car.name, b.customer, b.phone, b.a.buyer_id_no, b.a.color, b.a.chassis_no, b.a.plate_no, note].join(" ").toLowerCase();
       return words.every((w) => text.includes(w));
     }).sort((x, y) => y.date.localeCompare(x.date));
-  }, [isCar, page, filter, debouncedSearch, dateFrom, dateTo, bookedCars, customerMap]);
+  }, [isCar, page, filter, debouncedSearch, dateFrom, dateTo, bookedCars, customerMap, customerId]);
 
   // What was paid on a car sale and what is still owed: the debt tied to the
   // sale has the payments made since. null when it can't be told per car.
@@ -877,7 +891,7 @@ function SaleManagementPage() {
 
   return (
     <div className="min-h-screen">
-      <div className="max-w-7xl mx-auto px-3 sm:px-5 py-3 sm:py-4 compact:max-w-[1480px] compact:py-2">
+      <div className="max-w-7xl mx-auto px-3 sm:px-5 py-3 sm:py-4 compact:max-w-[1480px] compact:py-1.5 hgv-mini">
 
         {buyerFor && (
           <ChangeBuyerForm car={buyerFor} currency={currency} onClose={() => setBuyerFor(null)}
@@ -888,12 +902,12 @@ function SaleManagementPage() {
             onSaved={() => { setDepositFor(null); void loadData(true); }} onRefresh={() => void loadData(true)}
             onSellByHand={() => { setDepositFor(null); handleDeepLink(new URLSearchParams({ new: "1", product: depositFor.id })); }} />
         )}
-        <DeepLink keys={["new", "product", "tab", "pay", "debt", "proforma"]} onParams={handleDeepLink} />
+        <DeepLink keys={["new", "product", "tab", "pay", "debt", "proforma", "customer"]} onParams={handleDeepLink} />
 
-        <div role="tablist" className="flex gap-1 mb-2 bg-white border border-slate-200 rounded-xl p-1 w-full sm:w-fit">
+        <div role="tablist" className="flex gap-1 mb-2 compact:mb-1.5 bg-white border border-slate-200 rounded-xl p-1 compact:p-0.5 w-full sm:w-fit">
           {([["sales", ShoppingBag, t("nav.sales")], ["proforma", FileText, t("nav.proforma")], ...(isCar ? [["rentals", CarFront, t("rental.title")]] as const : [])] as const).map(([k, Icon, label]) => (
             <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)}
-              className={`flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-4 py-1.5 rounded-lg text-sm font-semibold transition ${tab === k ? "text-white" : "text-slate-600 hover:bg-slate-50"}`}
+              className={`flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-4 py-1.5 compact:px-3 compact:py-0.5 rounded-lg text-sm font-semibold transition ${tab === k ? "text-white" : "text-slate-600 hover:bg-slate-50"}`}
               style={tab === k ? { background: "#0a66c2" } : undefined}>
               <Icon size={14} /> {label}
             </button>
@@ -909,20 +923,21 @@ function SaleManagementPage() {
         <div className={tab === "sales" ? "" : "hidden"}>
 
         {/* HEADER */}
-        <div className="hgv-surface relative rounded-2xl mb-2 overflow-hidden">
+        <div className="hgv-surface hgv-mini-head relative rounded-2xl mb-2 overflow-hidden">
 
           {/* Row 1: icon + title + actions */}
-          <div className="relative flex items-center gap-3 px-4 pt-3 pb-2">
+          <div className="hgv-mini-row relative flex items-center gap-3 px-4 pt-3 pb-2">
             <div className="flex items-center gap-2.5 min-w-0 mr-auto">
               <div className="w-8 h-8 rounded-xl bg-white/15 border border-white/20 flex items-center justify-center shrink-0">
                 <ShoppingBag size={15} className="text-white" strokeWidth={2} />
               </div>
               <div>
-                <p className="text-[11px] font-semibold text-blue-200 uppercase tracking-widest leading-none">{t("nav.sales")}</p>
+                <p className="compact:hidden text-[11px] font-semibold text-blue-200 uppercase tracking-widest leading-none">{t("nav.sales")}</p>
                 <h1 className="text-base font-extrabold text-white leading-tight tracking-tight">{t("sales.title")}</h1>
               </div>
+              <LiveDot updated={lastUpdated} />
             </div>
-            <div className="flex items-center gap-1.5 shrink-0">
+            <div className="hgv-mini-actions flex items-center gap-1.5 shrink-0">
               <button onClick={() => loadData(true)} disabled={refreshing} title={t("common.refresh")} aria-label={t("common.refresh")}
                 className="w-7 h-7 rounded-lg bg-white/10 hover:bg-white/20 border border-white/15 flex items-center justify-center text-white transition-all disabled:opacity-40">
                 <RefreshCw size={12} className={refreshing ? "animate-spin" : ""} />
@@ -935,7 +950,7 @@ function SaleManagementPage() {
           </div>
 
           {/* Row 2: live indicator */}
-          <div className="relative flex items-center gap-1.5 px-4 pb-2">
+          <div className="compact:hidden relative flex items-center gap-1.5 px-4 pb-2">
             <p className="text-[11px] text-blue-100/70 flex-1">
               {t("sales.live_label")} · <span className="font-semibold text-white/80">{salesTotal.toLocaleString()} {t("sales.sales_word")}</span>
               {lastUpdated && <span className="ml-1 text-blue-200/50">· {t("common.updated")} {lastUpdated.toLocaleTimeString()}</span>}
@@ -943,8 +958,8 @@ function SaleManagementPage() {
           </div>
 
           {/* Row 3: search + filter + date range */}
-          <div className="relative px-4 pb-3 space-y-2">
-            <div className="flex gap-2">
+          <div className="hgv-mini-row relative px-4 pb-3 space-y-2">
+            <div className="hgv-mini-row flex gap-2">
               <div className="hgv-search hgv-page-search">
                 <Search size={16} className="hgv-search-icon" />
                 <input value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }}
@@ -981,15 +996,25 @@ function SaleManagementPage() {
                 <ChevronDown size={14} className="shrink-0" />
               </div>
             </div>
-            <DateRangeFilter
+            <div className="hgv-mini-line"><DateRangeFilter
               from={dateFrom} to={dateTo}
               onFrom={(v) => { setDateFrom(v); setPage(1); }}
               onTo={(v) => { setDateTo(v); setPage(1); }}
               onClear={() => { setDateFrom(""); setDateTo(""); setPage(1); }}
               accentClass="focus:ring-[#0a66c2]/30 focus:border-[#0a66c2]"
-            />
+            /></div>
           </div>
         </div>
+
+        {customerId && (
+          <div className="mb-2 flex items-center justify-between gap-3 rounded-data border border-ink/30 bg-ink-soft px-3 py-1 text-xs">
+            <span className="font-semibold text-ink">{t("sales.of_customer").replace("{name}", customerMap[customerId]?.name ?? "…")}</span>
+            <span className="flex shrink-0 items-center gap-2">
+              <Link href={`/partners?open=${customerId}`} className="font-semibold text-ink hover:underline">{t("partners.open_one")}</Link>
+              <button onClick={() => { setCustomerId(""); setPage(1); }} className="rounded-full bg-ink px-2.5 py-0.5 text-[11px] font-semibold text-white hover:bg-ink-dark">{t("items.show_all")}</button>
+            </span>
+          </div>
+        )}
 
         {/* RRA EBM: can RRA sign now, what still waits for its signature, reports */}
         {ebmCfg?.enabled && ebmCfg.connected && (
@@ -1035,7 +1060,7 @@ function SaleManagementPage() {
 
         {/* PAYMENT BREAKDOWN */}
         {fin && sales.length > 0 && (
-          <div className="bg-white rounded-xl border border-slate-200 px-3 py-1.5 mb-2 flex flex-wrap gap-2 items-center">
+          <div className="bg-white rounded-xl border border-slate-200 px-3 py-1.5 mb-2 flex flex-wrap gap-2 items-center compact:mb-1.5 compact:gap-1 compact:px-2 compact:py-0.5">
             <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wide mr-1">{t("sales.payments_label")}</span>
             {PAYMENT_METHODS.filter((m) => (stats.payBreakdown[m.value]?.count ?? 0) > 0 || stats.payBreakdown[m.value]?.revenue).map((m) => {
               const b = stats.payBreakdown[m.value];
@@ -1109,7 +1134,9 @@ function SaleManagementPage() {
                   <td className="px-3 py-2">
                     {b.customer
                       ? <div className="compact:flex compact:items-baseline compact:gap-1.5" title={b.customer}>
-                          <p className="font-medium text-slate-700 compact:max-w-[9rem] compact:truncate">{b.customer}</p>
+                          {b.a.buyer_customer_id
+                            ? <Link href={`/partners?open=${b.a.buyer_customer_id}`} className="block font-medium text-slate-700 hover:underline compact:max-w-[9rem] compact:truncate">{b.customer}</Link>
+                            : <p className="font-medium text-slate-700 compact:max-w-[9rem] compact:truncate">{b.customer}</p>}
                           {b.phone && <p className="text-xs text-slate-400 whitespace-nowrap">{b.phone}</p>}
                         </div>
                       : <span className="text-slate-400 text-xs italic">-</span>}
@@ -1201,7 +1228,7 @@ function SaleManagementPage() {
                         return name
                           ? <div title={fin && costPrice != null ? `${name} · cost ${costPrice.toLocaleString()} · sell ${s.unit_price.toLocaleString()}` : name}>
                               <p className="font-semibold text-slate-800 compact:max-w-[17rem] compact:truncate">
-                                {name}
+                                <Link href={`/items?open=${s.product_id}`} className="hover:underline">{name}</Link>
                                 {refundBadge(s, t) && (
                                   <span className={`ml-1.5 whitespace-nowrap rounded-full border px-1.5 py-px align-middle text-[11px] font-semibold ${s.refund_of ? "border-red-200 bg-red-50 text-red-600" : "border-slate-200 bg-slate-50 text-slate-500"}`}>
                                     {refundBadge(s, t)}
@@ -1220,7 +1247,7 @@ function SaleManagementPage() {
                     {isCar && <td className="px-3 py-2 whitespace-nowrap text-xs font-medium text-slate-700">{plateOf[s.product_id] || <span className="text-slate-300">-</span>}</td>}
                     <td className="px-3 py-2">
                       {customer
-                        ? <div className="compact:flex compact:items-baseline compact:gap-1.5" title={customer.name}><p className="font-medium text-slate-700 compact:max-w-[9rem] compact:truncate">{customer.name}</p>{customer.phone && <p className="text-xs text-slate-400 whitespace-nowrap">{customer.phone}</p>}</div>
+                        ? <div className="compact:flex compact:items-baseline compact:gap-1.5" title={customer.name}><Link href={`/partners?open=${customer.id}`} className="block font-medium text-slate-700 hover:underline compact:max-w-[9rem] compact:truncate">{customer.name}</Link>{customer.phone && <p className="text-xs text-slate-400 whitespace-nowrap">{customer.phone}</p>}</div>
                         : <span className="text-slate-400 text-xs italic">-</span>}
                     </td>
                     <td className="px-3 py-2 whitespace-nowrap">
@@ -1384,9 +1411,9 @@ function SaleManagementPage() {
 
         {/* DEBTS SECTION */}
         <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
-          <div className="flex justify-between items-center px-5 py-4 border-b border-slate-100">
+          <div className="flex justify-between items-center px-5 py-4 compact:px-3 compact:py-1.5 border-b border-slate-100">
             <div className="flex items-center gap-3">
-              <div className="p-2 bg-amber-50 rounded-lg"><AlertCircle size={17} className="text-amber-500" /></div>
+              <div className="p-2 compact:p-1 bg-amber-50 rounded-lg"><AlertCircle size={17} className="text-amber-500" /></div>
               <div>
                 <h2 className="text-sm font-semibold text-slate-800">{t("sales.debts_tracker")}</h2>
                 <p className="text-xs text-slate-400 mt-0.5">
@@ -1412,80 +1439,45 @@ function SaleManagementPage() {
               <p className="text-sm font-medium text-slate-500">{t("sales.no_debts")}</p>
             </div>
           ) : (
-            <div className="divide-y divide-slate-100">
-              {debts.map((d) => {
-                const balance = d.amount_owed - d.amount_paid;
-                const pct = d.amount_owed > 0 ? Math.min(100, (d.amount_paid / d.amount_owed) * 100) : 0;
-                return (
-                  <div key={d.id} className={`px-5 py-4 ${d.is_paid ? "opacity-60" : ""}`}>
-                    <div className="flex flex-wrap justify-between items-start gap-3">
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <p className="font-semibold text-slate-800 text-sm">{d.debtor_name}</p>
-                          {d.is_paid
-                            ? <span className="text-[11px] font-semibold bg-slate-100 text-slate-700 border border-slate-200 px-1.5 py-0.5 rounded">{t("sales.paid_badge")}</span>
-                            : <span className="text-[11px] font-semibold bg-amber-100 text-amber-700 border border-amber-200 px-1.5 py-0.5 rounded">{t("sales.pending_badge")}</span>
-                          }
-                        </div>
-                        {d.phone && (
-                          <p className="text-xs text-slate-400 mt-0.5 flex items-center gap-1"><Phone size={10} />{d.phone}</p>
-                        )}
-                        {d.notes && <p className="text-xs text-slate-400 mt-0.5 italic">{d.notes}</p>}
-                        {d.created_at && (
-                          <p className="text-[11px] text-slate-300 mt-1">{new Date(d.created_at).toLocaleDateString()}</p>
-                        )}
-                        <div className="mt-2.5 flex items-center gap-2.5">
-                          <div className="flex-1 bg-slate-100 rounded-full h-1.5 overflow-hidden">
-                            <div className="h-full rounded-full bg-[#0a66c2] transition-all" style={{ width: `${pct}%` }} />
-                          </div>
-                          <span className="text-[11px] text-slate-400 tabular-nums whitespace-nowrap">{Math.round(pct)}% {t("sales.paid_suffix")}</span>
-                        </div>
-                      </div>
-                      <div className="text-right shrink-0">
-                        <p className="text-xs text-slate-400">{t("sales.owed_label")}</p>
-                        <p className="font-bold text-slate-800 tabular-nums">{d.amount_owed.toLocaleString()}</p>
-                        {d.amount_paid > 0 && (
-                          <>
-                            <p className="text-xs text-slate-400 mt-0.5">{t("sales.paid_label")}</p>
-                            <p className="text-slate-900 font-semibold tabular-nums text-sm">{d.amount_paid.toLocaleString()}</p>
-                          </>
-                        )}
+            <div className="hgv-rows"><div className="overflow-x-auto"><table className="w-full text-sm">
+              <thead>
+                <tr className="bg-slate-50 border-b border-slate-200">
+                  {[t("sales.col_date"), t("sales.col_customer"), t("common.phone"), t("sales.owed_label"), t("sales.paid_label"), t("sales.balance_label"), t("common.notes"), ""].map((h, n) => (
+                    <th key={n} data-primary={n === 1 || undefined} className="px-3 py-2 text-left text-xs font-semibold uppercase tracking-wide text-gray-400 whitespace-nowrap">{h}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {debts.map((d) => (
+                  <tr key={d.id} className={`hover:bg-slate-50/60 ${d.is_paid ? "opacity-60" : ""}`}>
+                    <td className="px-3 py-2 whitespace-nowrap text-xs text-slate-600">{d.created_at ? toDateStr(new Date(d.created_at)) : "-"}</td>
+                    <td className="px-3 py-2 font-semibold text-slate-800">{d.debtor_name}</td>
+                    <td className="px-3 py-2 whitespace-nowrap text-xs text-slate-500">{d.phone || "-"}</td>
+                    <td className="px-3 py-2 tabular-nums text-slate-700">{d.amount_owed.toLocaleString()}</td>
+                    <td className="px-3 py-2 tabular-nums text-green-700">{d.amount_paid.toLocaleString()}</td>
+                    <td className="px-3 py-2 tabular-nums font-semibold">
+                      {d.is_paid ? <span className="text-slate-500">{t("sales.paid_badge")}</span> : <span className="text-amber-600">{(d.amount_owed - d.amount_paid).toLocaleString()}</span>}
+                    </td>
+                    <td className="px-3 py-2 max-w-44 truncate text-xs text-slate-400" title={d.notes || undefined}>{d.notes || "-"}</td>
+                    <td className="px-3 py-2">
+                      <div className="flex items-center gap-1">
                         {!d.is_paid && (
-                          <>
-                            <p className="text-xs text-slate-400 mt-0.5">{t("sales.balance_label")}</p>
-                            <p className="text-amber-600 font-bold tabular-nums">{balance.toLocaleString()} {currency}</p>
-                          </>
+                          <button onClick={() => { setShowPayModal(d); setPaymentAmount(""); }} disabled={payingDebtId === d.id}
+                            className="flex items-center gap-1 whitespace-nowrap rounded-lg bg-[#EBF2FD] px-2 py-1 text-xs font-semibold text-[#0a66c2] transition hover:bg-[#D5E8FB] disabled:opacity-40">
+                            <Wallet size={12} /> {t("sales.record_payment")}
+                          </button>
                         )}
+                        <button title={t("common.edit")} aria-label={t("common.edit")}
+                          onClick={() => { setEditingDebt(d); setDebtForm({ debtor_name: d.debtor_name, phone: d.phone || "", amount_owed: String(d.amount_owed), amount_paid: String(d.amount_paid), notes: d.notes || "" }); setShowDebtModal(true); }}
+                          className="p-1.5 compact:p-1 rounded-lg text-slate-500 hover:bg-slate-100 transition"><Pencil size={13} /></button>
+                        <button title={t("common.delete")} aria-label={t("common.delete")} onClick={() => deleteDebt(d.id)} disabled={deletingDebtId === d.id}
+                          className="p-1.5 compact:p-1 rounded-lg text-slate-500 hover:bg-red-50 hover:text-red-600 transition disabled:opacity-40"><Trash2 size={13} /></button>
                       </div>
-                    </div>
-                    <div className="flex gap-1.5 mt-3">
-                      {!d.is_paid && (
-                        <button
-                          onClick={() => { setShowPayModal(d); setPaymentAmount(""); }}
-                          disabled={payingDebtId === d.id}
-                          className="flex items-center gap-1 text-xs font-semibold bg-[#EBF2FD] hover:bg-[#D5E8FB] text-[#0a66c2] px-2.5 py-1.5 rounded-lg transition disabled:opacity-40"
-                        >
-                          <Wallet size={12} /> {t("sales.record_payment")}
-                        </button>
-                      )}
-                      <button
-                        onClick={() => { setEditingDebt(d); setDebtForm({ debtor_name: d.debtor_name, phone: d.phone || "", amount_owed: String(d.amount_owed), amount_paid: String(d.amount_paid), notes: d.notes || "" }); setShowDebtModal(true); }}
-                        className="flex items-center gap-1 text-xs font-semibold bg-[#EBF2FD] hover:bg-[#D5E8FB] text-[#0a66c2] px-2.5 py-1.5 rounded-lg transition"
-                      >
-                        <Pencil size={12} /> {t("common.edit")}
-                      </button>
-                      <button
-                        onClick={() => deleteDebt(d.id)}
-                        disabled={deletingDebtId === d.id}
-                        className="flex items-center gap-1 text-xs font-semibold text-slate-500 hover:bg-red-50 hover:text-red-600 px-2.5 py-1.5 rounded-lg transition disabled:opacity-40"
-                      >
-                        <Trash2 size={12} /> {t("common.delete")}
-                      </button>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table></div></div>
           )}
         </div>
 

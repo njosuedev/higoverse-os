@@ -28,6 +28,7 @@ import AssignCarsModal from "@/app/components/items/AssignCarsModal";
 import ModelGroups from "@/app/components/items/ModelGroups";
 import CatalogueShareModal from "@/app/components/items/CatalogueShareModal";
 import DeepLink from "@/app/components/DeepLink";
+import LiveDot from "@/app/components/ui/LiveDot";
 import Pagination from "@/app/components/ui/Pagination";
 import { useCanSeeFinancials, useShowsProfit } from "@/lib/permissions";
 import {
@@ -799,12 +800,31 @@ function ItemManagementPage() {
     );
   }
 
+  /** Where a car stands and with whom; the name opens that customer (booked)
+   *  or what they bought (sold). */
+  function carStatus(p: Product, a: Attributes) {
+    const rental = p.quantity > 0 ? rentals.now[p.id] : undefined;
+    const [label, cls, who] = p.quantity <= 0 ? [t("vehicle.status_sold"), "bg-slate-100 text-slate-600", a.buyer_name]
+      : rental ? [t("vehicle.status_rented"), "bg-[#EBF2FD] text-[#0a66c2]", `${rental.customer} · ${t("vehicle.rent_until")} ${rental.end_date}`]
+      : a.sale_status === "pending" ? [t("vehicle.status_pending"), "bg-amber-100 text-amber-700", a.buyer_name]
+      : [t("vehicle.status_available"), "bg-green-50 text-green-700", ""];
+    const to = rental || !a.buyer_customer_id ? "" : p.quantity <= 0 ? `/sales?customer=${a.buyer_customer_id}` : a.sale_status === "pending" ? `/partners?open=${a.buyer_customer_id}` : "";
+    return (
+      <span className="flex items-center gap-1.5">
+        <span className={`shrink-0 rounded px-1.5 py-px text-[11px] font-semibold ${cls}`}>{label}{p.quantity > 1 && ` ×${p.quantity}`}</span>
+        {who && (to
+          ? <Link href={to} title={who} className="max-w-[9rem] truncate text-xs text-[#0a66c2] hover:underline">{who}</Link>
+          : <span title={who} className="max-w-[9rem] truncate text-xs text-slate-600">{who}</span>)}
+      </span>
+    );
+  }
+
   usePageLoading(loading);
   if (loading) return <ItemsSkeleton isCar={knownLayout === "car"} />;
 
   return (
     <div className="min-h-screen">
-      <div className="max-w-7xl mx-auto px-3 sm:px-5 py-3 sm:py-4 compact:max-w-[1480px] compact:py-2">
+      <div className="max-w-7xl mx-auto px-3 sm:px-5 py-3 sm:py-4 compact:max-w-[1480px] compact:py-1.5 hgv-mini">
 
         <DeepLink keys={["stock", "add", "name", "status", "open", "do", "stockin", "assign"]} onParams={handleDeepLink} />
 
@@ -820,11 +840,11 @@ function ItemManagementPage() {
 
         {/* HEADER BANNER */}
         <div
-          className="hgv-surface relative rounded-2xl mb-2 overflow-hidden"
+          className="hgv-surface hgv-mini-head relative rounded-2xl mb-2 overflow-hidden"
         >
 
           {/* ── Row 1: title · actions ── */}
-          <div className="relative flex items-center gap-3 px-4 pt-3 pb-2">
+          <div className="hgv-mini-row relative flex items-center gap-3 px-4 pt-3 pb-2">
 
             {/* Title */}
             <div className="flex items-center gap-2.5 min-w-0 mr-auto">
@@ -832,13 +852,14 @@ function ItemManagementPage() {
                 <Package size={15} className="text-white" strokeWidth={2} />
               </div>
               <div>
-                <p className="text-[11px] font-semibold text-blue-200 uppercase tracking-widest leading-none">{t("nav.inventory")}</p>
+                <p className="compact:hidden text-[11px] font-semibold text-blue-200 uppercase tracking-widest leading-none">{t("nav.inventory")}</p>
                 <h1 className="text-base font-extrabold text-white leading-tight tracking-tight">{t("items.title")}</h1>
               </div>
+              <LiveDot updated={lastUpdated} />
             </div>
 
             {/* Actions */}
-            <div className="flex items-center gap-1.5 shrink-0">
+            <div className="hgv-mini-actions flex items-center gap-1.5 shrink-0">
               <button
                 onClick={manualRefresh}
                 disabled={refreshing}
@@ -889,7 +910,7 @@ function ItemManagementPage() {
           </div>
 
           {/* ── Row 2: live indicator ── */}
-          <div className="relative flex items-center gap-1.5 px-4 pb-2">
+          <div className="compact:hidden relative flex items-center gap-1.5 px-4 pb-2">
             <p className="text-[11px] text-blue-100/70 flex-1">
               {t("items.live_label")} · <span className="font-semibold text-white/80">{stats.total.toLocaleString()} {t("items.count_suffix")}</span>
               {lastUpdated && <span className="ml-1 text-blue-200/50">· {t("common.updated")} {lastUpdated.toLocaleTimeString()}</span>}
@@ -897,7 +918,7 @@ function ItemManagementPage() {
           </div>
 
           {/* ── Row 3: search + filter ── */}
-          <div className="relative flex gap-2 px-4 pb-3">
+          <div className="hgv-mini-row relative flex gap-2 px-4 pb-3">
             {/* Search */}
             <div className="hgv-search hgv-page-search">
               <Search size={16} className="hgv-search-icon" />
@@ -1006,27 +1027,29 @@ function ItemManagementPage() {
         {/* STAT CARDS */}
         <div className={`hgv-stat-row grid grid-cols-2 sm:grid-cols-3 ${isCar ? "lg:grid-cols-7" : "lg:grid-cols-6"} gap-1.5 mb-2`}>
           {(isCar ? [
-            { label: t("vehicle.in_stock"),         value: Math.max(0, stats.total - stats.outStock), color: "text-slate-900" },
-            { label: t("vehicle.status_available"), value: Math.max(0, stats.total - stats.outStock - stats.pending - stats.rented), color: "text-slate-900" },
-            { label: t("vehicle.status_pending"),   value: stats.pending,       color: "text-amber-600" },
-            { label: t("vehicle.status_rented"),    value: stats.rented,        color: "text-[#0a66c2]" },
-            { label: t("vehicle.status_sold"),      value: stats.outStock,      color: "text-slate-900" },
-            { label: t("vehicle.has_fines"),        value: stats.withPenalties, color: "text-red-600" },
-            ...(fin ? [{ label: t("items.stock_value"), value: stats.stockValue.toLocaleString(), color: "text-slate-900" }] : []),
+            { to: "all", label: t("vehicle.in_stock"),         value: Math.max(0, stats.total - stats.outStock), color: "text-slate-900" },
+            { to: "available", label: t("vehicle.status_available"), value: Math.max(0, stats.total - stats.outStock - stats.pending - stats.rented), color: "text-slate-900" },
+            { to: "pending", label: t("vehicle.status_pending"),   value: stats.pending,       color: "text-amber-600" },
+            { to: "rented", label: t("vehicle.status_rented"),    value: stats.rented,        color: "text-[#0a66c2]" },
+            { to: "sold", label: t("vehicle.status_sold"),      value: stats.outStock,      color: "text-slate-900" },
+            { to: "penalties", label: t("vehicle.has_fines"),        value: stats.withPenalties, color: "text-red-600" },
+            ...(fin ? [{ to: "", label: t("items.stock_value"), value: stats.stockValue.toLocaleString(), color: "text-slate-900" }] : []),
           ] : [
-            { label: t("items.total"),       value: stats.total,                            color: "text-slate-900" },
-            { label: t("items.in_stock"),    value: stats.inStock,                          color: "text-slate-900" },
-            { label: t("items.low_stock"),   value: stats.lowStock,                         color: "text-amber-600" },
-            { label: t("items.out_stock"),   value: stats.outStock,                         color: "text-red-600"   },
-            ...(fin ? [{ label: t("items.stock_value"), value: stats.stockValue.toLocaleString(),      color: "text-slate-900" }] : []),
-            ...(prof ? [{ label: t("items.pot_profit"),  value: stats.potentialProfit.toLocaleString(), color: "text-slate-900" }] : []),
+            { to: "all", label: t("items.total"),       value: stats.total,                            color: "text-slate-900" },
+            { to: "in_stock", label: t("items.in_stock"),    value: stats.inStock,                          color: "text-slate-900" },
+            { to: "low_stock", label: t("items.low_stock"),   value: stats.lowStock,                         color: "text-amber-600" },
+            { to: "out_stock", label: t("items.out_stock"),   value: stats.outStock,                         color: "text-red-600"   },
+            ...(fin ? [{ to: "", label: t("items.stock_value"), value: stats.stockValue.toLocaleString(),      color: "text-slate-900" }] : []),
+            ...(prof ? [{ to: "", label: t("items.pot_profit"),  value: stats.potentialProfit.toLocaleString(), color: "text-slate-900" }] : []),
           ]).map((card) => (
-            <div key={card.label} className={`bg-white rounded-lg border border-slate-200 px-2.5 py-2 ${!isZero(card.value) && /amber|red/.test(card.color) ? "hgv-warn" : ""}`}>
+            <button key={card.label} type="button" disabled={!card.to} aria-pressed={!!card.to && card.to !== "all" && filter === card.to}
+              onClick={() => { setFilter(filter === card.to ? "all" : card.to); setFocusId(null); setPage(1); }}
+              className={`bg-white rounded-lg border px-2.5 py-2 text-left transition enabled:hover:border-[#0a66c2] ${card.to && card.to !== "all" && filter === card.to ? "!border-ink !bg-ink-soft" : "border-slate-200"} ${!isZero(card.value) && /amber|red/.test(card.color) ? "hgv-warn" : ""}`}>
               <div className="flex items-center gap-1 mb-1">
                 <p className="text-[11px] font-medium text-slate-500 leading-none truncate">{card.label}</p>
               </div>
               <p className={`text-xl font-bold leading-none tabular-nums ${isZero(card.value) ? "text-slate-900" : card.color}`}>{card.value}</p>
-            </div>
+            </button>
           ))}
         </div>
 
@@ -1162,7 +1185,7 @@ function ItemManagementPage() {
                   <th className="px-3 py-2 text-right text-[11px] font-semibold uppercase tracking-wider text-slate-500">{t("vehicle.battery_range")}</th>
                   <th className="px-3 py-2 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-500">{t("vehicle.color")}</th>
                   <th className="px-3 py-2 text-right text-[11px] font-semibold uppercase tracking-wider text-slate-500">{t("items.col_selling")}</th>
-                  <th className="px-3 py-2 text-center text-[11px] font-semibold uppercase tracking-wider text-slate-500">{t("items.col_qty")}</th>
+                  <th className="px-3 py-2 text-center text-[11px] font-semibold uppercase tracking-wider text-slate-500">{t("common.status")}</th>
                   <th className="px-3 py-2 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-500">{t("items.col_added")}</th>
                   <th className="px-3 py-2 text-center text-[11px] font-semibold uppercase tracking-wider text-slate-500">{t("common.actions")}</th>
                 </tr>
@@ -1224,19 +1247,6 @@ function ItemManagementPage() {
                             {isCar && carIds(parseAttributes(p.attributes)) && (
                               <p className="text-[11px] text-slate-500 max-w-[240px] truncate compact:max-w-[11rem]">{carIds(parseAttributes(p.attributes))}</p>
                             )}
-                            {isCar && p.quantity > 0 && rentals.now[p.id] && (
-                              <p className="text-[11px] font-semibold text-[#0a66c2] max-w-[240px] truncate">
-                                {t("vehicle.status_rented")} · {rentals.now[p.id].customer} · {t("vehicle.rent_until")} {rentals.now[p.id].end_date}
-                              </p>
-                            )}
-                            {isCar && p.quantity <= 0 && (() => {
-                              const buyer = parseAttributes(p.attributes).buyer_name;
-                              return (
-                                <span className="mt-0.5 inline-block rounded bg-slate-500 px-1.5 py-px text-[10px] font-bold uppercase tracking-wide text-white max-w-[240px] truncate">
-                                  {buyer ? `${t("vehicle.status_sold")} · ${buyer}` : t("vehicle.status_sold")}
-                                </span>
-                              );
-                            })()}
                             {!isCar && p.description && (
                               <p title={p.description} className="text-[11px] text-slate-400 max-w-[160px] truncate compact:max-w-[7rem]">{p.description}</p>
                             )}
@@ -1254,14 +1264,7 @@ function ItemManagementPage() {
                           <td className="px-3 py-1.5 text-right">
                             <span className="text-xs font-semibold text-slate-800 tabular-nums">{Number(p.selling_price || 0).toLocaleString()}</span>
                           </td>
-                          <td className="px-3 py-1.5 text-center">
-                            <span className={`inline-flex items-center justify-center min-w-[1.5rem] px-1.5 py-0.5 rounded text-[11px] font-bold tabular-nums
-                              ${isOutOfStock ? "bg-red-100 text-red-700" : needsRestock ? "bg-amber-100 text-amber-700" : "bg-slate-100 text-slate-700"}`}
-                              title={stockLabel} aria-label={`${stockLabel}: ${p.quantity}`}>
-                              {(isOutOfStock || needsRestock) && <AlertCircle size={9} className="mr-0.5 shrink-0" aria-hidden />}
-                              {p.quantity}
-                            </span>
-                          </td>
+                          <td className="px-3 py-1.5">{carStatus(p, a)}</td>
                         </>);
                       })() : (<>
                       {/* Supplier */}

@@ -342,6 +342,42 @@ def test_car_accountant_live_feed_is_messages_only():
     assert got == ["chat.message", "expense.created"], got
 
 
+def test_sales_by_customer(client):
+    """The Customers page's figures: each customer's sales and what they owe,
+    refunded sales and other companies' left out; the list by customer too."""
+    if SERVICE != "sale-service":
+        pytest.skip("sale-service only")
+    from app.db.database import SessionLocal
+    from app.models.debt import Debt
+    from app.models.sale import Sale
+    cust = str(uuid.uuid4())
+
+    def sale(shop, **kw):
+        s = Sale(id=str(uuid.uuid4()), shop_id=shop, product_id=str(uuid.uuid4()), product_name="Car", customer_id=cust,
+                 quantity=1, unit_price=1000, total_amount=1000, payment_method="cash", **kw)
+        db.add(s)
+        return s.id
+    db = SessionLocal()
+    try:
+        first = sale(SHOP_A)
+        sale(SHOP_A)
+        sale(SHOP_A, refunded_quantity=1)
+        theirs = sale(SHOP_B)
+        db.add(Debt(shop_id=SHOP_A, sale_id=first, debtor_name="x", amount_owed=1000, amount_paid=400))
+        db.add(Debt(shop_id=SHOP_B, sale_id=theirs, debtor_name="x", amount_owed=1000, amount_paid=0))
+        db.commit()
+        h = auth(token(SHOP_A, "owner"))
+        rows = [r for r in client.get("/sales/by-customer", headers=h).json()["data"] if r["customer_id"] == cust]
+        assert rows == [{"customer_id": cust, "sales": 2, "owed": 600.0}], rows
+        got = client.get(f"/sales?customer_id={cust}", headers=h).json()["data"]
+        assert got["total"] == 3 and all(x["shop_id"] == SHOP_A for x in got["items"])
+    finally:
+        db.query(Debt).filter(Debt.debtor_name == "x").delete()
+        db.query(Sale).filter(Sale.customer_id == cust).delete()
+        db.commit()
+        db.close()
+
+
 def test_changed_signal_reaches_the_right_people():
     """"changed" goes to the same company only; a car company's accountant
     gets it for expenses only; the platform's team has a room of its own."""

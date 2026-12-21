@@ -11,7 +11,7 @@ import { useIsPhone } from "@/lib/use-phone";
 // address so its form stays open until the tab is tapped again.
 
 /** Link parameters that run an action on the website's pages. */
-export const ACTION_PARAMS = ["full", "new", "add", "open", "do", "pay", "debt", "product", "stockin", "assign", "proforma"];
+export const ACTION_PARAMS = ["full", "new", "add", "open", "do", "pay", "debt", "product", "stockin", "assign", "proforma", "customer"];
 
 function Switch({ phone, children }: { phone: ReactNode; children: ReactNode }) {
   const params = useSearchParams();

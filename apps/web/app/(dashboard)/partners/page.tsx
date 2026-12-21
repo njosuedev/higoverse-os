@@ -9,6 +9,10 @@ import { itemRequest } from "@/lib/product-api";
 import { useAutoRefresh, useDebounce } from "@/lib/hooks";
 import { useLanguage } from "@/lib/language-context";
 import { pdfInLanguage, pt } from "@/lib/pdf-i18n";
+import LiveDot from "@/app/components/ui/LiveDot";
+import DeepLink from "@/app/components/DeepLink";
+import { saleRequest } from "@/lib/sale-api";
+import { depositSummary, parseAttributes } from "@/lib/business-layout";
 import Pagination from "@/app/components/ui/Pagination";
 import CountryPicker from "@/app/components/ui/CountryPicker";
 import { matchCountry } from "@/lib/countries";
@@ -26,7 +30,7 @@ interface RawPartner {
   tin?: string | null; company?: string | null; country?: string | null;
 }
 interface Partner extends RawPartner { tin: string; customer_tin: string; realAddress: string; partnerType: "supplier" | "customer"; }
-interface Product { id: string; supplier_id?: string | null; }
+interface Product { id: string; supplier_id?: string | null; selling_price?: number; attributes?: string | null; }
 interface FormErrors {
   name?: string; contact?: string; phone?: string; tin?: string; email?: string; customer_tin?: string;
   address?: string; id_number?: string; country?: string;
@@ -81,6 +85,8 @@ function Field({ label, required, optional, error, className = "", children }: {
   );
 }
 
+interface Bought { customer_id: string; sales: number; owed: number }
+
 export default function PartnerManagementPage() {
   const { t, layout } = useLanguage();
   // Car companies don't track suppliers: this page is their customer list.
@@ -91,6 +97,10 @@ export default function PartnerManagementPage() {
     [allPartners, isCar],
   );
   const [products, setProducts] = useState<Product[]>([]);
+  // What each customer bought and still owes (sales), by customer id.
+  const [bought, setBought] = useState<Map<string, Bought>>(new Map());
+  // One customer opened from a sale or a car (/partners?open=<id>).
+  const [focusId, setFocusId] = useState("");
   const knownLayout = useKnownLayout(); // the skeleton's shape
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -111,10 +121,12 @@ export default function PartnerManagementPage() {
 
   const debouncedSearch = useDebounce(search, 350);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const loadedOnce = useRef(false);
 
-  useEffect(() => { loadData(); }, []);
+  // Again once the kind of business is known: car companies load their booked cars.
+  useEffect(() => { loadData(loadedOnce.current); loadedOnce.current = true; }, [isCar]); // eslint-disable-line react-hooks/exhaustive-deps
   // Keep figures current without polling hidden tabs.
-  useAutoRefresh(() => loadData(true), 60_000, ["supplier", "product"]);
+  useAutoRefresh(() => loadData(true), 60_000, ["supplier", "product", "sale"]);
 
   function manualRefresh() {
     loadData(true);
@@ -207,13 +219,15 @@ export default function PartnerManagementPage() {
   async function loadData(soft = false) {
     try {
       if (!soft) setLoading(true); else setRefreshing(true);
-      const [partnersRes, productsRes] = await Promise.all([
+      const [partnersRes, productsRes, boughtRes] = await Promise.all([
         partnerRequest("/suppliers"),
-        itemRequest("/products").catch(() => null),
+        itemRequest(isCar ? "/products?status=pending&limit=1000" : "/products").catch(() => null),
+        saleRequest("/sales/by-customer").catch(() => null),
       ]);
       const raw: RawPartner[] = partnersRes?.data?.items ?? partnersRes?.data ?? [];
       setPartners(raw.map(decodePartner));
       setProducts(productsRes?.data?.items || []);
+      if (Array.isArray(boughtRes?.data)) setBought(new Map((boughtRes.data as Bought[]).map((b) => [b.customer_id, b])));
       setLastUpdated(new Date());
     } catch (err) { console.error(err); }
     finally { setLoading(false); setRefreshing(false); }
@@ -308,11 +322,36 @@ export default function PartnerManagementPage() {
   }, [products]);
 
   const filtered = useMemo(() => {
+    if (focusId) return partners.filter((p) => p.id === focusId);
     const q = debouncedSearch.toLowerCase();
     return partners
       .filter((p) => p.name?.toLowerCase().includes(q) || p.phone?.includes(q) || p.tin?.includes(q) || p.email?.toLowerCase().includes(q) || p.id_number?.toLowerCase().includes(q))
       .filter((p) => typeFilter === "all" || p.partnerType === typeFilter);
-  }, [partners, debouncedSearch, typeFilter]);
+  }, [partners, debouncedSearch, typeFilter, focusId]);
+
+  // Car companies: the cars each customer has booked now, and what is left to pay on them.
+  const bookedBy = useMemo(() => {
+    const m = new Map<string, { cars: number; balance: number }>();
+    if (isCar) products.forEach((p) => {
+      const a = parseAttributes(p.attributes);
+      if (!a.buyer_customer_id) return;
+      const b = m.get(a.buyer_customer_id) ?? { cars: 0, balance: 0 };
+      m.set(a.buyer_customer_id, { cars: b.cars + 1, balance: b.balance + depositSummary(a, p.selling_price ?? 0).balance });
+    });
+    return m;
+  }, [isCar, products]);
+  /** A customer's cars and sales, as a link to them, and what they owe. */
+  function activity(id: string) {
+    const b = bookedBy.get(id), s = bought.get(id);
+    const owes = (b?.balance ?? 0) + (s?.owed ?? 0);
+    const parts = [b?.cars && t("partners.booked_n").replace("{n}", String(b.cars)), s?.sales && t("partners.bought_n").replace("{n}", String(s.sales))].filter(Boolean);
+    return {
+      link: parts.length
+        ? <Link href={`/sales?customer=${id}`} title={t("partners.see_sales")} className="whitespace-nowrap text-xs font-medium text-[#0a66c2] hover:underline">{parts.join(" · ")}</Link>
+        : <span className="text-slate-300 text-xs">-</span>,
+      owes: owes > 0 ? <span className="whitespace-nowrap text-xs font-semibold tabular-nums text-amber-600">{Math.round(owes).toLocaleString()}</span> : <span className="text-slate-300 text-xs">-</span>,
+    };
+  }
 
   const totalPages = Math.ceil(filtered.length / pageSize);
   const paginated = filtered.slice((page - 1) * pageSize, page * pageSize);
@@ -335,25 +374,32 @@ export default function PartnerManagementPage() {
 
   return (
     <div className="min-h-screen">
-      <div className="max-w-7xl mx-auto px-3 sm:px-5 py-3 sm:py-4 compact:max-w-[1480px] compact:py-2">
+      <div className="max-w-7xl mx-auto px-3 sm:px-5 py-3 sm:py-4 compact:max-w-[1480px] compact:py-1.5 hgv-mini">
+
+        <DeepLink keys={["open", "new"]} onParams={(q) => {
+          const id = q.get("open");
+          if (id) { setFocusId(id); setPage(1); }
+          if (q.get("new") === "1") openCreateModal();
+        }} />
 
         {/* HEADER BANNER */}
         <div
-          className="hgv-surface relative rounded-2xl mb-2 overflow-hidden"
+          className="hgv-surface hgv-mini-head relative rounded-2xl mb-2 overflow-hidden"
         >
 
           {/* Row 1: icon+title · actions */}
-          <div className="relative flex items-center gap-3 px-4 pt-3 pb-2">
+          <div className="hgv-mini-row relative flex items-center gap-3 px-4 pt-3 pb-2">
             <div className="flex items-center gap-2.5 min-w-0 mr-auto">
               <div className="w-8 h-8 rounded-xl bg-white/15 border border-white/20 flex items-center justify-center shrink-0">
                 <Users size={15} className="text-white" strokeWidth={2} />
               </div>
               <div>
-                <p className="text-[11px] font-semibold text-blue-200 uppercase tracking-widest leading-none">{t("nav.partners")}</p>
+                <p className="compact:hidden text-[11px] font-semibold text-blue-200 uppercase tracking-widest leading-none">{t("nav.partners")}</p>
                 <h1 className="text-base font-extrabold text-white leading-tight tracking-tight">{t("partners.title")}</h1>
               </div>
+              <LiveDot updated={lastUpdated} />
             </div>
-            <div className="flex items-center gap-1.5 shrink-0">
+            <div className="hgv-mini-actions flex items-center gap-1.5 shrink-0">
               <button onClick={manualRefresh} disabled={refreshing} title={t("common.refresh")}
                 className="w-7 h-7 rounded-lg bg-white/10 hover:bg-white/20 border border-white/15 flex items-center justify-center text-white transition-all disabled:opacity-40">
                 <RefreshCw size={12} className={refreshing ? "animate-spin" : ""} />
@@ -366,7 +412,7 @@ export default function PartnerManagementPage() {
           </div>
 
           {/* Row 2: live indicator */}
-          <div className="relative flex items-center gap-1.5 px-4 pb-2">
+          <div className="compact:hidden relative flex items-center gap-1.5 px-4 pb-2">
             <p className="text-[11px] text-blue-100/70 flex-1">
               {t("common.live")} · <span className="font-semibold text-white/80">{partners.length.toLocaleString()} {t("partners.count_label")}</span>
               {lastUpdated && <span className="ml-1 text-blue-200/50">· {t("common.updated")} {lastUpdated.toLocaleTimeString()}</span>}
@@ -374,10 +420,10 @@ export default function PartnerManagementPage() {
           </div>
 
           {/* Row 3: search + filter */}
-          <div className="relative flex gap-2 px-4 pb-3">
+          <div className="hgv-mini-row relative flex gap-2 px-4 pb-3">
             <div className="hgv-search hgv-page-search">
               <Search size={16} className="hgv-search-icon" />
-              <input value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} placeholder={t("partners.search")}
+              <input value={search} onChange={(e) => { setSearch(e.target.value); setFocusId(""); setPage(1); }} placeholder={t("partners.search")}
                 className="hgv-search-input" />
               {search && (
                 <button onClick={() => setSearch("")} className="hgv-search-clear">
@@ -418,6 +464,13 @@ export default function PartnerManagementPage() {
           ))}
         </div>
 
+        {focusId && (
+          <div className="mb-2 flex items-center justify-between gap-3 rounded-data border border-ink/30 bg-ink-soft px-3 py-1 text-xs">
+            <span className="font-semibold text-ink">{t("partners.open_one")}</span>
+            <button onClick={() => setFocusId("")} className="rounded-full bg-ink px-2.5 py-0.5 text-[11px] font-semibold text-white hover:bg-ink-dark">{t("items.show_all")}</button>
+          </div>
+        )}
+
         {/* TABLE */}
         <div className="hgv-rows bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
           {/* Toolbar */}
@@ -457,8 +510,8 @@ export default function PartnerManagementPage() {
               <thead>
                 <tr className="bg-slate-50 border-b border-slate-200">
                   {(isCar
-                    ? [t("common.name"), t("common.phone"), t("partners.id_number"), t("common.email"), t("common.address"), ""]
-                    : [t("common.name"), t("common.type"), t("common.phone"), "TIN", t("common.email"), t("partners.items_supplied"), ""]
+                    ? [t("common.name"), t("common.phone"), t("partners.id_number"), t("partners.col_activity"), t("partners.owes"), t("common.email"), t("common.address"), ""]
+                    : [t("common.name"), t("common.type"), t("common.phone"), "TIN", t("common.email"), t("partners.items_supplied"), t("partners.col_activity"), t("partners.owes"), ""]
                   ).map((h) => (
                     <th key={h} className="px-3 py-2 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-500 whitespace-nowrap">{h}</th>
                   ))}
@@ -467,6 +520,7 @@ export default function PartnerManagementPage() {
               <tbody>
                 {paginated.map((p) => {
                   const isSupplier = p.partnerType === "supplier";
+                  const act = activity(p.id);
                   const itemCount = isSupplier ? (supplierItemCount[p.id] || 0) : null;
                   return (
                     <tr key={p.id} className="group border-b border-slate-50 last:border-0 hover:bg-slate-50/70 transition-colors">
@@ -488,6 +542,10 @@ export default function PartnerManagementPage() {
                       {isCar && <td className="px-3 py-1.5 font-mono text-xs text-slate-700">
                         {p.id_number || <span className="text-slate-300">-</span>}
                       </td>}
+                      {isCar && <>
+                        <td className="px-3 py-1.5">{act.link}</td>
+                        <td className="px-3 py-1.5">{act.owes}</td>
+                      </>}
                       {!isCar && <td className="px-3 py-1.5">
                         {p.tin
                           ? <span className="font-mono text-[11px] bg-[#EBF2FD] text-[#0a66c2] px-1.5 py-0.5 rounded-md">{p.tin}</span>
@@ -510,10 +568,18 @@ export default function PartnerManagementPage() {
                               <Link href="/purchases" className="text-[11px] text-[#0a66c2] hover:underline flex items-center gap-0.5"><ShoppingCart size={10} /> {t("common.buy")}</Link>
                             )}
                           </div>
-                        ) : <span className="text-[11px] text-slate-400 italic">{t("partners.customer_singular")}</span>}
+                        ) : <span className="text-slate-300 text-xs">-</span>}
                       </td>}
+                      {!isCar && <>
+                        <td className="px-3 py-1.5">{act.link}</td>
+                        <td className="px-3 py-1.5">{act.owes}</td>
+                      </>}
                       <td className="px-3 py-1.5">
-                        <div className="flex items-center justify-center gap-1 opacity-60 group-hover:opacity-100 transition-opacity">
+                        <div className="flex items-center justify-center gap-1 ">
+                          {!isSupplier && (
+                            <Link href={`/sales?new=1&customer=${p.id}`} title={t("partners.sell_to")} aria-label={t("partners.sell_to")}
+                              className="p-1 rounded text-[#0a66c2] hover:bg-blue-50 transition"><ShoppingCart size={11} /></Link>
+                          )}
                           <button onClick={() => openEditModal(p)} title={t("common.edit")}
                             className="p-1 rounded bg-[#EBF2FD] hover:bg-[#D5E8FB] text-[#0a66c2] transition"><Pencil size={11} /></button>
                           <button onClick={() => deletePartner(p.id)} disabled={deletingId === p.id} title={t("common.delete")}

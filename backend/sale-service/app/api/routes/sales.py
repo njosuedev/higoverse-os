@@ -5,6 +5,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app.db.database import get_db
+from app.models.debt import Debt
 from app.models.proforma import Proforma
 from app.models.sale import Sale
 from app.models.printed import PrintedDocument  # noqa: F401  (table for create_all)
@@ -106,6 +107,7 @@ def list_sales(
     from_date: str | None = None,
     to_date: str | None = None,
     product_id: str | None = None,  # e.g. who bought this car (latest first)
+    customer_id: str | None = None,  # everything one customer bought
     search: str | None = Query(None, alias="q"),  # what was sold (the app's search)
 ):
     if not user["shop_id"]:
@@ -115,6 +117,8 @@ def list_sales(
     if product_id:
         # Who has it now: refunds, and sales wholly refunded, don't count.
         q = q.filter(Sale.product_id == product_id, Sale.refund_of.is_(None), Sale.refunded_quantity < Sale.quantity)
+    if customer_id:
+        q = q.filter(Sale.customer_id == customer_id)
     if search and search.strip():
         q = q.filter(Sale.product_name.ilike(f"%{search.strip()}%"))
 
@@ -138,6 +142,28 @@ def list_sales(
             "limit": limit,
         },
     })
+
+
+@router.get("/by-customer")
+def sales_by_customer(db: Session = Depends(get_db), user: dict = Depends(get_current_user)):
+    """For the Customers page: how many sales each customer has (refunded ones
+    left out) and what they still owe on them."""
+    if not user["shop_id"]:
+        return {"success": True, "data": []}
+    mine = (Sale.shop_id == user["shop_id"], Sale.customer_id.isnot(None), Sale.refund_of.is_(None))
+    count = dict(
+        db.query(Sale.customer_id, func.count(Sale.id))
+        .filter(*mine, Sale.refunded_quantity < Sale.quantity).group_by(Sale.customer_id).all()
+    )
+    owed = dict(
+        db.query(Sale.customer_id, func.sum(Debt.amount_owed - Debt.amount_paid))
+        .join(Debt, Debt.sale_id == Sale.id)
+        .filter(*mine, Debt.shop_id == user["shop_id"], Debt.is_paid.is_(False)).group_by(Sale.customer_id).all()
+    )
+    return {"success": True, "data": [
+        {"customer_id": c, "sales": int(count.get(c, 0)), "owed": max(0.0, float(owed.get(c) or 0))}
+        for c in count.keys() | owed.keys() if c
+    ]}
 
 
 # ─────────────────────────────────────────
