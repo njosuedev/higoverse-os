@@ -5,7 +5,7 @@ import { useCovers } from "@/lib/covers";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { CalendarClock, Car, CarFront, Clock, FileDown, Pencil, ReceiptText, ShieldAlert, ShieldCheck, ShieldQuestion, ShoppingCart, UserCheck, UserX, Wallet, X } from "lucide-react";
+import { CalendarClock, Car, CarFront, Clock, Download, FileDown, Pencil, ReceiptText, ShieldAlert, ShieldCheck, ShieldQuestion, ShoppingCart, UserCheck, UserX, Wallet, X } from "lucide-react";
 import { itemRequest } from "@/lib/product-api";
 import { saleRequest } from "@/lib/sale-api";
 import { loadCustomers, type Customer } from "@/lib/supplier-api";
@@ -13,6 +13,7 @@ import { useLanguage } from "@/lib/language-context";
 import { useAuth } from "@/lib/auth-context";
 import { useShopSettings } from "@/lib/shop-settings-context";
 import { printVehicleProforma, printVehiclePartialInvoice } from "@/lib/vehicle-proforma";
+import { downloadForSalePdf } from "@/lib/for-sale-pdf";
 import { askConfirm, notify } from "@/lib/dialogs";
 import {
   carTypeLabel, daysSince, depositSummary, parseAttributes, parseDeposits, stringifyAttributes, vehicleStatus,
@@ -187,6 +188,15 @@ function VehicleCard({ v, cover, currency, onGallery, onEdit, onPending, onDepos
     sold:      { label: t("vehicle.status_sold"),      cls: "bg-text-muted text-white" },
   }[status];
 
+  // The car's FOR SALE sign, saved as a PDF file.
+  const [signBusy, setSignBusy] = useState(false);
+  async function downloadSign() {
+    setSignBusy(true);
+    try { await downloadForSalePdf({ name: v.name, attributes: a }, t); }
+    catch (err) { console.warn(err); notify(t("items.export_failed")); }
+    finally { setSignBusy(false); }
+  }
+
   const sub = [a.year, a.color, a.plate_no].filter(Boolean).join(" · ");
   const mainBtn = "flex h-8 min-w-0 flex-1 items-center justify-center gap-1 rounded-full px-2 text-xs font-semibold text-white";
 
@@ -203,6 +213,12 @@ function VehicleCard({ v, cover, currency, onGallery, onEdit, onPending, onDepos
         <span className={`pointer-events-none absolute left-2 top-2 rounded-full px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide shadow-sm ${STATUS.cls}`}>{STATUS.label}</span>
         {/* Fines are tracked while the company owns the car; a sold car is the buyer's. */}
         {status !== "sold" && <PenaltyBadge a={a} onClick={onPenalties} />}
+        {status === "available" && (
+          <button type="button" onClick={downloadSign} disabled={signBusy} title={t("forsale.download")} aria-label={t("forsale.download")}
+            className="absolute bottom-2 right-2 flex h-8 w-8 items-center justify-center rounded-full bg-white/90 text-ink shadow-sm hover:bg-white disabled:opacity-60">
+            {signBusy ? <Spinner size={14} /> : <Download size={15} />}
+          </button>
+        )}
       </div>
 
       {/* Details */}
