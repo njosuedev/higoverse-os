@@ -808,7 +808,7 @@ function ItemManagementPage() {
           className="hgv-surface relative rounded-2xl mb-2 overflow-hidden"
         >
 
-          {/* ── Row 1: title · stat chips · actions ── */}
+          {/* ── Row 1: title · actions ── */}
           <div className="relative flex items-center gap-3 px-4 pt-3 pb-2">
 
             {/* Title */}
@@ -820,31 +820,6 @@ function ItemManagementPage() {
                 <p className="text-[11px] font-semibold text-blue-200 uppercase tracking-widest leading-none">{t("nav.inventory")}</p>
                 <h1 className="text-base font-extrabold text-white leading-tight tracking-tight">{t("items.title")}</h1>
               </div>
-            </div>
-
-            {/* Stat chips — like the reference screenshot */}
-            <div className="hidden md:flex items-center gap-2">
-              {(isCar ? [
-                { label: t("vehicle.status_available"), value: Math.max(0, stats.total - stats.outStock - stats.pending - stats.rented), accent: "text-green-300", highlight: false },
-                { label: t("vehicle.status_pending"),   value: stats.pending,  accent: "text-amber-300", highlight: stats.pending > 0 },
-                { label: t("vehicle.status_rented"),    value: stats.rented,   accent: "text-sky-300",   highlight: false },
-                { label: t("vehicle.status_sold"),      value: stats.outStock, accent: "text-white",     highlight: false },
-              ] : [
-                { label: t("items.in_stock"),  value: stats.inStock,  accent: "text-green-300",  highlight: false },
-                { label: t("items.low_stock"),  value: stats.lowStock, accent: "text-amber-300",  highlight: stats.lowStock > 0 },
-                { label: t("items.out_stock"),  value: stats.outStock, accent: "text-red-300",    highlight: stats.outStock > 0 },
-              ]).map((s) => (
-                <div
-                  key={s.label}
-                  className={`flex flex-col items-center px-3 py-1.5 rounded-xl border min-w-[68px] transition-all compact:flex-row compact:gap-1.5 compact:rounded-lg compact:px-2 compact:py-1
-                    ${s.highlight
-                      ? "bg-white/20 border-white/30"
-                      : "bg-white/10 border-white/15"}`}
-                >
-                  <p className="text-[11px] font-bold text-white/60 uppercase tracking-wider leading-none">{s.label}</p>
-                  <p className={`text-lg font-extrabold leading-tight tabular-nums mt-0.5 compact:mt-0 compact:text-xs ${s.accent}`}>{s.value}</p>
-                </div>
-              ))}
             </div>
 
             {/* Actions */}
