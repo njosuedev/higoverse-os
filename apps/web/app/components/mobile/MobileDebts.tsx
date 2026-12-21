@@ -9,6 +9,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, BadgeCheck, CloudOff, MessageCircle, Phone, Wallet, WalletCards } from "lucide-react";
+import { useAutoRefresh } from "@/lib/hooks";
 import { useLanguage } from "@/lib/language-context";
 import { useShopSettings } from "@/lib/shop-settings-context";
 import { saleRequest } from "@/lib/sale-api";
@@ -52,6 +53,14 @@ export default function MobileDebts() {
     const first = setTimeout(() => void load(paid), 0);
     return () => clearTimeout(first);
   }, [paid, load]);
+  // Live: the list stays on screen while it loads again.
+  useAutoRefresh(async () => {
+    const g = gen.current;
+    const data = (await saleRequest(`/debts?is_paid=${paid}`).catch(() => null))?.data as Row | undefined;
+    if (!data || g !== gen.current) return;
+    setItems(Array.isArray(data.items) ? (data.items as Row[]) : []);
+    setOutstanding(num(data.total_outstanding)); setError(false);
+  }, 60_000, ["sale"]);
 
   return (
     <main className="pb-24">

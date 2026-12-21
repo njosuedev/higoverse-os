@@ -7,6 +7,7 @@
 // arrivals, money owed, top sellers and the latest sales. Refreshed every
 // minute, and when the tab comes back to the screen.
 
+import { useAutoRefresh } from "@/lib/hooks";
 import { useKnownLayout } from "@/lib/layout-hint";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
@@ -104,11 +105,11 @@ export default function MobileHome() {
     if (!user || !settingsLoaded) return;
     // First load on the next tick: the answers set state, never the effect itself.
     const first = setTimeout(() => void load(), 0);
-    const every = setInterval(() => void load(), 60_000);
     const back = () => { if (document.visibilityState === "visible") void load(); };
     document.addEventListener("visibilitychange", back);
-    return () => { clearTimeout(first); clearInterval(every); document.removeEventListener("visibilitychange", back); };
+    return () => { clearTimeout(first); document.removeEventListener("visibilitychange", back); };
   }, [user, settingsLoaded, load]);
+  useAutoRefresh(() => { if (user && settingsLoaded) void load(); });
 
   return (
     <main className="px-2 pb-5 pt-2">

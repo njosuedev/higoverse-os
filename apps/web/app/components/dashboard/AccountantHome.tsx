@@ -7,6 +7,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AlertTriangle, X } from "lucide-react";
+import { useAutoRefresh } from "@/lib/hooks";
 import CompanyGrowth, { GrowthSkeleton } from "@/app/components/dashboard/CompanyGrowth";
 import { DeclarationsGrid, TaxTypesGrid } from "@/app/components/dashboard/DeclarationsTable";
 import SmartCard, { SMART_GRID, SMART_PAGE, SMART_PANEL, SMART_TITLE, SmartCardBones } from "@/app/components/dashboard/SmartCard";
@@ -32,9 +33,9 @@ export default function AccountantHome() {
   }, []);
   useEffect(() => {
     const first = setTimeout(() => void load(), 0);
-    const every = setInterval(() => { if (!document.hidden) void load(); }, REFRESH_MS);
-    return () => { clearTimeout(first); clearInterval(every); };
+    return () => clearTimeout(first);
   }, [load]);
+  useAutoRefresh(() => void load(), REFRESH_MS, ["expense"]);
 
   usePageLoading(!rows && !failed);
   // The card whose records are listed below, and the one being read.

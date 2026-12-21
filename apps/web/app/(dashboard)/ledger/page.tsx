@@ -9,6 +9,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { BookOpen, FileSpreadsheet, FileText, RefreshCw, Scale, AlertTriangle } from "lucide-react";
+import { useAutoRefresh } from "@/lib/hooks";
 import { LedgerRows, LedgerSkeleton } from "@/app/components/dashboard/PageSkeletons";
 import { useLanguage } from "@/lib/language-context";
 import { useShopSettings } from "@/lib/shop-settings-context";
@@ -58,6 +59,8 @@ export default function LedgerPage() {
       .finally(() => { if (live) setLoading(false); });
     return () => { live = false; };
   }, [allowed, to, rev]);
+
+  useAutoRefresh(() => setRev((r) => r + 1), 5 * 60_000);
 
   const gl = useMemo(() => generalLedger(lines, from, to, lang), [lines, from, to, lang]);
   const shown = useMemo(() => (account ? gl.filter((g) => g.account.code === account) : gl), [gl, account]);

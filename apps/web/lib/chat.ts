@@ -8,8 +8,9 @@
 
 import { handleLiveEvent, playChime } from "@/lib/notifications";
 import { useSyncExternalStore } from "react";
-import { authFetch, refreshAccessToken } from "@/lib/session";
-import { getToken, getUser } from "@/lib/auth";
+import { onLive } from "@/lib/live";
+import { authFetch } from "@/lib/session";
+import { getUser } from "@/lib/auth";
 import { AUTH_API, SALE_API } from "@/lib/api-config";
 import { isDoc, loadDevice, openBody, openFile, seal, sealFile, securityCode, supported, unb64, type Device, type FileRef } from "@/lib/chat-crypto";
 import { compressImage, shrinkDataUrl } from "@/lib/image";
@@ -313,33 +314,15 @@ export async function removeEmployee(id: string) {
 }
 
 // ── Live ─────────────────────────────────────────────────────────────────
-let ws: WebSocket | null = null;
-let ping: ReturnType<typeof setInterval> | null = null;
-let retry: ReturnType<typeof setTimeout> | null = null;
-let backoff = 1000;
+let unlisten: (() => void) | null = null;
 
-function closeLive() {
-  if (ping) clearInterval(ping);
-  if (retry) clearTimeout(retry);
-  ping = retry = null;
-  if (ws) { ws.onclose = null; ws.close(); }
-  ws = null;
-}
+function closeLive() { unlisten?.(); unlisten = null; }
 
+/** Follows the tab's live connection (lib/live.ts). */
 function connectLive() {
-  if (typeof window === "undefined" || ws) return;
-  const base = SALE_API.startsWith("http") ? SALE_API.replace(/^http/, "ws") : `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}${SALE_API}`;
-  const sock = new WebSocket(`${base}/ws`);
-  ws = sock;
-  sock.onopen = () => {
-    sock.send(JSON.stringify({ type: "auth", token: getToken() }));
-    ping = setInterval(() => { if (sock.readyState === WebSocket.OPEN) sock.send(JSON.stringify({ type: "ping" })); }, 25_000);
-  };
-  sock.onmessage = (ev) => {
-    let msg: { type?: string; data?: Record<string, unknown>; online?: { id: string }[] };
-    try { msg = JSON.parse(String(ev.data)); } catch { return; }
+  if (unlisten) return;
+  unlisten = onLive((msg) => {
     if (msg.type === "hello" || msg.type === "presence") {
-      backoff = 1000;
       set({ online: (msg.online ?? []).map((u) => String(u.id)) });
       if (msg.type === "hello") void loadConversations().catch(() => {});
     } else if (msg.type === "chat.message" && msg.data) {
@@ -352,16 +335,7 @@ function connectLive() {
       // Sales, stock, debts, proformas…: the header bell and system notifications.
       handleLiveEvent(msg as Parameters<typeof handleLiveEvent>[0]);
     }
-  };
-  sock.onclose = async (ev) => {
-    if (ping) clearInterval(ping);
-    ping = null;
-    ws = null;
-    if (ev.code === 4001) await refreshAccessToken(getToken()).catch(() => null);
-    if (ev.code === 4003) return; // no business: nothing to follow
-    retry = setTimeout(connectLive, backoff);
-    backoff = Math.min(backoff * 2, 30_000);
-  };
+  });
 }
 
 async function onMessage(raw: Raw) {

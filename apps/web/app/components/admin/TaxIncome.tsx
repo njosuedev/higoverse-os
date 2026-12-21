@@ -11,6 +11,7 @@ import {
   deleteTaxPayment, getTaxIncome, getTaxPaymentBalance, getTaxPayments, recordTaxPayment, updateTaxPayment,
   type TaxClient, type TaxIncome as Income, type TaxPayment,
 } from "@/lib/admin-api";
+import { useAutoRefresh } from "@/lib/hooks";
 import AmountInput from "@/app/components/ui/AmountInput";
 import Spinner from "@/app/components/ui/Spinner";
 import { SkeletonRows, StatSkeleton } from "@/app/components/ui/Skeleton";
@@ -225,12 +226,12 @@ export function useTaxIncome(period: string, version: number, clientsKey = "", e
   const [answered, setAnswered] = useState(false);   // a failure counts too
   usePageLoading(enabled && !answered);
   const [tick, setTick] = useState(0);
+  useAutoRefresh(() => setTick((n) => n + 1), 60_000, ["auth"]);
   useEffect(() => {
     const again = () => { if (document.visibilityState === "visible") setTick((n) => n + 1); };
-    const timer = setInterval(again, 60_000);
     document.addEventListener("visibilitychange", again);
     window.addEventListener("focus", again);
-    return () => { clearInterval(timer); document.removeEventListener("visibilitychange", again); window.removeEventListener("focus", again); };
+    return () => { document.removeEventListener("visibilitychange", again); window.removeEventListener("focus", again); };
   }, []);
   useEffect(() => {
     if (!enabled) return;

@@ -114,7 +114,7 @@ export default function PartnerManagementPage() {
 
   useEffect(() => { loadData(); }, []);
   // Keep figures current without polling hidden tabs.
-  useAutoRefresh(() => loadData(true));
+  useAutoRefresh(() => loadData(true), 60_000, ["supplier", "product"]);
 
   function manualRefresh() {
     loadData(true);

@@ -10,6 +10,10 @@ What is kept: who, when, the page/record (path with ids), the method, the
 reply's status, the names of the fields sent, and a few words that name the
 record (its name, plate, reference…). Money amounts are not copied.
 
+Each change saved is also announced to the open apps of that business
+("changed", with the service's name and nothing else), so their pages load
+again at once: see app/realtime.py in sale-service.
+
 Never slows or fails a request: the write happens after the reply is sent,
 and any error is only logged.
 
@@ -133,6 +137,37 @@ def _write_row(row: dict) -> None:
         logger.exception("activity log: could not record %s", row.get("action"))
 
 
+# The live-updates channel (app/core/events.py) and the room of the platform's
+# own team, who belong to no business.
+_CHANNEL = "hgv_events"
+PLATFORM_ROOM = "@platform"
+_live_engine = None
+
+
+def _announce(shop_id: str | None, service: str) -> None:
+    """Tell the business's open pages that something was saved. Sent on
+    shopdb, where sale-service listens. Best effort."""
+    global _live_engine
+    area = service.removesuffix("-service")
+    rooms = [str(shop_id)] if shop_id else []
+    if area == "auth" or not rooms:
+        rooms.append(PLATFORM_ROOM)
+    try:
+        from sqlalchemy import create_engine, text
+        if _live_engine is None:
+            url = os.getenv("SHOP_DB_URL") or re.sub(r"/[^/?]+(\?.*)?$", lambda m: "/shopdb" + (m.group(1) or ""), _auth_db_url())
+            if not url:
+                return
+            from sqlalchemy.pool import NullPool
+            _live_engine = create_engine(url, poolclass=NullPool)
+        with _live_engine.begin() as conn:
+            for room in rooms:
+                conn.execute(text("SELECT pg_notify(:c, :p)"),
+                             {"c": _CHANNEL, "p": json.dumps({"type": "changed", "shop_id": room, "data": {"area": area}})})
+    except Exception:
+        logger.exception("live updates: could not announce a change")
+
+
 class ActivityLogMiddleware:
     def __init__(self, app, service: str):
         self.app = app
@@ -182,6 +217,8 @@ class ActivityLogMiddleware:
             await self.app(scope, receive_wrapper, send_wrapper)
         finally:
             code = status["code"]
+            if is_write and code and code < 400 and "/chat/" not in path:
+                await anyio.to_thread.run_sync(_announce, who.get("shop_id"), self.service)
             if code and (code < 400 or code == 403):
                 try:
                     route = getattr(scope.get("route"), "path", None) or path

@@ -6,6 +6,7 @@
 // with together (sale-service POST /proforma/booked-cars/{id}/buyer).
 
 import { useEffect, useState } from "react";
+import { useAutoRefresh } from "@/lib/hooks";
 import Modal from "@/app/components/ui/Modal";
 import CustomerPicker from "@/app/components/ui/CustomerPicker";
 import CountryPicker from "@/app/components/ui/CountryPicker";
@@ -54,6 +55,8 @@ export default function ChangeBuyerForm({ car, currency, onClose, onSaved }: {
     window.addEventListener("focus", load);
     return () => window.removeEventListener("focus", load);
   }, []);
+
+  useAutoRefresh(() => { loadCustomers().then(setCustomers).catch(() => {}); }, 10 * 60_000, ["supplier"]);
 
   // Not offered: the buyer as the car has them. Their record may have been
   // changed since (renamed, say); then they can be picked, to bring the car

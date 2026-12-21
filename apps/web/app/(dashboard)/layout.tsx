@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import AuthGuard from "@/app/components/AuthGuard";
 import HeartbeatManager from "@/app/components/dashboard/HeartbeatManager";
+import LiveManager from "@/app/components/dashboard/LiveManager";
 import ClientProviders from "@/app/components/dashboard/ClientProviders";
 import DashboardHeader from "@/app/components/dashboard/DashboardHeader";
 import CompactView from "@/app/components/dashboard/CompactView";
@@ -28,6 +29,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
     <AuthGuard>
       <ClientProviders>
         <HeartbeatManager />
+        <LiveManager />
         <ActivityTracker />
         <NoAutofill />
         <TableCards />

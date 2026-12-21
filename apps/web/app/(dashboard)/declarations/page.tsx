@@ -5,6 +5,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { AlertTriangle, Files, Pencil, Plus, Trash2 } from "lucide-react";
+import { useAutoRefresh } from "@/lib/hooks";
 import { CARD_ICON, CARD_TONE } from "@/app/components/dashboard/declaration-cards";
 import { DeclarationsGrid } from "@/app/components/dashboard/DeclarationsTable";
 import SmartCard, { SMART_GRID, SMART_PAGE, SMART_PANEL, SMART_TITLE, SmartCardBones } from "@/app/components/dashboard/SmartCard";
@@ -44,6 +45,7 @@ export default function DeclarationsPage() {
     try { setRows(await getDeclarations()); setFailed(false); } catch { setFailed(true); }
   }, []);
   useEffect(() => { const id = setTimeout(() => void load(), 0); return () => clearTimeout(id); }, [load]);
+  useAutoRefresh(() => void load(), 60_000, ["expense"]);
 
   async function remove(d: Declaration) {
     const ok = await askConfirm({ message: `${t("decl.delete_q")} ${taxName(d.tax_type, t)} · ${periodLabel(d.period, lang)}`, danger: true });

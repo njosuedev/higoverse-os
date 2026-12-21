@@ -6,9 +6,10 @@
 // is deducted by itself). Owner, admin, manager and accountant
 // (expense-service's PAYROLL_ROLES), as for Payroll.
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { CalendarCheck, ChevronLeft, ChevronRight, CheckCheck, Lock } from "lucide-react";
+import { useAutoRefresh } from "@/lib/hooks";
 import { DayRows, MonthRows } from "@/app/components/dashboard/PageSkeletons";
 import { useAuth } from "@/lib/auth-context";
 import { useLanguage } from "@/lib/language-context";
@@ -95,6 +96,21 @@ function DayView() {
     const id = setTimeout(() => { setData(null); void load(day); }, 0);
     return () => clearTimeout(id);
   }, [day, load]);
+  // Live: what colleagues mark shows at once. Notes being typed are kept, and
+  // an answer for a day no longer on screen is dropped.
+  const shown = useRef({ day, data, busy });
+  useEffect(() => { shown.current = { day, data, busy }; });
+  useAutoRefresh(async () => {
+    if (!data || busy) return;
+    const res = await getAttendanceDay(day).catch(() => null);
+    if (!res || shown.current.day !== day || shown.current.data !== data || shown.current.busy) return;
+    const saved = new Map(data.rows.map((r) => [r.employee.id, r.mark?.note ?? ""]));
+    setData(res);
+    setNotes((typed) => Object.fromEntries(res.rows.map((r) => {
+      const id = r.employee.id, mine = typed[id];
+      return [id, mine !== undefined && mine !== (saved.get(id) ?? "") ? mine : r.mark?.note ?? ""];
+    })));
+  }, 60_000, ["expense"]);
 
   const today = data?.today ?? ymd(new Date());
   const isToday = day >= today;
@@ -204,6 +220,12 @@ function MonthView() {
     const id = setTimeout(() => { setData(null); void load(period); }, 0);
     return () => clearTimeout(id);
   }, [period, load]);
+  const shown = useRef(period);
+  useEffect(() => { shown.current = period; });
+  useAutoRefresh(async () => {
+    const res = await getAttendanceMonth(period).catch(() => null);
+    if (res && shown.current === period) setData(res);
+  }, 60_000, ["expense"]);
 
   const days = useMemo(() => {
     if (!data) return [];

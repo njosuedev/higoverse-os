@@ -5,6 +5,7 @@
 // Expenses is counted here too (lib/income.ts); rentals are not: they are
 // recorded in Sales → Rentals. Reports and Home add income to the profit.
 
+import { useAutoRefresh } from "@/lib/hooks";
 import CurrencyAmountField from "@/app/components/finance/CurrencyAmountField";
 import { currencyForm, currencyPayload, isForeign, originalAmount, rememberRate, type PayCurrency } from "@/lib/currency";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -92,8 +93,8 @@ export default function IncomePage() {
     });
   }
 
-  const load = useCallback(async () => {
-    setLoading(true);
+  const load = useCallback(async (quiet = false) => {
+    if (!quiet) setLoading(true);
     try {
       const [list, tot] = await Promise.all([
         listIncomes({ from: from || undefined, to: to || undefined, search: searchQ }),
@@ -101,11 +102,12 @@ export default function IncomePage() {
       ]);
       setItems(list);
       setTotals(tot);
-    } catch (e) { notify(apiDetail(e, t("common.error"))); }
-    finally { setLoading(false); }
+    } catch (e) { if (!quiet) notify(apiDetail(e, t("common.error"))); }
+    finally { if (!quiet) setLoading(false); }
   }, [from, to, searchQ, source, t]);
 
   useEffect(() => { void load(); }, [load]);
+  useAutoRefresh(() => void load(true));
   useEffect(() => {
     settingsRequest("/settings").then((s) => s?.data?.currency && setCurrency(s.data.currency)).catch(() => {});
   }, []);

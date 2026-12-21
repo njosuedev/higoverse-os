@@ -11,6 +11,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { Car, CloudOff, List, Package, Rows3, Share2 } from "lucide-react";
+import { useAutoRefresh } from "@/lib/hooks";
 import { useLanguage } from "@/lib/language-context";
 import { useShopSettings } from "@/lib/shop-settings-context";
 import { itemRequest } from "@/lib/product-api";
@@ -85,6 +86,21 @@ export default function MobileStock() {
     const first = setTimeout(reload, 0);
     return () => clearTimeout(first);
   }, [isCar, byName, reload]);
+  // Live: the rows already scrolled to are loaded again in place.
+  useAutoRefresh(async () => {
+    if (isCar && byName) { setRefreshKey((k) => k + 1); return; }
+    if (loading || page === 0) return;
+    const g = gen.current;
+    const q = new URLSearchParams({ page: "1", limit: String(page * PAGE) });
+    if (isCar && status !== "all") q.set("status", status);
+    const res = await itemRequest(lowOnly ? `/products/stock-alerts?threshold=${lowStock}` : `/products?${q}`).catch(() => null);
+    if (g !== gen.current) return;
+    const data = res?.data;
+    const rows = (Array.isArray(data) ? data : data?.items) as Row[] | undefined;
+    if (!Array.isArray(rows)) return;
+    setItems((prev) => (lowOnly ? rows : [...rows, ...prev.slice(page * PAGE).filter((x) => !rows.some((y) => y.id === x.id))]));
+    setTotal(Array.isArray(data) ? rows.length : num(data?.total));
+  }, 60_000, ["product", "sale"]);
 
   const more = () => { if (!loading && !error && !lowOnly && page > 0 && items.length < total) void loadPage(page + 1, gen.current); };
   const end = useEndOfList(more);

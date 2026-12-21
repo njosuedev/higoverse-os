@@ -1,5 +1,6 @@
-import { clearAuth, getRefreshToken, getToken, setAuth } from "@/lib/auth";
+import { clearAuth, getRefreshToken, getToken, getUser, setAuth } from "@/lib/auth";
 import { AUTH_API } from "@/lib/api-config";
+import { answer } from "./answers";
 import { reportNetworkFailure } from "./connection";
 
 // Access tokens live 60 minutes; the refresh token is rotated on every
@@ -98,7 +99,11 @@ export function refreshAccessToken(staleToken: string | null): Promise<string | 
 
 /** fetch() with the bearer token attached, renewed before expiry and retried
  *  once after a 401. Callers keep their own handling of the final response. */
-export async function authFetch(input: string, init: RequestInit = {}): Promise<Response> {
+export function authFetch(input: string, init: RequestInit = {}): Promise<Response> {
+  return answer(getUser()?.id ?? "", input, init, () => fetchSigned(input, init));
+}
+
+async function fetchSigned(input: string, init: RequestInit): Promise<Response> {
   let token = getToken();
   if (token && isExpired(token, EXPIRY_SKEW_MS) && getRefreshToken()) {
     token = (await refreshAccessToken(token)) ?? getToken();

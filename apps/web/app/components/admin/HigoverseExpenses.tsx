@@ -14,6 +14,7 @@ import {
   HV_CATEGORIES, deleteHvEmployee, deleteHvExpense, getHvEmployees, getHvExpenses, getHvSummary, payHvSalaries,
   saveHvEmployee, saveHvExpense, type HvCategory, type HvEmployee, type HvExpense, type HvSummary,
 } from "@/lib/admin-api";
+import { useAutoRefresh } from "@/lib/hooks";
 import AmountInput from "@/app/components/ui/AmountInput";
 import Spinner from "@/app/components/ui/Spinner";
 import { SkeletonRows, StatSkeleton } from "@/app/components/ui/Skeleton";
@@ -416,6 +417,7 @@ export default function HigoverseExpenses({ t }: { t: T }) {
   }, [period, t]);
   // eslint-disable-next-line react-hooks/set-state-in-effect -- loads when the tab opens and when the month changes
   useEffect(() => { void load(); }, [load]);
+  useAutoRefresh(() => void load(), 5 * 60_000, ["auth"]);
 
   /** What's left of an employee's salary for a month (null: they didn't work then).
    *  Exact for the month on screen; other months use the salary and the server checks. */

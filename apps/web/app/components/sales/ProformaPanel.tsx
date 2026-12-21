@@ -1,5 +1,6 @@
 "use client";
 
+import { useAutoRefresh } from "@/lib/hooks";
 import AmountInput from "@/app/components/ui/AmountInput";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { printHtml, printLandscape } from "@/lib/print-frame";
@@ -261,6 +262,8 @@ export default function ProformaPanel({ onSold, startNew = false }: {
       .catch(() => {})
       .finally(() => setListLoading(false));
   }, []);
+  useAutoRefresh(() => void loadList(), 60_000, ["sale", "product"]);
+  useAutoRefresh(() => { loadCustomers().then((c) => setCustomers(c as Cust[])).catch(() => {}); }, 10 * 60_000, ["supplier"]);
 
   // ── Editor ────────────────────────────────────────────────────────────────
   const subtotal = form.lines.reduce((s, l) => s + (Number(l.qty) || 0) * (Number(l.unit_price) || 0), 0);

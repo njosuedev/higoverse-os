@@ -3,6 +3,7 @@
 import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { ChevronLeft, ChevronRight, Gift, HandCoins, Pencil, Plus, Printer, Search, Trash2, Undo2, Users, Wallet, X } from "lucide-react";
+import { useAutoRefresh } from "@/lib/hooks";
 import { useAuth } from "@/lib/auth-context";
 import { useLanguage } from "@/lib/language-context";
 import { askConfirm, notify } from "@/lib/dialogs";
@@ -59,6 +60,8 @@ export default function PayrollPage() {
       .catch((err) => { console.warn(err); if (live) setFailed(true); });
     return () => { live = false; };
   }, [allowed, period, reloads]);
+
+  useAutoRefresh(load, 60_000, ["expense"]);
 
   // The company's letterhead for the printed papers.
   useEffect(() => {

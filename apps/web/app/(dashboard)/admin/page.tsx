@@ -1,6 +1,7 @@
 "use client";
 
 import { Suspense, useEffect, useState, useCallback, useMemo, useRef } from "react";
+import { useAutoRefresh } from "@/lib/hooks";
 import { useAuth } from "@/lib/auth-context";
 import { useLanguage } from "@/lib/language-context";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -256,6 +257,7 @@ function AdminPanel() {
   }, [t, isAdmin]);
 
   useEffect(() => { if (isPlatformRole(user?.role)) loadAll(); }, [user, loadAll]);
+  useAutoRefresh(() => { if (isPlatformRole(user?.role)) void loadAll(true); }, 10 * 60_000, ["auth"]);
 
   useEffect(() => {
     if (!user || !isPlatformRole(user.role)) return;

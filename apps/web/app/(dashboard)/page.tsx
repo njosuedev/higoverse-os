@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import { useAutoRefresh } from "@/lib/hooks";
 import { useAuth } from "@/lib/auth-context";
 import { refundBadge } from "@/lib/refund";
 import { useLanguage } from "@/lib/language-context";
@@ -15,7 +16,6 @@ import { incomeTotals } from "@/lib/income";
 import { expenseRequest } from "@/lib/expense-api";
 import { purchaseRequest } from "@/lib/purchase-api";
 import { listShops, type Shop as ShopInfo } from "@/lib/shop-api";
-import { POS_SOLD_EVENT } from "@/lib/pos";
 import StatCard from "@/app/components/dashboard/StatCard";
 import MobileHome from "@/app/components/mobile/MobileHome";
 import PhoneOr from "@/app/components/mobile/PhoneOr";
@@ -306,12 +306,9 @@ function DesktopHome() {
     }
   };
 
-  // A sale recorded in the panel shows in the figures at once.
-  useEffect(() => {
-    const onSold = () => { void loadAll(true); };
-    window.addEventListener(POS_SOLD_EVENT, onSold);
-    return () => window.removeEventListener(POS_SOLD_EVENT, onSold);
-  });
+  // Anything saved, by anyone, shows in the figures at once (the countdown
+  // below still reloads them on its own).
+  useAutoRefresh(() => { void loadAll(true); }, 60 * 60_000);
 
   const manualRefresh = () => {
     loadAll(true);

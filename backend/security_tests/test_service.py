@@ -342,6 +342,29 @@ def test_car_accountant_live_feed_is_messages_only():
     assert got == ["chat.message", "expense.created"], got
 
 
+def test_changed_signal_reaches_the_right_people():
+    """"changed" goes to the same company only; a car company's accountant
+    gets it for expenses only; the platform's team has a room of its own."""
+    if SERVICE != "sale-service":
+        pytest.skip("sale-service only")
+    import json as _json
+    from app import realtime
+    got = []
+
+    class _C:
+        def __init__(self, name, u): self.name, self.user, self.ws = name, u, None
+        def offer(self, text): got.append((self.name, _json.loads(text)["data"]["area"])); return True
+    boss = realtime._decode(token(None, "admin"))
+    assert boss["shop_id"] == "@platform" and realtime._decode(token(None, "owner"))["shop_id"] is None
+    hub = realtime.Hub()
+    hub.shops = {SHOP_A: {_C("owner", realtime._decode(token(SHOP_A, "owner"))),
+                          _C("acc", realtime._decode(token(SHOP_A, "accountant", layout="car")))},
+                 SHOP_B: {_C("other", realtime._decode(token(SHOP_B, "owner")))}, "@platform": {_C("boss", boss)}}
+    for room, area in ((SHOP_A, "sale"), (SHOP_A, "expense"), ("@platform", "auth")):
+        hub.dispatch(_json.dumps({"type": "changed", "shop_id": room, "data": {"area": area}}))
+    assert sorted(got) == [("acc", "expense"), ("boss", "auth"), ("owner", "expense"), ("owner", "sale")], got
+
+
 def test_rra_ledger_expenses_without_ebm(client):
     """An expense with no EBM keeps who was paid and why; it is listed for
     the RRA Tax Ledger with what is still missing, for this company only."""
@@ -638,6 +661,10 @@ def test_service_records_changes_in_the_system_log():
 
     uid = str(uuid.uuid4())
     h = {**auth(token(SHOP_A, "accountant", user_id=uid)), "X-Real-IP": "41.186.0.9", "User-Agent": "HigoverseApp/2.0"}
+    import psycopg2
+    live = psycopg2.connect(os.environ["SHOP_DB_URL"])
+    live.autocommit = True
+    live.cursor().execute("LISTEN hgv_events")
     with TestClient(mini) as c:
         c.post("/things", json={"name": "RAD 123A", "amount": 999999, "notes": "x"}, headers=h)
         c.put(f"/things/{uuid.uuid4()}", json={"amount": 1}, headers=h)
@@ -647,6 +674,16 @@ def test_service_records_changes_in_the_system_log():
         c.post("/api/v1/activity", json={}, headers=h)                  # the browser's own reports
     rows = _log_rows(uid)
     assert [r.action for r in rows] == ["write", "denied", "download"], rows
+    # The one change saved was announced to the open apps, without its content.
+    import json as _json
+    import time as _time
+    _time.sleep(0.2)
+    live.poll()
+    told = [m for m in (_json.loads(n.payload) for n in live.notifies) if m["type"] == "changed" and m["data"]["area"] == SERVICE.removesuffix("-service")]
+    live.close()
+    area = SERVICE.removesuffix("-service")
+    rooms = [SHOP_A] + (["@platform"] if area == "auth" else [])
+    assert told == [{"type": "changed", "shop_id": r, "data": {"area": area}} for r in rooms], told
     w = rows[0].detail
     assert w["service"] == SERVICE and w["method"] == "POST" and w["status"] == 200
     assert w["label"] == {"name": "RAD 123A", "reference": "EXP-0007"}

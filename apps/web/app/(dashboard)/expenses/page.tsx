@@ -1,5 +1,6 @@
 "use client";
 
+import { useAutoRefresh } from "@/lib/hooks";
 import CurrencyAmountField from "@/app/components/finance/CurrencyAmountField";
 import { currencyForm, currencyPayload, isForeign, originalAmount, rememberRate, type PayCurrency } from "@/lib/currency";
 import { stampPdf } from "@/lib/printed-doc";
@@ -799,15 +800,18 @@ export default function ExpenseManagementPage() {
     doc.save(`expense_report_${toDateStr(now)}.pdf`);
   }
 
-  async function loadAll(soft = false) {
+  // Live: the rows ticked stay ticked.
+  useAutoRefresh(() => { if (!loading) void loadAll(true, true); }, 60_000, ["expense"]);
+
+  async function loadAll(soft = false, keepPicked = false) {
     try {
       if (!soft) setLoading(true); else setRefreshing(true);
-      await Promise.all([loadExpenses(), loadSummaries(), loadByCategory()]);
+      await Promise.all([loadExpenses(keepPicked), loadSummaries(), loadByCategory()]);
       setLastUpdated(new Date());
     } finally { setLoading(false); setRefreshing(false); }
   }
 
-  async function loadExpenses() {
+  async function loadExpenses(keepPicked = false) {
     try {
       const params = new URLSearchParams({
         page: String(page), limit: String(pageSize),
@@ -821,7 +825,8 @@ export default function ExpenseManagementPage() {
       const res = await expenseRequest(`/expenses?${params}`);
       setExpenses(res?.data?.items || []);
       setTotal(res?.data?.total || 0);
-      setPicked(new Set());
+      const ids: string[] = (res?.data?.items || []).map((e: { id: string }) => e.id);
+      setPicked((p) => (keepPicked ? new Set(ids.filter((id) => p.has(id))) : new Set()));
     } catch (err) { console.error(err); }
   }
 

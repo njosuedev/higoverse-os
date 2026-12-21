@@ -9,6 +9,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { CloudOff, Receipt, Undo2, TrendingUp } from "lucide-react";
+import { useAutoRefresh } from "@/lib/hooks";
 import { useLanguage } from "@/lib/language-context";
 import { useShopSettings } from "@/lib/shop-settings-context";
 import { useCanSeeFinancials, useShowsProfit } from "@/lib/permissions";
@@ -88,6 +89,22 @@ export default function MobileSales({ proforma: startProforma = false }: { profo
     const first = setTimeout(() => reload(days), 0);
     return () => clearTimeout(first);
   }, [days, proforma, reload]);
+  // Live: the rows already scrolled to are loaded again in place.
+  useAutoRefresh(async () => {
+    if (proforma || loading || page === 0) return;
+    const g = gen.current, r = lastDays(days);
+    const [list, sum] = await Promise.all([
+      saleRequest(`/sales?page=1&limit=${page * PAGE}&from_date=${r.from}&to_date=${r.to}`).catch(() => null),
+      saleRequest(`/sales/summary?from_date=${r.from}&to_date=${r.to}`).catch(() => null),
+    ]);
+    if (g !== gen.current) return;
+    const rows = list?.data?.items as Row[] | undefined;
+    if (Array.isArray(rows)) {
+      setItems((prev) => [...rows, ...prev.slice(page * PAGE).filter((x) => !rows.some((y) => y.id === x.id))]);
+      setTotal(num(list.data.total));
+    }
+    if (sum?.data) setSummary(sum.data as Row);
+  }, 60_000, ["sale"]);
 
   const more = () => { if (!loading && !error && page > 0 && items.length < total) void loadPage(page + 1, gen.current, days); };
   const end = useEndOfList(more);

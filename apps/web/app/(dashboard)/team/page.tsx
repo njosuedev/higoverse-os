@@ -7,6 +7,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { History, MessageCircle, MoreVertical, UserPlus, X } from "lucide-react";
+import { useAutoRefresh } from "@/lib/hooks";
 import { useLanguage } from "@/lib/language-context";
 import { addEmployee, changeEmployee, loadTeam, removeEmployee, setEmployeePassword, startChat, useChat } from "@/lib/chat";
 import SetPasswordDialog from "@/app/components/ui/SetPasswordDialog";
@@ -31,6 +32,7 @@ export default function TeamPage() {
   const [loaded, setLoaded] = useState(false);
   usePageLoading(!loaded && chat.members.length === 0);
   useEffect(() => { void startChat(); void loadTeam().catch(() => {}).finally(() => setLoaded(true)); }, []);
+  useAutoRefresh(() => void loadTeam().catch(() => {}), 5 * 60_000, ["auth"]);
 
   const room = chat.maxEmployees - chat.employees;
   const act = async (f: () => Promise<void>) => { setMenu(null); try { await f(); } catch (e) { notify(e instanceof Error ? e.message : String(e)); } };

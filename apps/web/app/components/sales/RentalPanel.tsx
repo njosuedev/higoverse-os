@@ -4,6 +4,7 @@
 // for how much, and the deposit. Each one prints as the rental agreement in
 // the language picked at print time (lib/rental-print.ts).
 
+import { useAutoRefresh } from "@/lib/hooks";
 import AmountInput from "@/app/components/ui/AmountInput";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { CarFront, FileDown, FileText, Pencil, Plus, Printer, RefreshCw, RotateCcw, Search, Trash2, Wallet, X, Ban } from "lucide-react";
@@ -97,6 +98,8 @@ export default function RentalPanel({ rentCarId }: { rentCarId?: string | null }
     loadCustomers().then(setCustomers).catch(() => {});
     getAgreementTemplate().then((d) => setAgreement(d?.templates ?? null)).catch(() => {});
   }, [load]);
+  useAutoRefresh(() => { listRentals().then(setItems).catch(() => {}); }, 60_000, ["sale"]);
+  useAutoRefresh(() => { loadCustomers().then(setCustomers).catch(() => {}); }, 10 * 60_000, ["supplier"]);
 
   const counts = useMemo(() => {
     const c: Record<string, number> = { all: items.length, active: 0, returned: 0, cancelled: 0 };

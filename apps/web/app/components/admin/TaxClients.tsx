@@ -8,6 +8,7 @@ import {
   createTaxClient, deleteTaxClient, fillMissingTaxContracts, getTaxClients, importTaxClients, updateTaxClient, isListedTax, TAX_TYPES, taxName,
   getTaxDone, setTaxDone, type AdminShop, type TaxClient, type TaxClientInput, type TaxDone,
 } from "@/lib/admin-api";
+import { useAutoRefresh } from "@/lib/hooks";
 import { cleanTin, normalizePhone, prettyPhone, shopTin, tinError } from "@/lib/company";
 import TaxPicker from "@/app/components/admin/TaxPicker";
 import TaxContracts from "@/app/components/admin/TaxContracts";
@@ -262,13 +263,15 @@ export default function TaxClients({ t, shops, onOpenCompany, onRows, initialQue
       setDone({ month: period, of: new Map(list.map((d) => [d.client_id, d])) });
     } catch (e) { setError(e instanceof Error ? e.message : t("admin.err_load")); }
   }, [period, t]);
-  // Colleagues mark clients too: look again every minute.
+  // Colleagues mark clients too: their changes show at once.
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- loads the chosen month
     void loadDone();
-    const id = setInterval(() => { if (document.visibilityState === "visible") void loadDone(); }, 60_000);
-    return () => clearInterval(id);
   }, [loadDone]);
+  useAutoRefresh(() => {
+    void loadDone();
+    getTaxClients().then(setRows).catch(() => {});
+  }, 60_000, ["auth"]);
 
   async function mark(c: TaxClient, value: boolean, taxCode?: string) {
     setMarking(c.id); setError(null);

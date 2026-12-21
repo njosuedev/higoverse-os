@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
+import { useAutoRefresh } from "@/lib/hooks";
 import { settingsRequest } from "@/lib/settings-api";
 import { useAuth } from "@/lib/auth-context";
 import { PRINT_DEFAULTS, printSettingsFrom, type PrintSettings } from "@/lib/print-settings";
@@ -37,6 +38,8 @@ export function ShopSettingsProvider({ children }: { children: ReactNode }) {
   const { token, ready } = useAuth();
   const [value, setValue] = useState<ShopSettings>(DEFAULTS);
   const [loaded, setLoaded] = useState(false);
+  const [rev, setRev] = useState(0);
+  useAutoRefresh(() => setRev((n) => n + 1), 10 * 60_000, ["settings"]);
 
   useEffect(() => {
     if (!ready || !token) return;
@@ -58,7 +61,7 @@ export function ShopSettingsProvider({ children }: { children: ReactNode }) {
       .catch(() => {})
       .finally(() => { if (!cancelled) setLoaded(true); });
     return () => { cancelled = true; };
-  }, [ready, token]);
+  }, [ready, token, rev]);
 
   const apply = useCallback((s: Partial<ShopSettings>) => setValue((v) => ({ ...v, ...s })), []);
 

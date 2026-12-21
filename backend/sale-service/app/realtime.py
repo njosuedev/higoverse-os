@@ -14,6 +14,8 @@ Protocol (JSON text frames):
   server → {"type": "presence", "online": [{"id", "name", "role"}]}
   server → {"type": "resync"}       events may have been missed: reload
   server → {"type": "sale.created", "at", "by", "data", ...}   (and the others)
+  server → {"type": "changed", "data": {"area": "sale"}}   something was saved
+           (sent by app/core/activity_log.py): open pages load again
   server → {"type": "chat.message" | "chat.read", ...}  only to the two people
 Close codes: 4001 token missing, invalid or expired (renew and reconnect),
 4003 account without a shop, 4008 no message for too long.
@@ -28,6 +30,7 @@ from datetime import datetime, timezone
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 from jose import JWTError, jwt
 
+from app.core.activity_log import PLATFORM_ROOM
 from app.core.config import settings
 from app.core.events import CHANNEL
 from app.core.security import hides_financials
@@ -43,6 +46,10 @@ EXPENSES_ONLY_EVENTS = {"expense.created"}
 # events marked "financial" are not sent to them at all.
 _FINANCIAL_KEYS = {"profit", "cost_at_sale", "revenue", "cost_price", "profit_money", "profit_percent"}
 
+# The platform's own team (no business): told only when accounts, companies
+# or tax clients change.
+_PLATFORM_ROLES = {"admin", "hv_staff"}
+
 _AUTH_TIMEOUT = 10      # seconds to send the first auth message
 _IDLE_TIMEOUT = 75      # the app pings every ~25 s; three missed pings = gone
 _MAX_FRAME = 8192       # client frames are tiny; anything bigger is refused
@@ -56,7 +63,7 @@ def _decode(token: str) -> dict | None:
         return None
     return {
         "user_id": p.get("sub"),
-        "shop_id": str(p["shop_id"]) if p.get("shop_id") else None,
+        "shop_id": str(p["shop_id"]) if p.get("shop_id") else (PLATFORM_ROOM if p.get("role") in _PLATFORM_ROLES else None),
         "name": p.get("name") or p.get("email") or "",
         "role": p.get("role"),
         "layout": p.get("layout"),
@@ -137,7 +144,8 @@ class Hub:
                 continue
             kind = str(event.get("type", ""))
             if c.user.get("chat_only"):
-                if not (kind.startswith("chat.") or kind in EXPENSES_ONLY_EVENTS):
+                own = kind == "changed" and (event.get("data") or {}).get("area") == "expense"
+                if not (own or kind.startswith("chat.") or kind in EXPENSES_ONLY_EVENTS):
                     continue
                 if c.offer(full):
                     continue
