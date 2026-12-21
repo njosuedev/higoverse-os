@@ -412,9 +412,13 @@ def change_booked_car_buyer(
     holder = a.get("buyer_customer_id") or ""
     if payload.from_customer_id is not None and payload.from_customer_id != holder:
         raise HTTPException(status_code=409, detail="This booking was changed meanwhile. Refresh and try again.")
-    if payload.customer_id == holder:
-        raise HTTPException(status_code=400, detail="This customer already has the booking.")
     customer = master_data.customer_fields(payload.customer_id, token)
+    # The same customer, whose record was changed since (renamed, say): the
+    # booking takes the details they have now.
+    same = payload.customer_id == holder
+    if same and all((a.get(k) or "").strip() == customer[f].strip() for k, f in (
+            ("buyer_name", "customer"), ("buyer_phone", "customer_phone"), ("buyer_id_no", "customer_id_no"))):
+        raise HTTPException(status_code=400, detail="This customer already has the booking.")
     if not all(customer[k].strip() for k in ("customer", "customer_phone", "customer_id_no")):
         raise HTTPException(status_code=400, detail="The new customer needs a name, a phone number and an ID number.")
 
@@ -427,7 +431,7 @@ def change_booked_car_buyer(
     ]
     for p in held:
         # Its other cars and their share of the deposits are the old buyer's.
-        if any(l.get("product_id") != product_id for l in p.lines or []):
+        if not same and any(l.get("product_id") != product_id for l in p.lines or []):
             raise HTTPException(status_code=409, detail=(
                 f"This vehicle is on proforma {p.invoice_no} with other vehicles. "
                 "Take it off that proforma first, then book it for the new customer."))

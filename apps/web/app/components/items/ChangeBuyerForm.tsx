@@ -55,6 +55,12 @@ export default function ChangeBuyerForm({ car, currency, onClose, onSaved }: {
     return () => window.removeEventListener("focus", load);
   }, []);
 
+  // Not offered: the buyer as the car has them. Their record may have been
+  // changed since (renamed, say); then they can be picked, to bring the car
+  // up to date.
+  const isHolder = (c: Customer) => c.id === a.buyer_customer_id
+    && ([[c.name, a.buyer_name], [c.phone, a.buyer_phone], [c.id_number, a.buyer_id_no]] as const).every(([x, y]) => (x ?? "").trim() === (y ?? "").trim());
+
   const picked = customers.find((c) => c.id === customerId);
   const incomplete = !!picked && ![picked.name, picked.phone, picked.id_number].every((x) => x?.trim());
   // Someone already saved with this phone or ID is picked, not added twice.
@@ -128,7 +134,7 @@ export default function ChangeBuyerForm({ car, currency, onClose, onSaved }: {
         {mode === "saved" ? (
           <div>
             <span className={labelCls}>{t("buyer.customer")} <span className="text-accent">*</span></span>
-            <CustomerPicker inline customers={customers.filter((c) => c.id !== a.buyer_customer_id)} value={customerId} onChange={setCustomerId}
+            <CustomerPicker inline customers={customers.filter((c) => !isHolder(c))} value={customerId} onChange={setCustomerId}
               placeholder={t(customers.length ? "buyer.pick_placeholder" : "buyer.none")} invalid={tried && (!picked || incomplete)} />
             {incomplete && <p className="mt-1 text-xs font-semibold text-accent">{t("buyer.incomplete")}</p>}
           </div>
@@ -146,7 +152,7 @@ export default function ChangeBuyerForm({ car, currency, onClose, onSaved }: {
             {known && (
               <p className="text-sm text-accent sm:col-span-2">
                 {t("vehicle.buyer_known")} <b>{known.name}</b>.{" "}
-                {known.id !== a.buyer_customer_id && (
+                {!isHolder(known) && (
                   <button type="button" onClick={() => { setCustomerId(known.id); setMode("saved"); }} className="font-semibold text-ink underline">{t("vehicle.buyer_use")}</button>
                 )}
               </p>

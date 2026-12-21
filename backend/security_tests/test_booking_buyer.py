@@ -36,7 +36,8 @@ def _person(cid, name, id_no="1199"):
             "customer_id_no": id_no, "customer_tin": "", "customer_company": "", "customer_country": "Rwanda"}
 
 
-PEOPLE = {"old": _person("old", "Eric"), "new": _person("new", "Aline"), "noid": _person("noid", "Paul", "")}
+PEOPLE = {"old": _person("old", "Eric"), "new": _person("new", "Aline"), "noid": _person("noid", "Paul", ""),
+          "renamed": _person("renamed", "Kivu Ltd")}
 
 
 def _save(pid, attributes, _t):
@@ -109,7 +110,6 @@ def test_refused_and_nothing_changes(client):
     _proforma(sid, [car, other])
     before = CARS[car]["attributes"]
     assert _change(client, h, car).status_code == 409                          # shares its proforma
-    assert _change(client, h, car, "old").status_code == 400                   # same person
     assert _change(client, h, car, "noid").status_code == 400                  # no ID number
     assert _change(client, h, car, from_customer_id="x").status_code == 409    # changed meanwhile
     assert _change(client, _h(sid, "retail"), car).status_code == 403
@@ -117,6 +117,21 @@ def test_refused_and_nothing_changes(client):
     assert CARS[car]["attributes"] == before
     free = _car(sale_status="")
     assert _change(client, h, free).status_code == 409
+
+
+def test_same_customer_renamed_since(client):
+    """The customer's record was renamed after the booking: the car and its
+    proforma (even one with other cars, all theirs) take the new name."""
+    sid = str(uuid.uuid4())
+    car, other = _car(buyer_customer_id="renamed"), _car(buyer_customer_id="renamed")
+    pid = _proforma(sid, [car, other])
+    CARS[car]["attributes"] = json.dumps({**json.loads(CARS[car]["attributes"]), "proforma_id": pid})
+    r = _change(client, _h(sid), car, "renamed", from_customer_id="renamed")
+    assert r.status_code == 200, r.text
+    a = json.loads(CARS[car]["attributes"])
+    assert a["buyer_name"] == "Kivu Ltd" and json.loads(a["deposits"]) == DEPOSITS
+    assert client.get(f"/proforma/{pid}", headers=_h(sid)).json()["data"]["customer"] == "Kivu Ltd"
+    assert _change(client, _h(sid), car, "renamed").status_code == 400     # up to date now
 
 
 def test_another_companys_proforma_is_untouched(client):
