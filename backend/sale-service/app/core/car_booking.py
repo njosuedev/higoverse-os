@@ -204,6 +204,26 @@ def rebook(p, old_lines: list[dict], old_customer_id: str | None, token: str) ->
     return released + booked
 
 
+def change_buyer(product: dict, customer_id: str, customer: dict, today: str, token: str) -> list[tuple[str, str | None, str]]:
+    """Hands a booked car over to another customer. The agreed price, the
+    booking date and every deposit stay on the car and now count for the new
+    buyer; the note keeps who had it before. `customer` is
+    master_data.customer_fields. Returns what changed, for `undo`."""
+    a = attrs_of(product)
+    before = f"Changed from {a.get('buyer_name') or 'another customer'} on {today}"
+    new = {
+        **a,
+        "buyer_customer_id": customer_id,
+        "buyer_name": customer["customer"],
+        "buyer_phone": customer["customer_phone"],
+        "buyer_id_no": customer["customer_id_no"],
+        "pending_note": " · ".join(x for x in (a.get("pending_note"), before) if x),
+    }
+    changes = [(product["id"], product.get("attributes"), json.dumps(new, ensure_ascii=False))]
+    _save(changes, token)
+    return changes
+
+
 def drop_deposit(p, deposit_id: str, token: str) -> None:
     """Takes a deposit removed from the proforma off its cars too."""
     changes = []

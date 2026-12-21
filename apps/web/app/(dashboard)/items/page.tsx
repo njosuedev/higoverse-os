@@ -22,6 +22,7 @@ import { EMPTY_RENTALS, loadRentals, localDay, type RentalsByCar } from "@/lib/r
 import { forSaleSignsHtml } from "@/lib/for-sale-print";
 import { printLandscape } from "@/lib/print-frame";
 import VehicleGrid from "@/app/components/items/VehicleGrid";
+import ChangeBuyerForm from "@/app/components/items/ChangeBuyerForm";
 import AssignCarsModal from "@/app/components/items/AssignCarsModal";
 import ModelGroups from "@/app/components/items/ModelGroups";
 import CatalogueShareModal from "@/app/components/items/CatalogueShareModal";
@@ -31,7 +32,7 @@ import { useCanSeeFinancials, useShowsProfit } from "@/lib/permissions";
 import {
   Package, AlertCircle, Search, Filter, Plus, Trash2, Pencil, X, ShoppingCart, Tag,
   TrendingUp, TrendingDown, RefreshCw, ChevronDown,
-  FileSpreadsheet, FileText, Upload, Download, CheckCircle, XCircle, Car, LayoutGrid, List, Hash, Layers, Share2, Printer,
+  FileSpreadsheet, FileText, Upload, Download, CheckCircle, XCircle, Car, LayoutGrid, List, Hash, Layers, Share2, Printer, UserPen,
 } from "lucide-react";
 import { ItemsSkeleton } from "@/app/components/dashboard/PageSkeletons";
 import { useKnownLayout } from "@/lib/layout-hint";
@@ -182,6 +183,7 @@ function ItemManagementPage() {
   // card for car companies) until "Show all". `autoForm` then opens that
   // car's fines or pending form once its card is on screen.
   const [focusId, setFocusId] = useState<string | null>(null);
+  const [buyerFor, setBuyerFor] = useState<Product | null>(null);
   const [autoForm, setAutoForm] = useState<{ id: string; form: "fines" | "pending" } | null>(null);
   // Car companies: rentals running today and booked ahead, by car.
   const [rentals, setRentals] = useState<RentalsByCar>(EMPTY_RENTALS);
@@ -803,6 +805,11 @@ function ItemManagementPage() {
 
         <DeepLink keys={["stock", "add", "name", "status", "open", "do", "stockin", "assign"]} onParams={handleDeepLink} />
 
+        {buyerFor && (
+          <ChangeBuyerForm car={buyerFor} currency={currency} onClose={() => setBuyerFor(null)}
+            onSaved={() => { setBuyerFor(null); void loadData(true); }} />
+        )}
+
         {/* HEADER BANNER */}
         <div
           className="hgv-surface relative rounded-2xl mb-2 overflow-hidden"
@@ -1341,6 +1348,12 @@ function ItemManagementPage() {
                               <button onClick={() => setAssign({ ids: [p.id] })} title={t("assign.title")}
                                 className="p-1 rounded text-amber-600 hover:bg-amber-50 transition">
                                 <Hash size={11} />
+                              </button>
+                            )}
+                            {p.quantity > 0 && parseAttributes(p.attributes).sale_status === "pending" && (
+                              <button onClick={() => setBuyerFor(p)} title={t("vehicle.change_buyer")} aria-label={t("vehicle.change_buyer")}
+                                className="p-1 rounded text-slate-500 hover:bg-slate-100 hover:text-slate-900 transition">
+                                <UserPen size={11} />
                               </button>
                             )}
                           </>) : needsRestock && (

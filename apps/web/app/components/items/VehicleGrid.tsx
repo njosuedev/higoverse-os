@@ -5,7 +5,7 @@ import { useCovers } from "@/lib/covers";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { CalendarClock, Car, CarFront, Clock, Download, FileDown, Pencil, ReceiptText, ShieldAlert, ShieldCheck, ShieldQuestion, ShoppingCart, UserCheck, UserX, Wallet, X } from "lucide-react";
+import { CalendarClock, Car, CarFront, Clock, Download, FileDown, Pencil, ReceiptText, ShieldAlert, ShieldCheck, ShieldQuestion, ShoppingCart, UserCheck, UserPen, UserX, Wallet, X } from "lucide-react";
 import { itemRequest } from "@/lib/product-api";
 import { saleRequest } from "@/lib/sale-api";
 import { loadCustomers, type Customer } from "@/lib/supplier-api";
@@ -21,6 +21,7 @@ import {
 } from "@/lib/business-layout";
 import { EMPTY_RENTALS, type ActiveRental, type RentalsByCar } from "@/lib/rentals-now";
 import Spinner from "@/app/components/ui/Spinner";
+import ChangeBuyerForm from "./ChangeBuyerForm";
 
 export interface Vehicle {
   id: string;
@@ -95,6 +96,7 @@ export default function VehicleGrid({ vehicles, currency, onOpenGallery, onEdit,
   const router = useRouter();
   const [pendingFor, setPendingFor] = useState<Vehicle | null>(null);
   const [depositFor, setDepositFor] = useState<Vehicle | null>(null);
+  const [buyerFor, setBuyerFor] = useState<Vehicle | null>(null);
   const [penaltyFor, setPenaltyFor] = useState<Vehicle | null>(null);
 
   // A link asked for this car's form: open it once, as soon as the car is
@@ -149,6 +151,7 @@ export default function VehicleGrid({ vehicles, currency, onOpenGallery, onEdit,
             onDeposit={() => setDepositFor(v)}
             onCompleteSale={() => completeSale(v)}
             onRelease={() => release(v)}
+            onChangeBuyer={() => setBuyerFor(v)}
             onPenalties={() => setPenaltyFor(v)}
             rental={rentals.now[v.id]}
             nextRental={rentals.next[v.id]}
@@ -159,15 +162,16 @@ export default function VehicleGrid({ vehicles, currency, onOpenGallery, onEdit,
       {depositFor && <DepositForm v={depositFor} currency={currency} onClose={() => setDepositFor(null)}
         onSaved={() => { setDepositFor(null); onChanged(); }} onRefresh={onChanged}
         onSellByHand={() => { setDepositFor(null); onChanged(); router.push(`/sales?new=1&product=${depositFor.id}`); }} />}
+      {buyerFor && <ChangeBuyerForm car={buyerFor} currency={currency} onClose={() => setBuyerFor(null)} onSaved={() => { setBuyerFor(null); onChanged(); }} />}
       {penaltyFor && <PenaltyForm v={penaltyFor} onClose={() => setPenaltyFor(null)} onSaved={() => { setPenaltyFor(null); onChanged(); }} />}
     </>
   );
 }
 
-function VehicleCard({ v, cover, currency, onGallery, onEdit, onPending, onDeposit, onCompleteSale, onRelease, onPenalties, rental, nextRental }: {
+function VehicleCard({ v, cover, currency, onGallery, onEdit, onPending, onDeposit, onCompleteSale, onRelease, onChangeBuyer, onPenalties, rental, nextRental }: {
   v: Vehicle; cover?: string; currency: string;
   onGallery: () => void; onEdit: () => void; onPending: () => void; onDeposit: () => void;
-  onCompleteSale: () => void; onRelease: () => void; onPenalties: () => void;
+  onCompleteSale: () => void; onRelease: () => void; onChangeBuyer: () => void; onPenalties: () => void;
   /** The rental running today (the car is Rented), and the next one booked. */
   rental?: ActiveRental; nextRental?: ActiveRental;
 }) {
@@ -293,6 +297,9 @@ function VehicleCard({ v, cover, currency, onGallery, onEdit, onPending, onDepos
         )}
         {status === "available" && (
           <IconBtn onClick={onPending} label={t("vehicle.mark_pending")} className="hover:text-warning"><UserCheck size={15} /></IconBtn>
+        )}
+        {pending && (
+          <IconBtn onClick={onChangeBuyer} label={t("vehicle.change_buyer")} className="hover:text-ink"><UserPen size={15} /></IconBtn>
         )}
         {pending && (
           <IconBtn onClick={onRelease} label={t("vehicle.release")} className="hover:text-ink"><UserX size={15} /></IconBtn>

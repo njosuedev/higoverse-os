@@ -96,6 +96,13 @@ class ProformaCreate(BaseModel):
     status: EditableStatus = "draft"
 
 
+class BuyerChange(BaseModel):
+    """The saved customer a booked car goes to. `from_customer_id`: who had it
+    on the screen, so a change made meanwhile by someone else isn't undone."""
+    customer_id: str
+    from_customer_id: str | None = None
+
+
 class ProformaUpdate(BaseModel):
     invoice_no: str | None = None
     date: str | None = None

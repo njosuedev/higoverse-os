@@ -32,6 +32,7 @@ import { formatPublicAddress } from "@/lib/product-meta";
 import Pagination from "@/app/components/ui/Pagination";
 import ProductPicker, { type PickerProduct } from "@/app/components/ui/ProductPicker";
 import { depositSummary, parseAttributes, parseDeposits } from "@/lib/business-layout";
+import ChangeBuyerForm from "@/app/components/items/ChangeBuyerForm";
 import { printVehiclePartialInvoice } from "@/lib/vehicle-proforma";
 import { useAuth } from "@/lib/auth-context";
 import RefundDialog from "@/app/components/sales/RefundDialog";
@@ -44,7 +45,7 @@ import { pdfDate, pdfInLanguage, pt } from "@/lib/pdf-i18n";
 import {
   ShoppingBag, Filter, Plus, Trash2, Pencil, X, ReceiptText, Printer, Wallet, AlertCircle, CheckCircle2, Phone, ChevronDown, Download, Upload, FileSpreadsheet, FileText, RefreshCw, Search, Info,
   Landmark, Undo2, 
-  Lock, CarFront } from "lucide-react";
+  Lock, CarFront, UserPen } from "lucide-react";
 import { SalesSkeleton } from "@/app/components/dashboard/PageSkeletons";
 import { useKnownLayout } from "@/lib/layout-hint";
 import { askConfirm, notify } from "@/lib/dialogs";
@@ -155,6 +156,7 @@ function SaleManagementPage() {
   const [sales, setSales] = useState<Sale[]>([]);
   const [salesTotal, setSalesTotal] = useState(0);
   const [refundsTotal, setRefundsTotal] = useState(0); // how many of those are refunds
+  const [buyerFor, setBuyerFor] = useState<BookedCar | null>(null);
   const [bookedCars, setBookedCars] = useState<BookedCar[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
   const [customers, setCustomers] = useState<Partner[]>([]);
@@ -862,6 +864,10 @@ function SaleManagementPage() {
     <div className="min-h-screen">
       <div className="max-w-7xl mx-auto px-3 sm:px-5 py-3 sm:py-4 compact:max-w-[1480px] compact:py-2">
 
+        {buyerFor && (
+          <ChangeBuyerForm car={buyerFor} currency={currency} onClose={() => setBuyerFor(null)}
+            onSaved={() => { setBuyerFor(null); void loadData(true); }} />
+        )}
         <DeepLink keys={["new", "product", "tab", "pay", "debt", "proforma"]} onParams={handleDeepLink} />
 
         <div role="tablist" className="flex gap-1 mb-2 bg-white border border-slate-200 rounded-xl p-1 w-full sm:w-fit">
@@ -1105,11 +1111,17 @@ function SaleManagementPage() {
                     {!b.deposits.length && !b.a.pending_note && <span className="text-slate-200">-</span>}
                   </td>
                   <td className="px-3 py-2">
+                    <div className="flex items-center gap-1.5">
                     <button onClick={() => void printVehiclePartialInvoice(b.car, b.a, t).catch(() => notify(t("common.error")))}
                       title={t("common.print")} aria-label={t("common.print")}
                       className="p-1.5 compact:p-1 rounded-lg bg-slate-50 hover:bg-slate-100 text-slate-500 transition">
                       <Printer size={14} />
                     </button>
+                    <button onClick={() => setBuyerFor(b.car)} title={t("vehicle.change_buyer")} aria-label={t("vehicle.change_buyer")}
+                      className="p-1.5 compact:p-1 rounded-lg text-slate-500 hover:bg-slate-100 transition">
+                      <UserPen size={14} />
+                    </button>
+                    </div>
                   </td>
                 </tr>
               ))}

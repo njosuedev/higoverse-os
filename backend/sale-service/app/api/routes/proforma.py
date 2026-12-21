@@ -12,7 +12,7 @@ from app.models.proforma import Proforma
 from app.models.sale import Sale
 import uuid
 
-from app.schemas.proforma import ProformaCreate, ProformaUpdate, ProformaSell, DepositIn
+from app.schemas.proforma import BuyerChange, ProformaCreate, ProformaUpdate, ProformaSell, DepositIn
 from app.core.security import get_current_user
 from app.core.product_client import get_product, update_product_stock
 from app.core.events import emit
@@ -388,6 +388,62 @@ def update_proforma(
         raise
     db.refresh(proforma)
     return {"success": True, "message": "Proforma updated", "data": _fmt(proforma)}
+
+
+@router.post("/booked-cars/{product_id}/buyer")
+def change_booked_car_buyer(
+    product_id: str,
+    payload: BuyerChange,
+    db: Session = Depends(get_db),
+    user: dict = Depends(get_current_user),
+    authorization: str = Header(None),
+):
+    """Gives a booked car to another saved customer: the car and the pending
+    proforma it was booked with change together, deposits included."""
+    if not user["shop_id"] or not _is_car(user):
+        raise HTTPException(status_code=403, detail="Only car companies book vehicles.")
+    token = _token(authorization)
+    product = get_product(product_id, token)
+    if not product:
+        raise HTTPException(status_code=404, detail="Vehicle not found")
+    a = car_booking.attrs_of(product)
+    if (product.get("quantity") or 0) <= 0 or a.get("sale_status") != "pending":
+        raise HTTPException(status_code=409, detail="This vehicle is not booked any more.")
+    holder = a.get("buyer_customer_id") or ""
+    if payload.from_customer_id is not None and payload.from_customer_id != holder:
+        raise HTTPException(status_code=409, detail="This booking was changed meanwhile. Refresh and try again.")
+    if payload.customer_id == holder:
+        raise HTTPException(status_code=400, detail="This customer already has the booking.")
+    customer = master_data.customer_fields(payload.customer_id, token)
+    if not all(customer[k].strip() for k in ("customer", "customer_phone", "customer_id_no")):
+        raise HTTPException(status_code=400, detail="The new customer needs a name, a phone number and an ID number.")
+
+    # The pending proformas of the buyer so far that hold this car.
+    held = [
+        p for p in db.query(Proforma).filter(
+            Proforma.shop_id == user["shop_id"], Proforma.status.in_(_APPROVED)).with_for_update().all()
+        if any(l.get("product_id") == product_id for l in p.lines or [])
+        and (p.id == a.get("proforma_id") or (holder and p.customer_id == holder))
+    ]
+    for p in held:
+        # Its other cars and their share of the deposits are the old buyer's.
+        if any(l.get("product_id") != product_id for l in p.lines or []):
+            raise HTTPException(status_code=409, detail=(
+                f"This vehicle is on proforma {p.invoice_no} with other vehicles. "
+                "Take it off that proforma first, then book it for the new customer."))
+        p.customer_id = payload.customer_id
+        for k, v in customer.items():
+            setattr(p, k, v)
+
+    changed = car_booking.change_buyer(product, payload.customer_id, customer, date.today().isoformat(), token)
+    try:
+        db.commit()
+    except Exception:
+        db.rollback()
+        car_booking.undo(changed, token)
+        raise
+    return {"success": True, "message": "Buyer changed", "data": {
+        "attributes": changed[0][2], "proformas": [p.invoice_no for p in held]}}
 
 
 @router.post("/{proforma_id}/deposits")
