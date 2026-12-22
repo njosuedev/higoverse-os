@@ -920,9 +920,10 @@ def test_changes_are_recorded_by_the_server(client):
 
 # ── Higoverse's own staff: tax clients and a read-only list of users ─────────
 
-def _hv_staff(client, h, edit=True):
+def _hv_staff(client, h, edit=True, tax=False):
     email = f"hv-{uuid.uuid4().hex[:8]}@sectest.example.com"
-    r = client.post("/api/v1/admin/staff", headers=h, json={"name": " Test  Staff ", "email": email, "password": PASSWORD, "can_edit_clients": edit})
+    r = client.post("/api/v1/admin/staff", headers=h, json={"name": " Test  Staff ", "email": email, "password": PASSWORD,
+                                                            "can_edit_clients": edit, "can_record_tax_payments": tax})
     assert r.status_code == 201, r.text[:200]
     d = r.json()["data"]
     assert d["role"] == "hv_staff" and d["shop_id"] is None and d["name"] == "Test Staff"
@@ -972,11 +973,12 @@ def test_staff_reach_nothing_else_in_the_panel(client):
     allowed = {("GET", "/api/v1/admin/users"), ("GET", "/api/v1/admin/tax-clients"),
                ("POST", "/api/v1/admin/tax-clients"), ("PATCH", "/api/v1/admin/tax-clients/{client_id}"),
                ("GET", "/api/v1/admin/tax-done"), ("PUT", "/api/v1/admin/tax-clients/{client_id}/done"),
-               ("POST", "/api/v1/admin/tax-payments"), ("GET", "/api/v1/admin/tax-payments/recent")}
-    from app.api.v1 import admin, hv_expenses, tax_clients, tax_contracts, tax_done, tax_income, tax_stamps
+               ("POST", "/api/v1/admin/tax-payments"), ("GET", "/api/v1/admin/tax-payments/recent"),
+               ("GET", "/api/v1/admin/hv-incomes"), ("POST", "/api/v1/admin/hv-incomes")}
+    from app.api.v1 import admin, hv_expenses, hv_incomes, tax_clients, tax_contracts, tax_done, tax_income, tax_stamps
     from app.api.v1.admin import require_admin
     checked = 0
-    for mod in (admin, hv_expenses, tax_clients, tax_contracts, tax_done, tax_income, tax_stamps):
+    for mod in (admin, hv_expenses, hv_incomes, tax_clients, tax_contracts, tax_done, tax_income, tax_stamps):
         for r in mod.router.routes:
             for m in r.methods - {"HEAD", "OPTIONS"}:
                 if (m, "/api/v1/admin" + r.path) in allowed:
@@ -990,8 +992,8 @@ def test_staff_reach_nothing_else_in_the_panel(client):
 
 def test_staff_record_income_without_seeing_fees(client):
     h = _admin_h(client)
-    s = auth(_tokens(client, _hv_staff(client, h, edit=False)[1])[0])
-    other = auth(_tokens(client, _hv_staff(client, h, edit=False)[1])[0])
+    s = auth(_tokens(client, _hv_staff(client, h, edit=False, tax=True)[1])[0])
+    other = auth(_tokens(client, _hv_staff(client, h, edit=False, tax=True)[1])[0])
     c = client.post("/api/v1/admin/tax-clients", headers=h, json={"name": "Paying client", "monthly_fee": 30000}).json()["data"]
     r = client.post("/api/v1/admin/tax-contracts", headers=h, json={
         "client_id": c["id"], "client_name": "Paying client", "contract_date": "2026-01-01", "start_date": "2026-01-01", "monthly_fee": 30000})
@@ -1019,6 +1021,53 @@ def test_staff_record_income_without_seeing_fees(client):
     assert client.delete(f"/api/v1/admin/tax-payments/{pid}", headers=s).status_code == 403
     for path in (f"tax-payments?client_id={c['id']}", f"tax-payments/balance?client_id={c['id']}&period=2026-02"):
         assert client.get(f"/api/v1/admin/{path}", headers=s).status_code == 403
+
+
+def test_tax_payments_only_for_staff_the_admin_allowed(client):
+    h = _admin_h(client)
+    uid, email = _hv_staff(client, h)
+    s = auth(_tokens(client, email)[0])
+    c = client.post("/api/v1/admin/tax-clients", headers=h, json={"name": "Allowed client", "monthly_fee": 10000}).json()["data"]
+    client.post("/api/v1/admin/tax-contracts", headers=h, json={
+        "client_id": c["id"], "client_name": "Allowed client", "contract_date": "2026-01-01", "start_date": "2026-01-01", "monthly_fee": 10000})
+    pay = {"client_id": c["id"], "period": "2026-03", "paid_on": "2026-03-20", "amount": 1000}
+    assert client.post("/api/v1/admin/tax-payments", headers=s, json=pay).status_code == 403
+    assert client.get("/api/v1/admin/tax-payments/recent", headers=s).status_code == 403
+    r = client.patch(f"/api/v1/admin/users/{uid}", headers=h, json={"can_record_tax_payments": True})
+    assert r.status_code == 200 and "income.tax" in r.json()["data"]["permissions"]
+    assert "clients.edit" in r.json()["data"]["permissions"]   # the other permission stays
+    assert client.post("/api/v1/admin/tax-payments", headers=s, json=pay).status_code == 201
+    r = client.patch(f"/api/v1/admin/users/{uid}", headers=h, json={"can_record_tax_payments": False})
+    assert r.json()["data"]["permissions"] == ["clients.edit"]
+    assert client.post("/api/v1/admin/tax-payments", headers=s, json=pay).status_code == 403
+
+
+def test_every_staff_member_records_daily_income(client):
+    h = _admin_h(client)
+    s = auth(_tokens(client, _hv_staff(client, h, edit=False)[1])[0])
+    other = auth(_tokens(client, _hv_staff(client, h, edit=False)[1])[0])
+    url = "/api/v1/admin/hv-incomes"
+    r = client.post(url, headers=s, json={"received_on": "2026-04-03", "description": " Website  setup ", "payer": "Shop X",
+                                          "amount": 45000, "method": "cash"})
+    assert r.status_code == 201, r.text[:200]
+    x = r.json()["data"]
+    assert x["description"] == "Website setup" and x["period"] == "2026-04" and x["created_by_name"] == "Test Staff"
+    for bad in ({"description": "", "amount": 1}, {"description": "X", "amount": 0}, {"description": "X", "amount": 1, "received_on": "2099-01-01"}):
+        assert client.post(url, headers=s, json={"received_on": "2026-04-03", **bad}).status_code == 422, bad
+    assert [i["id"] for i in client.get(f"{url}?month=2026-04", headers=s).json()["data"]] == [x["id"]]
+    assert client.get(f"{url}?month=2026-04", headers=other).json()["data"] == []
+    assert x["id"] in [i["id"] for i in client.get(f"{url}?month=2026-04", headers=h).json()["data"]]
+    # It counts as income in the admin's monthly summary.
+    before = client.get("/api/v1/admin/hv-expenses/summary?period=2026-04", headers=h).json()["data"]["income"]
+    assert before >= 45000
+    # Only the admin corrects or deletes.
+    body = {"received_on": "2026-04-03", "description": "Website setup", "amount": 50000}
+    assert client.patch(f"{url}/{x['id']}", headers=s, json=body).status_code == 403
+    assert client.delete(f"{url}/{x['id']}", headers=s).status_code == 403
+    assert client.patch(f"{url}/{x['id']}", headers=h, json=body).json()["data"]["amount"] == 50000
+    assert client.get("/api/v1/admin/hv-expenses/summary?period=2026-04", headers=h).json()["data"]["income"] == before + 5000
+    assert client.delete(f"{url}/{x['id']}", headers=h).status_code == 200
+    assert client.get(f"{url}?month=2026-04", headers=s).json()["data"] == []
 
 
 def test_staff_turned_off_or_deleted_lose_access(client):

@@ -21,6 +21,7 @@ from app.api.v1 import tax_income
 from app.api.v1 import tax_done
 from app.api.v1 import tax_stamps
 from app.api.v1 import hv_expenses
+from app.api.v1 import hv_incomes
 from app.api.v1 import hv_profile
 from app.api.v1 import mfa as mfa_routes
 from app.models.admin_mfa import AdminMfa
@@ -30,6 +31,7 @@ from app.models.tax_client import TaxClient
 from app.models.tax_contract import TaxContract
 from app.models.tax_payment import TaxPayment
 from app.models.hv_expense import HvEmployee, HvExpense
+from app.models.hv_income import HvIncome
 from app.models.platform_asset import PlatformAsset
 from app.models.hv_profile import HvProfile
 from app.models.tax_done import TaxDone
@@ -150,6 +152,12 @@ app.include_router(
 )
 
 app.include_router(
+    hv_incomes.router,
+    prefix="/api/v1/admin",
+    tags=["Admin"]
+)
+
+app.include_router(
     tax_done.router,
     prefix="/api/v1/admin",
     tags=["Admin"]
@@ -210,6 +218,7 @@ def on_startup():
                 PlatformAsset.__table__.create(bind=engine, checkfirst=True)  # new table, nothing existing changes
                 HvEmployee.__table__.create(bind=engine, checkfirst=True)  # new table, nothing existing changes
                 HvExpense.__table__.create(bind=engine, checkfirst=True)  # new table, nothing existing changes
+                HvIncome.__table__.create(bind=engine, checkfirst=True)  # new table, nothing existing changes
                 HvProfile.__table__.create(bind=engine, checkfirst=True)  # new table, nothing existing changes
                 TaxDone.__table__.create(bind=engine, checkfirst=True)  # new table, nothing existing changes
                 with engine.connect() as conn:

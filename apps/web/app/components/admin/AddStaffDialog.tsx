@@ -14,6 +14,7 @@ export default function AddStaffDialog({ t, onClose, onAdded }: {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [canEdit, setCanEdit] = useState(false);
+  const [canTax, setCanTax] = useState(false);
   const [show, setShow] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -28,10 +29,10 @@ export default function AddStaffDialog({ t, onClose, onAdded }: {
     if (password.length < 8) return setError(t("admin.err_password_min"));
     setBusy(true); setError("");
     try {
-      const u = await createHvStaff({ name: name.trim(), email: email.trim(), password, can_edit_clients: canEdit });
+      const u = await createHvStaff({ name: name.trim(), email: email.trim(), password, can_edit_clients: canEdit, can_record_tax_payments: canTax });
       onAdded(u);
       setAdded(t("admin.staff_added").replace("{name}", () => u.name || u.email));
-      setName(""); setEmail(""); setPassword(""); setShow(false); setCanEdit(false);
+      setName(""); setEmail(""); setPassword(""); setShow(false); setCanEdit(false); setCanTax(false);
       nameRef.current?.focus();
     } catch (err) {
       setError(err instanceof Error ? err.message : t("admin.err_generic"));
@@ -76,6 +77,13 @@ export default function AddStaffDialog({ t, onClose, onAdded }: {
             <span>
               <span className="block text-sm font-medium text-slate-800">{t("perm.edit_clients")}</span>
               <span className="block text-xs text-slate-500">{t("perm.edit_clients_hint")}</span>
+            </span>
+          </label>
+          <label className="flex cursor-pointer items-start gap-2.5 rounded-lg border border-slate-200 px-3 py-2.5">
+            <input type="checkbox" checked={canTax} onChange={(e) => setCanTax(e.target.checked)} className="mt-0.5 h-4 w-4 shrink-0 accent-[#0a66c2]" />
+            <span>
+              <span className="block text-sm font-medium text-slate-800">{t("perm.tax_payments")}</span>
+              <span className="block text-xs text-slate-500">{t("perm.tax_payments_hint")}</span>
             </span>
           </label>
         </div>

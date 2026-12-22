@@ -9,7 +9,7 @@ from sqlalchemy import case, func, text
 from sqlalchemy.orm import Session
 
 from app.core.auth_bearer import get_current_user
-from app.core.permissions import EDIT_CLIENTS, HV_STAFF, PLATFORM_ROLES, default_permissions
+from app.core.permissions import EDIT_CLIENTS, HV_STAFF, TAX_PAYMENTS, PLATFORM_ROLES, default_permissions
 from app.core.security import hash_password
 from app.services.auth_service import revoke_all_sessions
 from app.services import admin_insights
@@ -56,6 +56,13 @@ def require_client_editor(me: User = Depends(require_platform)):
     """The admin, or an employee the admin allowed to change tax clients."""
     if me.role != "admin" and EDIT_CLIENTS not in (me.permissions or []):
         raise HTTPException(status_code=403, detail="You are not allowed to edit tax clients. Ask the admin.")
+    return me
+
+
+def require_tax_recorder(me: User = Depends(require_platform)):
+    """The admin, or an employee the admin allowed to record tax clients' payments."""
+    if me.role != "admin" and TAX_PAYMENTS not in (me.permissions or []):
+        raise HTTPException(status_code=403, detail="You are not allowed to record tax clients' payments. Ask the admin.")
     return me
 
 
@@ -525,7 +532,8 @@ def admin_create_staff(
         raise HTTPException(status_code=400, detail="An account with this email already exists")
     user = User(
         name=name, email=payload.email, password_hash=hash_password(payload.password),
-        shop_id=None, role=HV_STAFF, permissions=[EDIT_CLIENTS] if payload.can_edit_clients else [], is_active=True,
+        shop_id=None, role=HV_STAFF, permissions=([EDIT_CLIENTS] if payload.can_edit_clients else []) + ([TAX_PAYMENTS] if payload.can_record_tax_payments else []),
+        is_active=True,
     )
     db.add(user)
     db.flush()
@@ -541,6 +549,8 @@ class AdminUserPatch(BaseModel):
     name: Optional[str] = Field(None, max_length=255)
     # Higoverse's employees only: may they change tax clients?
     can_edit_clients: Optional[bool] = None
+    # … and record what tax clients paid?
+    can_record_tax_payments: Optional[bool] = None
 
 
 # ── Update a user's name or email ─────────────────────────
@@ -556,8 +566,10 @@ def admin_patch_user(
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
     changes = payload.model_dump(exclude_unset=True)
-    can_edit = changes.pop("can_edit_clients", None)
-    if can_edit is not None and user.role != HV_STAFF:
+    grants = {"can_edit_clients": EDIT_CLIENTS, "can_record_tax_payments": TAX_PAYMENTS}
+    wanted = {k: changes.pop(k) for k in grants if k in changes and changes[k] is not None}
+    changes = {k: v for k, v in changes.items() if k not in grants}
+    if wanted and user.role != HV_STAFF:
         raise HTTPException(status_code=422, detail="Only Higoverse's employees have this permission")
     if changes.get("email") and changes["email"].lower() != (user.email or "").lower():
         taken = db.query(User).filter(func.lower(User.email) == changes["email"].lower(), User.id != user.id).first()
@@ -569,10 +581,12 @@ def admin_patch_user(
     for field, value in changes.items():
         setattr(user, field, value)
     changed = {k: {"from": before[k], "to": v} for k, v in changes.items() if before[k] != v}
-    could = EDIT_CLIENTS in (user.permissions or [])
-    if can_edit is not None and can_edit != could:
-        user.permissions = [p for p in user.permissions or [] if p != EDIT_CLIENTS] + ([EDIT_CLIENTS] if can_edit else [])
-        changed["can_edit_clients"] = {"from": could, "to": can_edit}
+    for key, value in wanted.items():
+        perm = grants[key]
+        could = perm in (user.permissions or [])
+        if value != could:
+            user.permissions = [p for p in user.permissions or [] if p != perm] + ([perm] if value else [])
+            changed[key] = {"from": could, "to": value}
     if changed:
         _audit(db, admin, "user.edit", "user", user.id, user.email, **changed)
     db.commit()

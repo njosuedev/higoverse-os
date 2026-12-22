@@ -207,8 +207,14 @@ export function canEditClients(u: Pick<AdminUser, "role" | "permissions"> | unde
   return u?.role === "admin" || (u?.role === "hv_staff" && !!u.permissions?.includes("clients.edit"));
 }
 
+/** Whether this Higoverse person may record what tax clients paid: the admin,
+ *  or an employee the admin allowed (TAX_PAYMENTS in core/permissions.py). */
+export function canRecordTaxPayments(u: Pick<AdminUser, "role" | "permissions"> | undefined): boolean {
+  return u?.role === "admin" || (u?.role === "hv_staff" && !!u.permissions?.includes("income.tax"));
+}
+
 /** Adds one of Higoverse's own employees (role hv_staff, no company). */
-export async function createHvStaff(payload: { name: string; email: string; password: string; can_edit_clients?: boolean }): Promise<AdminUser> {
+export async function createHvStaff(payload: { name: string; email: string; password: string; can_edit_clients?: boolean; can_record_tax_payments?: boolean }): Promise<AdminUser> {
   const res = await adminRequest("/api/v1/admin/staff", { method: "POST", body: JSON.stringify(payload) });
   return res?.data;
 }
@@ -239,7 +245,7 @@ export async function deleteUser(userId: string): Promise<void> {
 }
 
 /** A user's name or email (nothing else). */
-export async function updateUser(userId: string, payload: { name?: string | null; email?: string; can_edit_clients?: boolean }): Promise<AdminUser> {
+export async function updateUser(userId: string, payload: { name?: string | null; email?: string; can_edit_clients?: boolean; can_record_tax_payments?: boolean }): Promise<AdminUser> {
   const res = await adminRequest(`/api/v1/admin/users/${userId}`, {
     method: "PATCH",
     body: JSON.stringify(payload),
@@ -549,6 +555,30 @@ export async function getTaxPayments(clientId: string): Promise<TaxPayment[]> {
 }
 
 export type RecentTaxPayment = TaxPayment & { client_name: string | null };
+
+// ── Higoverse's daily income other than tax clients' fees ─────────────────
+
+export interface HvIncome {
+  id: string; received_on: string; period: string; description: string; payer: string | null; amount: number;
+  method: "cash" | "mtn" | "bank" | null; reference: string | null; notes: string | null;
+  created_by: string | null; created_by_name: string | null; created_at: string | null;
+}
+export type HvIncomeInput = Pick<HvIncome, "received_on" | "description" | "payer" | "amount" | "method" | "reference" | "notes">;
+
+/** A month's daily income (a staff member: only what they recorded). */
+export async function getHvIncomes(month: string): Promise<HvIncome[]> {
+  const res = await adminRequest(`/api/v1/admin/hv-incomes?month=${month}`);
+  return res?.data ?? [];
+}
+
+export async function recordHvIncome(p: HvIncomeInput): Promise<HvIncome> {
+  return (await adminRequest("/api/v1/admin/hv-incomes", { method: "POST", body: JSON.stringify(p) })).data;
+}
+
+/** Admin only. */
+export async function deleteHvIncome(id: string): Promise<void> {
+  await adminRequest(`/api/v1/admin/hv-incomes/${id}`, { method: "DELETE" });
+}
 
 /** The latest payments with client names (a staff member: only the ones they recorded). */
 export async function getRecentTaxPayments(limit = 100): Promise<RecentTaxPayment[]> {

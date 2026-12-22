@@ -19,6 +19,7 @@ const ICONS: Record<string, typeof History> = {
   "payment.create": Plus, "payment.edit": Pencil, "payment.delete": Trash2,
   "employee.create": Plus, "employee.edit": Pencil, "employee.delete": Trash2,
   "expense.create": Plus, "expense.edit": Pencil, "expense.delete": Trash2,
+  "income.create": Plus, "income.edit": Pencil, "income.delete": Trash2,
   "stamp.company": Plus, "stamp.company_remove": Trash2, "stamp.client": Plus, "stamp.client_remove": Trash2,
 };
 
@@ -33,8 +34,11 @@ export function actionLabel(e: AuditEntry, t: (k: string) => string): string {
     s += `: ${t(`role.${d.from}`)} → ${t(`role.${d.to}`)}`;
   } else if ((e.action === "shop.edit" || e.action === "client.edit") && Array.isArray(d.fields)) {
     s += ` (${(d.fields as string[]).map((f) => t(`audit.field_${f}`).startsWith("audit.") ? f : t(`audit.field_${f}`)).join(", ")})`;
-  } else if (e.action === "user.edit" && d.can_edit_clients) {
-    s += ` (${t((d.can_edit_clients as { to?: boolean }).to ? "perm.edit_clients" : "perm.edit_clients_off")})`;
+  } else if (e.action === "user.edit" && (d.can_edit_clients || d.can_record_tax_payments)) {
+    const perms: string[] = [];
+    if (d.can_edit_clients) perms.push(t((d.can_edit_clients as { to?: boolean }).to ? "perm.edit_clients" : "perm.edit_clients_off"));
+    if (d.can_record_tax_payments) perms.push(t((d.can_record_tax_payments as { to?: boolean }).to ? "perm.tax_payments" : "perm.tax_payments_off"));
+    s += ` (${perms.join(", ")})`;
   } else if (e.action === "user.create" && typeof d.role === "string") {
     s += ` · ${t(`role.${d.role}`)}${typeof d.shop === "string" ? ` · ${d.shop}` : ""}`;
   }

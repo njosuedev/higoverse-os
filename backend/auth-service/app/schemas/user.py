@@ -17,3 +17,4 @@ class AdminCreateStaffRequest(BaseModel):
     email:    EmailStr
     password: str = Field(..., min_length=8, max_length=128)
     can_edit_clients: bool = False
+    can_record_tax_payments: bool = False

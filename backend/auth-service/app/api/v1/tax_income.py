@@ -9,7 +9,7 @@ GET    /tax-payments?client_id=              a client's payments, newest first
 GET    /tax-payments/balance?client_id=&period=   expected, paid and left for a month
 GET    /tax-payments/recent                   the latest payments with client names
                                              (staff: only the ones they recorded)
-POST   /tax-payments                          also Higoverse's staff (Income page)
+POST   /tax-payments                          also staff the admin allowed (Income page)
 PATCH  /tax-payments/{id}                     correct a payment
 DELETE /tax-payments/{id}
 
@@ -30,7 +30,7 @@ from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
-from app.api.v1.admin import _audit, require_admin, require_platform
+from app.api.v1.admin import _audit, require_admin, require_tax_recorder
 from app.db.deps import get_db
 from app.models.tax_client import TaxClient
 from app.models.tax_contract import TaxContract
@@ -203,7 +203,7 @@ def _check_room(db: Session, client_id, period: str, amount: float, without=None
 
 
 @router.get("/tax-payments/recent")
-def recent_payments(limit: int = 100, db: Session = Depends(get_db), me: User = Depends(require_platform)):
+def recent_payments(limit: int = 100, db: Session = Depends(get_db), me: User = Depends(require_tax_recorder)):
     """The latest payments, newest recorded first, with the client's name; a
     staff member sees only the ones they recorded themselves."""
     q = db.query(TaxPayment, TaxClient.name).outerjoin(TaxClient, TaxClient.id == TaxPayment.client_id)
@@ -214,7 +214,7 @@ def recent_payments(limit: int = 100, db: Session = Depends(get_db), me: User = 
 
 
 @router.post("/tax-payments", status_code=201)
-def record_payment(body: PaymentIn, db: Session = Depends(get_db), admin: User = Depends(require_platform)):
+def record_payment(body: PaymentIn, db: Session = Depends(get_db), admin: User = Depends(require_tax_recorder)):
     try:
         cid = _uuid.UUID(body.client_id)
     except ValueError:

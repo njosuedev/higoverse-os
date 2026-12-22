@@ -33,6 +33,7 @@ from app.api.v1.tax_income import _month_end, _period, _shift
 from app.core.company import clean_phone
 from app.db.deps import get_db
 from app.models.hv_expense import HvEmployee, HvExpense
+from app.models.hv_income import HvIncome
 from app.models.tax_payment import TaxPayment
 from app.models.user import User
 
@@ -280,6 +281,10 @@ def summary(period: Optional[str] = None, months: int = 6, db: Session = Depends
         spent[(per, cat)] = float(amt)
     income = {per: float(amt) for per, amt in db.query(TaxPayment.period, func.sum(TaxPayment.amount))
               .filter(TaxPayment.period >= first, TaxPayment.period <= period).group_by(TaxPayment.period)}
+    # Higoverse's other income (recorded day by day) counts in its month too.
+    for per, amt in db.query(HvIncome.period, func.sum(HvIncome.amount)) \
+            .filter(HvIncome.period >= first, HvIncome.period <= period).group_by(HvIncome.period):
+        income[per] = income.get(per, 0.0) + float(amt)
 
     history = []
     for i in range(months):

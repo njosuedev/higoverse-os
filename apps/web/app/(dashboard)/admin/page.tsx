@@ -10,7 +10,7 @@ import { toAdminTab } from "@/lib/admin-nav";
 import { isPlatformRole } from "@/lib/auth";
 import {
   getAdminStats, getAdminShops, getAdminUsers, getAdminInsights, getTaxClients,
-  type TaxDates, canEditClients, toggleShop, deleteShop, updateShop, verifyShopEmail, toggleUser, updateUserRole, setUserPassword, deleteUser, createShop, createShopUser,
+  type TaxDates, canEditClients, canRecordTaxPayments, toggleShop, deleteShop, updateShop, verifyShopEmail, toggleUser, updateUserRole, setUserPassword, deleteUser, createShop, createShopUser,
   STAFF_ROLES, type AdminStats, type AdminShop, type AdminUser, type CreateShopPayload, type CreateShopUserPayload, type StaffRole,
   type AdminInsights, type CompanyHealth, COMPANY_HEALTH,
 } from "@/lib/admin-api";
@@ -28,7 +28,7 @@ import {
   UserX,
   Pencil, X, Download,
   Plus, Lock, User as UserIcon, UserPlus,
-  Users, Activity, TrendingUp, Car, Hash, Landmark,
+  Users, Activity, TrendingUp, Car, Hash, Landmark, Wallet,
 } from "lucide-react";
 import StaffProfileDialog from "@/app/components/admin/StaffProfileDialog";
 import AddStaffDialog from "@/app/components/admin/AddStaffDialog";
@@ -1086,6 +1086,7 @@ function AdminPanel() {
                               Higoverse{u.job_title ? ` · ${u.job_title}` : ""}
                               {u.phone && <a href={`tel:${u.phone}`} className="tabular-nums text-gray-500 hover:text-[#0a66c2]">{prettyPhone(u.phone)}</a>}
                               {isAdmin && u.role !== "admin" && canEditClients(u) && <span className="flex items-center gap-1 text-gray-500"><Pencil size={10} /> {t("perm.edit_clients")}</span>}
+                              {isAdmin && u.role !== "admin" && canRecordTaxPayments(u) && <span className="flex items-center gap-1 text-gray-500"><Wallet size={10} /> {t("perm.tax_payments")}</span>}
                             </span>
                           : u.shop_name
                           ? <button onClick={() => u.shop_id && setDetailId(u.shop_id)} className="block truncate hover:text-[#0a66c2] hover:underline text-left max-w-full sm:max-w-[18rem] max-sm:ml-auto">{u.shop_name}</button>
@@ -1177,7 +1178,7 @@ function AdminPanel() {
         )}
 
         {/* ══ INCOME: record what a tax client paid (staff never see fees) ═══ */}
-        {tab === "income" && <StaffIncome t={t} isAdmin={isAdmin} />}
+        {tab === "income" && <StaffIncome t={t} isAdmin={isAdmin} canTax={isAdmin || canRecordTaxPayments(users.find((u) => u.id === user.id))} />}
 
         {/* ══ EXPENSES: Higoverse's own salaries and costs, month by month ═══ */}
         {tab === "expenses" && <HigoverseExpenses t={t} />}
