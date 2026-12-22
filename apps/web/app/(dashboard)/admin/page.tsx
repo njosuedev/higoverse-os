@@ -43,6 +43,7 @@ import AuditLog from "@/app/components/admin/AuditLog";
 import SystemLogs from "@/app/components/admin/SystemLogs";
 import TaxClients from "@/app/components/admin/TaxClients";
 import HigoverseExpenses from "@/app/components/admin/HigoverseExpenses";
+import StaffExpenses from "@/app/components/admin/StaffExpenses";
 import StaffIncome from "@/app/components/admin/StaffIncome";
 import EditUserDialog from "@/app/components/admin/EditUserDialog";
 import { HealthBadge, ago } from "@/app/components/admin/insight-ui";
@@ -1180,8 +1181,9 @@ function AdminPanel() {
         {/* ══ INCOME: record what a tax client paid (staff never see fees) ═══ */}
         {tab === "income" && <StaffIncome t={t} isAdmin={isAdmin} canTax={isAdmin || canRecordTaxPayments(users.find((u) => u.id === user.id))} />}
 
-        {/* ══ EXPENSES: Higoverse's own salaries and costs, month by month ═══ */}
-        {tab === "expenses" && <HigoverseExpenses t={t} />}
+        {/* ══ EXPENSES: Higoverse's own salaries and costs, month by month
+               (staff: only the expenses they recorded, never salaries) ═══════ */}
+        {tab === "expenses" && (isAdmin ? <HigoverseExpenses t={t} /> : <StaffExpenses t={t} />)}
 
         {/* ══ SYSTEM LOGS: what everyone did (accountants first) ═════════════ */}
         {tab === "logs" && <SystemLogs t={t} lang={lang} shops={shops} />}

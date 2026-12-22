@@ -974,7 +974,10 @@ def test_staff_reach_nothing_else_in_the_panel(client):
                ("POST", "/api/v1/admin/tax-clients"), ("PATCH", "/api/v1/admin/tax-clients/{client_id}"),
                ("GET", "/api/v1/admin/tax-done"), ("PUT", "/api/v1/admin/tax-clients/{client_id}/done"),
                ("POST", "/api/v1/admin/tax-payments"), ("GET", "/api/v1/admin/tax-payments/recent"),
-               ("GET", "/api/v1/admin/hv-incomes"), ("POST", "/api/v1/admin/hv-incomes")}
+               ("GET", "/api/v1/admin/hv-incomes"), ("POST", "/api/v1/admin/hv-incomes"),
+               ("GET", "/api/v1/admin/hv-expenses"), ("POST", "/api/v1/admin/hv-expenses"),
+               ("PATCH", "/api/v1/admin/hv-expenses/{exp_id}"), ("POST", "/api/v1/admin/hv-expenses/{exp_id}/files"),
+               ("GET", "/api/v1/admin/hv-expense-files/{file_id}"), ("DELETE", "/api/v1/admin/hv-expense-files/{file_id}")}
     from app.api.v1 import admin, hv_expenses, hv_incomes, tax_clients, tax_contracts, tax_done, tax_income, tax_stamps
     from app.api.v1.admin import require_admin
     checked = 0
@@ -986,7 +989,7 @@ def test_staff_reach_nothing_else_in_the_panel(client):
                 assert require_admin in [d.call for d in r.dependant.dependencies], (m, r.path)
                 checked += 1
     assert checked > 35
-    for path in ("stats", "insights", "audit", "shops", "activity", "hv-employees", "hv-expenses", "tax-income", "tax-contracts"):
+    for path in ("stats", "insights", "audit", "shops", "activity", "hv-employees", "hv-expenses/summary", "tax-income", "tax-contracts"):
         assert client.get(f"/api/v1/admin/{path}", headers=s).status_code == 403, path
 
 
@@ -1068,6 +1071,91 @@ def test_every_staff_member_records_daily_income(client):
     assert client.get("/api/v1/admin/hv-expenses/summary?period=2026-04", headers=h).json()["data"]["income"] == before + 5000
     assert client.delete(f"{url}/{x['id']}", headers=h).status_code == 200
     assert client.get(f"{url}?month=2026-04", headers=s).json()["data"] == []
+
+
+def _docx(extra=(), main="word/document.xml"):
+    import io
+    import zipfile
+    out = io.BytesIO()
+    with zipfile.ZipFile(out, "w") as z:
+        for part in ("[Content_Types].xml", main, *extra):
+            z.writestr(part, "<x/>")
+    return out.getvalue()
+
+
+def test_staff_record_and_edit_their_own_expenses(client):
+    h = _admin_h(client)
+    s = auth(_tokens(client, _hv_staff(client, h, edit=False)[1])[0])
+    other = auth(_tokens(client, _hv_staff(client, h, edit=False)[1])[0])
+    url = "/api/v1/admin/hv-expenses"
+    body = {"period": "2032-04", "category": "transport", "description": " Taxi  to RRA ", "amount": 5000, "spent_on": "2032-04-03", "method": "cash"}
+    r = client.post(url, headers=s, json=body)
+    assert r.status_code == 201, r.text[:200]
+    x = r.json()["data"]
+    assert x["description"] == "Taxi to RRA" and x["files"] == []
+    # Salaries stay the admin's: not recorded, not turned into, not seen.
+    e = client.post("/api/v1/admin/hv-employees", headers=h, json={
+        "name": "Paid person", "monthly_salary": 100000, "start_date": "2032-01-01"}).json()["data"]
+    salary = {**body, "category": "salary", "employee_id": e["id"]}
+    assert client.post(url, headers=s, json=salary).status_code == 403
+    assert client.patch(f"{url}/{x['id']}", headers=s, json=salary).status_code == 403
+    paid = client.post(url, headers=h, json=salary).json()["data"]
+    assert client.patch(f"{url}/{paid['id']}", headers=s, json=body).status_code == 404
+    # Each lists and edits only their own; the admin sees everyone's.
+    lists = lambda who: [i["id"] for i in client.get(f"{url}?period=2032-04", headers=who).json()["data"]]  # noqa: E731
+    assert lists(s) == [x["id"]] and lists(other) == [] and {x["id"], paid["id"]} <= set(lists(h))
+    r = client.patch(f"{url}/{x['id']}", headers=s, json={**body, "amount": 6000})
+    assert r.status_code == 200 and r.json()["data"]["amount"] == 6000
+    assert client.patch(f"{url}/{x['id']}", headers=other, json=body).status_code == 404
+    assert client.delete(f"{url}/{x['id']}", headers=s).status_code == 403
+    assert client.get(f"{url}/summary?period=2032-04", headers=h).json()["data"]["other"] == 6000
+
+
+def test_word_documents_on_an_expense(client):
+    h = _admin_h(client)
+    s = auth(_tokens(client, _hv_staff(client, h, edit=False)[1])[0])
+    other = auth(_tokens(client, _hv_staff(client, h, edit=False)[1])[0])
+    url = "/api/v1/admin/hv-expenses"
+    x = client.post(url, headers=s, json={"period": "2032-05", "category": "other", "description": "Chairs", "amount": 1,
+                                          "spent_on": "2032-05-03"}).json()["data"]
+    files = f"{url}/{x['id']}/files"
+    send = lambda who, name, data: client.post(files, headers=who, params={"name": name}, content=data)  # noqa: E731
+    doc = _docx()
+    r = send(s, "..\\dir/Facture n°1 – chaises.docx", doc)
+    assert r.status_code == 201, r.text[:200]
+    f = r.json()["data"]
+    assert f == {"id": f["id"], "name": "Facture n°1 – chaises.docx", "size": len(doc)}
+    # Only real Word documents, without macros, up to 10 MB.
+    assert send(s, "a.pdf", doc).status_code == 422
+    assert send(s, "a.docx", b"%PDF-1.7 not word").status_code == 422
+    assert send(s, "a.docx", b"").status_code == 422
+    assert send(s, "a.docx", _docx(main="xl/workbook.xml")).status_code == 422
+    assert send(s, "a.docx", _docx(extra=["word/vbaProject.bin"])).status_code == 422
+    assert send(s, "a.docx", b"x" * (10 * 1024 * 1024 + 1)).status_code == 413
+    assert client.post(files, params={"name": "a.docx"}, content=doc).status_code in (401, 403)
+    # Whoever recorded the expense and the admin open it; nobody else.
+    one = f"/api/v1/admin/hv-expense-files/{f['id']}"
+    for who in (s, h):
+        r = client.get(one, headers=who)
+        assert r.status_code == 200 and r.content == doc
+        assert r.headers["content-disposition"].startswith("attachment") and r.headers["x-content-type-options"] == "nosniff"
+    assert send(other, "a.docx", doc).status_code == 404
+    assert client.get(one, headers=other).status_code == 404
+    assert client.delete(one, headers=other).status_code == 404
+    # Five at most.
+    assert [send(s, f"{i}.docx", doc).status_code for i in range(5)] == [201, 201, 201, 201, 409]
+    # Listed with the expense, still there after an edit, and removable.
+    r = client.patch(f"{url}/{x['id']}", headers=s, json={"period": "2032-05", "category": "other", "description": "Chairs",
+                                                          "amount": 2, "spent_on": "2032-05-03"})
+    assert len(r.json()["data"]["files"]) == 5
+    assert client.delete(one, headers=s).status_code == 200
+    left = next(i for i in client.get(f"{url}?period=2032-05", headers=h).json()["data"] if i["id"] == x["id"])["files"]
+    assert len(left) == 4 and f["id"] not in [i["id"] for i in left]
+    # Deleting the expense takes its documents with it.
+    assert client.delete(f"{url}/{x['id']}", headers=h).status_code == 200
+    assert client.get(f"/api/v1/admin/hv-expense-files/{left[0]['id']}", headers=h).status_code == 404
+    actions = {a["action"] for a in client.get("/api/v1/admin/audit", headers=h).json()["data"]}
+    assert {"expense.attach", "expense.detach"} <= actions
 
 
 def test_staff_turned_off_or_deleted_lose_access(client):

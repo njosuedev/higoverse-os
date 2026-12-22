@@ -1,38 +1,49 @@
 """Higoverse's own spending: its employees' salaries and its other costs
 (rent, internet, transport…), seen month by month next to the income from
-tax clients. Platform admin only; every change is noted in the admin
-activity log. Names and salaries live only in the database.
+tax clients. Salaries, employees, the totals and deleting are the platform
+admin's only. Higoverse's staff also record expenses, and list, correct and
+attach documents to the ones they recorded; a salary is never shown to them.
+Every change is noted in the admin activity log. Names and salaries live
+only in the database.
 
 GET    /hv-employees                       Higoverse's employees
 POST   /hv-employees
 PATCH  /hv-employees/{id}
 DELETE /hv-employees/{id}                  only one never paid (else set when they left)
-GET    /hv-expenses?period=YYYY-MM         the month's expenses
+GET    /hv-expenses?period=YYYY-MM         the month's expenses (staff: their own)
 GET    /hv-expenses/summary?period=&months=6   the month's totals and the months before
-POST   /hv-expenses
-PATCH  /hv-expenses/{id}
+POST   /hv-expenses                        also staff, except salaries
+PATCH  /hv-expenses/{id}                   also staff, the ones they recorded
 DELETE /hv-expenses/{id}
+POST   /hv-expenses/{id}/files?name=       attaches a Word document (the body is the file)
+GET    /hv-expense-files/{id}              downloads it
+DELETE /hv-expense-files/{id}
 POST   /hv-expenses/pay-salaries           pays what is left of every salary owed for a month
 
 A salary can't be paid more than once for a month: a salary payment is
 refused when it would take the employee's month over their salary (or when
 they didn't work for Higoverse that month).
 """
+import io
+import re
 import uuid as _uuid
+import zipfile
 from datetime import date
 from decimal import Decimal
 from typing import Literal, Optional
+from urllib.parse import quote
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, Field, field_validator, model_validator
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
-from app.api.v1.admin import _audit, require_admin
+from app.api.v1.admin import _audit, require_admin, require_platform
 from app.api.v1.tax_income import _month_end, _period, _shift
 from app.core.company import clean_phone
 from app.db.deps import get_db
 from app.models.hv_expense import HvEmployee, HvExpense
+from app.models.hv_expense_file import HvExpenseFile
 from app.models.hv_income import HvIncome
 from app.models.tax_payment import TaxPayment
 from app.models.user import User
@@ -210,7 +221,21 @@ class ExpenseIn(BaseModel):
         return self
 
 
-def _fmt(x: HvExpense, names: dict | None = None) -> dict:
+def _fmt_file(f) -> dict:
+    return {"id": str(f.id), "name": f.name, "size": f.size}
+
+
+def _files(db: Session, exp_ids) -> dict:
+    """expense id → its attached documents, without their content."""
+    out: dict = {}
+    if exp_ids:
+        for f in db.query(HvExpenseFile.id, HvExpenseFile.expense_id, HvExpenseFile.name, HvExpenseFile.size) \
+                .filter(HvExpenseFile.expense_id.in_(exp_ids)).order_by(HvExpenseFile.created_at):
+            out.setdefault(f.expense_id, []).append(_fmt_file(f))
+    return out
+
+
+def _fmt(x: HvExpense, names: dict | None = None, files: dict | None = None) -> dict:
     return {
         "id": str(x.id), "period": x.period, "category": x.category,
         "employee_id": str(x.employee_id) if x.employee_id else None,
@@ -218,6 +243,7 @@ def _fmt(x: HvExpense, names: dict | None = None) -> dict:
         "description": x.description, "amount": float(x.amount), "spent_on": x.spent_on.isoformat(),
         "method": x.method, "reference": x.reference, "notes": x.notes,
         "created_by": x.created_by, "created_at": x.created_at.isoformat() if x.created_at else None,
+        "files": (files or {}).get(x.id, []),
     }
 
 
@@ -246,12 +272,23 @@ def _check_salary(db: Session, emp_id: str, period: str, amount: float, without=
     return e
 
 
-def _get_exp(db: Session, exp_id: str) -> HvExpense:
+def _may_open(x: HvExpense, me: User) -> bool:
+    """The admin: every expense. Staff: what they recorded, never a salary."""
+    return me.role == "admin" or (x.created_by == me.email and x.category != "salary")
+
+
+def _no_salary(body: ExpenseIn, me: User) -> None:
+    if me.role != "admin" and body.category == "salary":
+        raise HTTPException(status_code=403, detail="Only the admin records salaries.")
+
+
+def _get_exp(db: Session, exp_id: str, me: User, lock: bool = False) -> HvExpense:
     try:
-        x = db.query(HvExpense).filter(HvExpense.id == _uuid.UUID(exp_id)).first()
+        q = db.query(HvExpense).filter(HvExpense.id == _uuid.UUID(exp_id))
+        x = (q.with_for_update() if lock else q).first()
     except ValueError:
         x = None
-    if not x:
+    if not x or not _may_open(x, me):   # someone else's: as if it didn't exist
         raise HTTPException(status_code=404, detail="Expense not found")
     return x
 
@@ -261,12 +298,17 @@ def _label(x: HvExpense, e: HvEmployee | None) -> str:
 
 
 @router.get("/hv-expenses")
-def list_expenses(period: Optional[str] = None, db: Session = Depends(get_db), _: User = Depends(require_admin)):
+def list_expenses(period: Optional[str] = None, db: Session = Depends(get_db), me: User = Depends(require_platform)):
     period = _period(period) if period else date.today().strftime("%Y-%m")
-    names = {e.id: e.name for e in db.query(HvEmployee).all()}
-    rows = db.query(HvExpense).filter(HvExpense.period == period) \
-        .order_by(HvExpense.created_at.desc(), HvExpense.spent_on.desc()).all()  # the newest recorded first
-    return {"success": True, "data": [_fmt(x, names) for x in rows]}
+    q = db.query(HvExpense).filter(HvExpense.period == period)
+    names = {}
+    if me.role == "admin":
+        names = {e.id: e.name for e in db.query(HvEmployee).all()}
+    else:
+        q = q.filter(HvExpense.created_by == me.email, HvExpense.category != "salary")
+    rows = q.order_by(HvExpense.created_at.desc(), HvExpense.spent_on.desc()).all()  # the newest recorded first
+    files = _files(db, [x.id for x in rows])
+    return {"success": True, "data": [_fmt(x, names, files) for x in rows]}
 
 
 @router.get("/hv-expenses/summary")
@@ -318,26 +360,28 @@ def summary(period: Optional[str] = None, months: int = 6, db: Session = Depends
 
 
 @router.post("/hv-expenses", status_code=201)
-def record_expense(body: ExpenseIn, db: Session = Depends(get_db), admin: User = Depends(require_admin)):
+def record_expense(body: ExpenseIn, db: Session = Depends(get_db), me: User = Depends(require_platform)):
+    _no_salary(body, me)
     period = _period(body.period)
     emp = _check_salary(db, body.employee_id, period, float(body.amount)) if body.category == "salary" else None
     x = HvExpense(period=period, category=body.category, employee_id=emp.id if emp else None,
                   description=body.description, amount=body.amount, spent_on=body.spent_on, method=body.method,
-                  reference=body.reference, notes=body.notes, created_by=admin.email)
+                  reference=body.reference, notes=body.notes, created_by=me.email)
     db.add(x)
     db.flush()
-    _audit(db, admin, "expense.create", "expense", x.id, _label(x, emp), amount=float(x.amount), period=x.period, category=x.category)
+    _audit(db, me, "expense.create", "expense", x.id, _label(x, emp), amount=float(x.amount), period=x.period, category=x.category)
     db.commit()
     db.refresh(x)
     return {"success": True, "data": _fmt(x, {emp.id: emp.name} if emp else None)}
 
 
 @router.patch("/hv-expenses/{exp_id}")
-def edit_expense(exp_id: str, body: ExpenseIn, db: Session = Depends(get_db), admin: User = Depends(require_admin)):
-    x = _get_exp(db, exp_id)
+def edit_expense(exp_id: str, body: ExpenseIn, db: Session = Depends(get_db), me: User = Depends(require_platform)):
+    x = _get_exp(db, exp_id, me)
+    _no_salary(body, me)
     period = _period(body.period)
     emp = _check_salary(db, body.employee_id, period, float(body.amount), without=x.id) if body.category == "salary" else None
-    keys = ("period", "category", "employee_id", "description", "amount", "spent_on", "method", "reference")
+    keys = ("period", "category", "employee_id", "description", "amount", "spent_on", "method", "reference", "notes")
     before = {k: _fmt(x)[k] for k in keys}
     x.period, x.category, x.employee_id = period, body.category, emp.id if emp else None
     x.description, x.amount, x.spent_on = body.description, body.amount, body.spent_on
@@ -345,18 +389,104 @@ def edit_expense(exp_id: str, body: ExpenseIn, db: Session = Depends(get_db), ad
     after = {k: _fmt(x)[k] for k in keys}
     changed = {k: [before[k], after[k]] for k in keys if before[k] != after[k]}
     if changed:
-        _audit(db, admin, "expense.edit", "expense", x.id, _label(x, emp), changes=changed)
+        _audit(db, me, "expense.edit", "expense", x.id, _label(x, emp), changes=changed)
     db.commit()
     db.refresh(x)
-    return {"success": True, "data": _fmt(x, {emp.id: emp.name} if emp else None)}
+    return {"success": True, "data": _fmt(x, {emp.id: emp.name} if emp else None, _files(db, [x.id]))}
 
 
 @router.delete("/hv-expenses/{exp_id}")
 def delete_expense(exp_id: str, db: Session = Depends(get_db), admin: User = Depends(require_admin)):
-    x = _get_exp(db, exp_id)
+    x = _get_exp(db, exp_id, admin)
     emp = db.query(HvEmployee).filter(HvEmployee.id == x.employee_id).first() if x.employee_id else None
     _audit(db, admin, "expense.delete", "expense", x.id, _label(x, emp), amount=float(x.amount), period=x.period, category=x.category)
     db.delete(x)
+    db.commit()
+    return {"success": True}
+
+
+# ── Documents attached to an expense ─────────────────────────────────────────
+
+DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+MAX_FILE = 10 * 1024 * 1024
+MAX_FILES = 5   # for one expense
+
+
+async def _upload(request: Request) -> bytes:
+    """The request's body, refused as soon as it goes over MAX_FILE."""
+    data = bytearray()
+    async for chunk in request.stream():
+        data.extend(chunk)
+        if len(data) > MAX_FILE:
+            raise HTTPException(status_code=413, detail="The document is over 10 MB.")
+    return bytes(data)
+
+
+def _docx_name(name: str) -> str:
+    """The file's own name, without folders or characters a disk refuses."""
+    name = re.sub(r'[\x00-\x1f\x7f<>:"|?*\u202a-\u202e\u2066-\u2069]', "", re.split(r"[\\/]", name)[-1]).strip()
+    if not name.lower().endswith(".docx"):
+        raise HTTPException(status_code=422, detail="Only Word documents (.docx) can be attached.")
+    return (name[:-5].strip()[:200] or "document") + ".docx"
+
+
+def _check_docx(data: bytes) -> None:
+    """A .docx is a zip holding a Word document; only its list of parts is
+    read. Whatever was only renamed .docx, or carries macros, is refused."""
+    try:
+        with zipfile.ZipFile(io.BytesIO(data)) as z:
+            parts = z.namelist()
+    except (zipfile.BadZipFile, ValueError, NotImplementedError):
+        parts = []
+    if "[Content_Types].xml" not in parts or not any(re.fullmatch(r"word/document\d*\.xml", p) for p in parts):
+        raise HTTPException(status_code=422, detail="This file is not a Word document (.docx).")
+    if any(p.lower().endswith("vbaproject.bin") for p in parts):
+        raise HTTPException(status_code=422, detail="Word documents with macros can't be attached.")
+
+
+# The signed-in person is checked before the body is read (parameters in order).
+@router.post("/hv-expenses/{exp_id}/files", status_code=201)
+def attach_file(exp_id: str, name: str, me: User = Depends(require_platform), data: bytes = Depends(_upload),
+                db: Session = Depends(get_db)):
+    name = _docx_name(name)
+    _check_docx(data)
+    x = _get_exp(db, exp_id, me, lock=True)   # locked, so files sent at once can't pass the limit
+    if db.query(HvExpenseFile.id).filter(HvExpenseFile.expense_id == x.id).count() >= MAX_FILES:
+        raise HTTPException(status_code=409, detail=f"An expense can have {MAX_FILES} documents at most.")
+    f = HvExpenseFile(expense_id=x.id, name=name, size=len(data), data=data, created_by=me.email)
+    db.add(f)
+    db.flush()
+    _audit(db, me, "expense.attach", "expense", x.id, name, expense=x.description, size=len(data))
+    out = _fmt_file(f)
+    db.commit()
+    return {"success": True, "data": out}
+
+
+def _get_file(db: Session, file_id: str, me: User) -> HvExpenseFile:
+    try:
+        f = db.query(HvExpenseFile).filter(HvExpenseFile.id == _uuid.UUID(file_id)).first()
+    except ValueError:
+        f = None
+    x = db.query(HvExpense).filter(HvExpense.id == f.expense_id).first() if f else None
+    if not x or not _may_open(x, me):
+        raise HTTPException(status_code=404, detail="Document not found")
+    return f
+
+
+@router.get("/hv-expense-files/{file_id}")
+def download_file(file_id: str, db: Session = Depends(get_db), me: User = Depends(require_platform)):
+    f = _get_file(db, file_id, me)
+    return Response(content=f.data, media_type=DOCX, headers={
+        "Content-Disposition": f"attachment; filename=\"document.docx\"; filename*=UTF-8''{quote(f.name, safe='')}",
+        "X-Content-Type-Options": "nosniff", "Cache-Control": "private, no-store",
+    })
+
+
+@router.delete("/hv-expense-files/{file_id}")
+def remove_file(file_id: str, db: Session = Depends(get_db), me: User = Depends(require_platform)):
+    f = _get_file(db, file_id, me)
+    _audit(db, me, "expense.detach", "expense", f.expense_id, f.name)
+    db.delete(f)
     db.commit()
     return {"success": True}
 

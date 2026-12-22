@@ -6,7 +6,7 @@ import type { ActivityDetail } from "@/lib/activity";
 
 async function adminRequest(endpoint: string, options: RequestInit = {}) {
   const headers = new Headers(options.headers);
-  headers.set("Content-Type", "application/json");
+  if (!headers.has("Content-Type")) headers.set("Content-Type", "application/json");
 
   const res = await authFetch(`${AUTH_API}${endpoint}`, { ...options, headers });
 
@@ -634,10 +634,17 @@ export interface HvEmployee {
 export const HV_CATEGORIES = ["salary", "rent", "internet", "utilities", "transport", "equipment", "marketing", "tax", "fees", "other"] as const;
 export type HvCategory = (typeof HV_CATEGORIES)[number];
 
+/** A Word document attached to an expense. */
+export interface HvExpenseFile { id: string; name: string; size: number }
+/** The server's limits (hv_expenses.py): bytes for one document, documents for one expense. */
+export const HV_FILE_MAX = 10 * 1024 * 1024;
+export const HV_FILES_MAX = 5;
+
 export interface HvExpense {
   id: string; period: string; category: HvCategory; employee_id: string | null; employee_name: string | null;
   description: string | null; amount: number; spent_on: string; method: "cash" | "mtn" | "bank" | null;
   reference: string | null; notes: string | null; created_by: string | null; created_at: string | null;
+  files: HvExpenseFile[];
 }
 
 export type HvExpenseIn = Pick<HvExpense, "period" | "category" | "employee_id" | "description" | "amount" | "spent_on" | "method" | "reference" | "notes">;
@@ -669,6 +676,7 @@ export async function getHvSummary(period: string, months = 6): Promise<HvSummar
   const res = await adminRequest(`/api/v1/admin/hv-expenses/summary?period=${period}&months=${months}`);
   return res.data;
 }
+/** A month's expenses (a staff member: only what they recorded, never salaries). */
 export async function getHvExpenses(period: string): Promise<HvExpense[]> {
   const res = await adminRequest(`/api/v1/admin/hv-expenses?period=${period}`);
   return res?.data ?? [];
@@ -681,6 +689,23 @@ export async function saveHvExpense(id: string | null, x: HvExpenseIn): Promise<
 }
 export async function deleteHvExpense(id: string): Promise<void> {
   await adminRequest(`/api/v1/admin/hv-expenses/${id}`, { method: "DELETE" });
+}
+export async function attachHvExpenseFile(expenseId: string, file: File): Promise<HvExpenseFile> {
+  const res = await adminRequest(`/api/v1/admin/hv-expenses/${expenseId}/files?name=${encodeURIComponent(file.name)}`, {
+    method: "POST", body: file,
+    headers: { "Content-Type": "application/vnd.openxmlformats-officedocument.wordprocessingml.document" },
+  });
+  return res.data;
+}
+export async function removeHvExpenseFile(id: string): Promise<void> {
+  await adminRequest(`/api/v1/admin/hv-expense-files/${id}`, { method: "DELETE" });
+}
+export async function downloadHvExpenseFile(f: HvExpenseFile): Promise<void> {
+  const res = await authFetch(`${AUTH_API}/api/v1/admin/hv-expense-files/${f.id}`);
+  if (!res.ok) throw new Error(`Couldn't download ${f.name}.`);
+  const url = URL.createObjectURL(await res.blob());
+  Object.assign(document.createElement("a"), { href: url, download: f.name }).click();
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
 /** Pays what is left of every salary owed for [period]. */
 export async function payHvSalaries(period: string, spent_on: string, method: HvExpense["method"]): Promise<{ paid: number; total: number }> {

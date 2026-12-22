@@ -19,6 +19,7 @@ import AmountInput from "@/app/components/ui/AmountInput";
 import Spinner from "@/app/components/ui/Spinner";
 import { SkeletonRows, StatSkeleton } from "@/app/components/ui/Skeleton";
 import { usePageLoading } from "@/lib/page-load";
+import { FileLinks, FilePicker, useExpenseFiles } from "./ExpenseFiles";
 
 type T = (k: string) => string;
 type Method = HvExpense["method"];
@@ -79,7 +80,11 @@ function ExpenseDialog({ t, period, start, employees, rows, owedLeft, onClose, o
   owedLeft: (employeeId: string, period: string) => number | null; onClose: () => void; onSaved: () => void;
   onSavedNext: (what: string) => Promise<void>;
 }) {
-  const editing = "id" in start && start.id ? (start as HvExpense) : null;
+  const [editing, setEditing] = useState(() => ("id" in start && start.id ? (start as HvExpense) : null));
+  const files = useExpenseFiles(t, start.files);
+  // Saved, but a document didn't go through: closing must still show the expense.
+  const [unlisted, setUnlisted] = useState(false);
+  const close = unlisted ? onSaved : onClose;
   const [f, setF] = useState(() => ({
     period: start.period ?? period, category: (start.category ?? "rent") as HvCategory, employee_id: start.employee_id ?? "",
     description: start.description ?? "", amount: start.amount ? String(start.amount) : "",
@@ -148,12 +153,16 @@ function ExpenseDialog({ t, period, start, employees, rows, owedLeft, onClose, o
     }
     setBusy(true); setError(null);
     try {
-      await saveHvExpense(editing?.id ?? null, {
+      const saved = await saveHvExpense(editing?.id ?? null, {
         period: f.period, category: f.category, employee_id: salary ? f.employee_id : null,
         description: f.description.trim() || null, amount, spent_on: f.spent_on, method: (f.method || null) as Method,
         reference: f.reference.trim() || null, notes: f.notes.trim() || null,
       });
+      const problem = await files.commit(saved.id);
+      // The expense is in: stay on it, so trying again doesn't record it twice.
+      if (problem) { setEditing(saved); setUnlisted(true); setError({ text: problem }); return; }
       if (!next) { onSaved(); return; }
+      files.reset();
       const what = salary ? employees.find((e) => e.id === f.employee_id)?.name ?? "" : f.description.trim();
       await onSavedNext(`${what} · Rwf ${money(amount)}`);
       // Same month, date, category and payment method: only what changes is cleared.
@@ -167,7 +176,7 @@ function ExpenseDialog({ t, period, start, employees, rows, owedLeft, onClose, o
   const bad = (k: string) => (error?.field === k ? "border-red-400 bg-red-50/40" : "");
   const label = "mb-1 block text-[11px] font-medium text-slate-500";
   return (
-    <Dialog title={t(editing ? "hvx.edit_expense" : "hvx.add_expense")} onClose={onClose} busy={busy}>
+    <Dialog title={t(editing ? "hvx.edit_expense" : "hvx.add_expense")} onClose={close} busy={busy}>
       <form onSubmit={(e) => { e.preventDefault(); void save(false); }} className="space-y-3 p-4">
         {/* What kind of cost */}
         <div>
@@ -294,10 +303,12 @@ function ExpenseDialog({ t, period, start, employees, rows, owedLeft, onClose, o
           </button>
         )}
 
+        <FilePicker t={t} files={files} busy={busy} />
+
         {error && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-xs text-red-700">{error.text}</p>}
 
         <div className="flex flex-wrap justify-end gap-2 border-t border-slate-100 pt-3">
-          <button type="button" onClick={onClose} disabled={busy} className={`${btn} mr-auto`}>{t("common.cancel")}</button>
+          <button type="button" onClick={close} disabled={busy} className={`${btn} mr-auto`}>{t("common.cancel")}</button>
           {!editing && (
             <button type="button" onClick={() => void save(true)} disabled={busy || (room !== null && room <= 0)} className={btn}>
               {t("hvx.save_next")}
@@ -451,9 +462,9 @@ export default function HigoverseExpenses({ t }: { t: T }) {
   function exportCsv() {
     if (!rows?.length) return;
     const esc = (v: unknown) => `"${String(v ?? "").replace(/"/g, '""')}"`;
-    const lines = [["Month", "Date", "Category", "For", "Amount (Rwf)", "Paid by", "Reference", "Notes"].map(esc).join(",")]
+    const lines = [["Month", "Date", "Category", "For", "Amount (Rwf)", "Paid by", "Reference", "Notes", "Documents", "Recorded by"].map(esc).join(",")]
       .concat(rows.map((x) => [x.period, x.spent_on, t(`hvx.cat_${x.category}`), x.employee_name ?? x.description,
-        x.amount, methodLabel(x.method), x.reference, x.notes].map(esc).join(",")));
+        x.amount, methodLabel(x.method), x.reference, x.notes, x.files.map((f) => f.name).join("; "), x.created_by].map(esc).join(",")));
     const url = URL.createObjectURL(new Blob(["﻿" + lines.join("\n")], { type: "text/csv;charset=utf-8" }));
     const a = Object.assign(document.createElement("a"), { href: url, download: `higoverse-expenses-${period}.csv` });
     a.click(); URL.revokeObjectURL(url);
@@ -572,6 +583,8 @@ export default function HigoverseExpenses({ t }: { t: T }) {
                   <th>{t("hvx.amount")}</th>
                   <th>{t("hvx.method")}</th>
                   <th>{t("hvx.reference")}</th>
+                  <th>{t("xfile.col")}</th>
+                  <th>{t("sinc.by")}</th>
                   <th className="w-px bg-slate-50 sm:sticky sm:right-0" />
                 </tr>
               </thead>
@@ -587,6 +600,8 @@ export default function HigoverseExpenses({ t }: { t: T }) {
                     <td className="whitespace-nowrap font-bold tabular-nums text-slate-900">{money(x.amount)}</td>
                     <td className="whitespace-nowrap">{x.method ? methodLabel(x.method) : "-"}</td>
                     <td>{x.reference || "-"}</td>
+                    <td><FileLinks t={t} files={x.files} onError={setError} /></td>
+                    <td className="max-w-[11rem] truncate text-slate-500" title={x.created_by ?? undefined}>{x.created_by ?? "-"}</td>
                     <td className="whitespace-nowrap bg-white group-hover:bg-slate-50 sm:sticky sm:right-0">
                       <span className="flex items-center justify-end gap-1">
                         <button onClick={() => setExpense(x)} disabled={busy} aria-label={t("common.edit")} title={t("common.edit")}

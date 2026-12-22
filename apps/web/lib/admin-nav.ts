@@ -19,7 +19,7 @@ export const ADMIN_TABS = [
 export type AdminTab = (typeof ADMIN_TABS)[number]["key"];
 
 // What a Higoverse employee sees of the panel (the server refuses the rest).
-const STAFF_TABS: readonly AdminTab[] = ["clients", "income", "users", "account"];
+const STAFF_TABS: readonly AdminTab[] = ["clients", "income", "expenses", "users", "account"];
 
 /** The sections this person may open; the first one is where they start. */
 export function adminTabsFor(role: string | null | undefined) {

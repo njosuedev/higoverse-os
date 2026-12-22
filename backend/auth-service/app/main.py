@@ -31,6 +31,7 @@ from app.models.tax_client import TaxClient
 from app.models.tax_contract import TaxContract
 from app.models.tax_payment import TaxPayment
 from app.models.hv_expense import HvEmployee, HvExpense
+from app.models.hv_expense_file import HvExpenseFile
 from app.models.hv_income import HvIncome
 from app.models.platform_asset import PlatformAsset
 from app.models.hv_profile import HvProfile
@@ -218,6 +219,7 @@ def on_startup():
                 PlatformAsset.__table__.create(bind=engine, checkfirst=True)  # new table, nothing existing changes
                 HvEmployee.__table__.create(bind=engine, checkfirst=True)  # new table, nothing existing changes
                 HvExpense.__table__.create(bind=engine, checkfirst=True)  # new table, nothing existing changes
+                HvExpenseFile.__table__.create(bind=engine, checkfirst=True)  # new table, after hv_expenses (FK)
                 HvIncome.__table__.create(bind=engine, checkfirst=True)  # new table, nothing existing changes
                 HvProfile.__table__.create(bind=engine, checkfirst=True)  # new table, nothing existing changes
                 TaxDone.__table__.create(bind=engine, checkfirst=True)  # new table, nothing existing changes
