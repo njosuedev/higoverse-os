@@ -62,13 +62,14 @@ export function useExpenseFiles(t: T, initial: HvExpenseFile[] = []) {
   };
 }
 
-export function FilePicker({ t, files, busy }: { t: T; files: ReturnType<typeof useExpenseFiles>; busy: boolean }) {
+/** `small`: the label and the documents on one slim line. */
+export function FilePicker({ t, files, busy, small }: { t: T; files: ReturnType<typeof useExpenseFiles>; busy: boolean; small?: boolean }) {
   const ref = useRef<HTMLInputElement>(null);
-  const chip = "flex max-w-full items-center gap-1 rounded-lg border px-2 py-1 text-[11px]";
+  const chip = `flex max-w-full items-center gap-1 border text-[11px] ${small ? "rounded-md px-1.5 py-px" : "rounded-lg px-2 py-1"}`;
   const x = "shrink-0 rounded p-0.5 text-slate-400 hover:bg-red-50 hover:text-red-600 disabled:opacity-40";
   return (
-    <div>
-      <span className="mb-0.5 block text-[11px] font-medium text-slate-500">{t("xfile.label")}</span>
+    <div className={small ? "flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1" : ""}>
+      <span className={`font-medium text-slate-500 ${small ? "text-[10.5px]" : "mb-0.5 block text-[11px]"}`}>{t("xfile.label")}</span>
       <div className="flex flex-wrap items-center gap-1.5">
         {files.kept.map((f) => (
           <span key={f.id} className={`${chip} border-slate-200 bg-slate-50 text-slate-700`}>
@@ -84,14 +85,14 @@ export function FilePicker({ t, files, busy }: { t: T; files: ReturnType<typeof 
           </span>
         ))}
         <button type="button" disabled={busy || files.kept.length + files.picked.length >= HV_FILES_MAX} onClick={() => ref.current?.click()}
-          className="flex items-center gap-1.5 rounded-lg border border-dashed border-slate-300 px-2.5 py-1 text-xs font-medium text-slate-600 hover:border-[#0a66c2] hover:text-[#0a66c2] disabled:opacity-40">
+          className={`flex items-center gap-1.5 border border-dashed border-slate-300 font-medium text-slate-600 hover:border-[#0a66c2] hover:text-[#0a66c2] disabled:opacity-40 ${small ? "rounded-md px-2 py-1 text-[11px] lg:py-px" : "rounded-lg px-2.5 py-1 text-xs"}`}>
           <Paperclip size={12} /> {t("xfile.attach")}
         </button>
         <input ref={ref} type="file" multiple hidden tabIndex={-1} aria-label={t("xfile.attach")}
           accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
           onChange={(e) => { files.add(Array.from(e.target.files ?? [])); e.target.value = ""; }} />
       </div>
-      {files.error && <p role="alert" className="mt-1 text-xs text-red-700">{files.error}</p>}
+      {files.error && <p role="alert" className="text-xs text-red-700">{files.error}</p>}
     </div>
   );
 }
