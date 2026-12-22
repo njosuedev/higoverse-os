@@ -5,10 +5,10 @@
 // allowed (and the admin) also record what a tax client paid; they still never
 // see the agreed fees: the server refuses a payment over what is owed without
 // naming any figure. Staff list only what they recorded; correcting and
-// deleting stay with the admin.
+// deleting stay with the admin. Looks like the accountant's pages: SmartCard.
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Check, Landmark, Plus, RefreshCw, Trash2, Wallet, X } from "lucide-react";
+import { CalendarDays, Check, Landmark, Plus, RefreshCw, Trash2, TrendingUp, Wallet, X } from "lucide-react";
 import {
   deleteHvIncome, getHvIncomes, getRecentTaxPayments, getTaxClients, recordHvIncome, recordTaxPayment,
   type HvIncome, type RecentTaxPayment, type TaxClient,
@@ -16,22 +16,25 @@ import {
 import { useAutoRefresh } from "@/lib/hooks";
 import AmountInput from "@/app/components/ui/AmountInput";
 import Spinner from "@/app/components/ui/Spinner";
+import SmartCard, { SMART_GRID_SMALL, SMART_PANEL, SMART_TITLE, SmartCardBones } from "@/app/components/dashboard/SmartCard";
 import { SkeletonRows } from "@/app/components/ui/Skeleton";
 import { usePageLoading } from "@/lib/page-load";
 
 type T = (k: string) => string;
 type Method = "" | "cash" | "mtn" | "bank";
 type Kind = "daily" | "tax";
+/** The card whose income is listed. */
+type Show = "all" | "today" | Kind;
 const money = (n: number) => Math.round(n || 0).toLocaleString("en-US");
 const today = () => new Date().toISOString().slice(0, 10);
 const thisMonth = () => new Date().toISOString().slice(0, 7);
 const monthLabel = (p: string) => new Date(`${p}-01T00:00:00`).toLocaleDateString("en-GB", { month: "short", year: "numeric" });
 const methodLabel = (m: string | null) => (m === "mtn" ? "MTN MoMo" : m === "bank" ? "Bank" : m === "cash" ? "Cash" : "-");
 
-const input = "w-full h-8 rounded-md border border-slate-200 px-1.5 text-xs focus:outline-none focus:border-[#057642] lg:h-[26px] lg:text-[11.5px]";
+const input = "w-full h-8 rounded-md border border-slate-200 px-1.5 text-xs focus:outline-none focus:border-[#0a66c2] lg:h-[26px] lg:text-[11.5px]";
 const btn = "flex items-center justify-center gap-1 rounded-md border border-gray-200 px-2 py-1 text-[11.5px] font-medium text-gray-600 hover:bg-gray-50 disabled:opacity-40 lg:h-[26px] lg:py-0";
 // The form: two columns on phones, one line on computers.
-const formRow = "grid grid-cols-2 items-end gap-x-1.5 gap-y-1 border-b border-gray-100 px-2 py-1.5";
+const formRow = "grid grid-cols-2 items-end gap-x-1.5 gap-y-1 border-y border-gray-100 py-1.5";
 
 function Field({ label, children, wide }: { label: string; children: React.ReactNode; wide?: boolean }) {
   return <label className={`block min-w-0 ${wide ? "col-span-2 lg:col-span-1" : ""}`}><span className="block truncate text-[10.5px] font-medium leading-4 text-slate-500">{label}</span>{children}</label>;
@@ -56,6 +59,7 @@ const blankTax = () => ({ client_id: "", period: thisMonth(), amount: "", paid_o
 
 export default function StaffIncome({ t, isAdmin, canTax }: { t: T; isAdmin: boolean; canTax: boolean }) {
   const [month, setMonth] = useState(thisMonth);
+  const [show, setShow] = useState<Show>("all");
   const [kind, setKind] = useState<Kind>("daily");
   const [daily, setDaily] = useState<HvIncome[] | null>(null);
   const [payments, setPayments] = useState<RecentTaxPayment[]>([]);
@@ -99,8 +103,16 @@ export default function StaffIncome({ t, isAdmin, canTax }: { t: T; isAdmin: boo
     }));
     return [...a, ...b].sort((x, y) => (y.day.localeCompare(x.day)) || y.at.localeCompare(x.at));
   }, [daily, payments, month, t]);
-  const total = rows.reduce((s, r) => s + r.amount, 0);
-  const todayTotal = rows.filter((r) => r.day === today()).reduce((s, r) => s + r.amount, 0);
+  // What the cards count, and what the list shows.
+  const current = month === thisMonth();
+  const todays = current ? rows.filter((r) => r.day === today()) : [];
+  const ofKind = (k: Kind) => rows.filter((r) => r.kind === k);
+  const sum = (list: Row[]) => list.reduce((s, r) => s + r.amount, 0);
+  const count = (list: Row[]) => `${list.length} ${t("common.records")}`;
+  const shown = show === "today" ? todays : show === "all" ? rows : ofKind(show);
+  /** A second tap on a card lists everything again. */
+  const pick = (s: Show) => setShow((now) => (now === s ? "all" : s));
+  const cards = canTax ? SMART_GRID_SMALL : "grid grid-cols-2 gap-2";
 
   async function saveDaily() {
     const amount = Number(dForm.amount);
@@ -111,6 +123,7 @@ export default function StaffIncome({ t, isAdmin, canTax }: { t: T; isAdmin: boo
       await recordHvIncome({ received_on: dForm.received_on, description: dForm.description, payer: dForm.payer || null, amount,
         method: dForm.method || null, reference: dForm.reference || null, notes: dForm.notes || null });
       setNotice(t("sinc.saved_daily").replace("{amount}", money(amount)).replace("{what}", dForm.description.trim()));
+      setShow("all");   // so the new one is in the list
       setDForm((f) => ({ ...blankDaily(), received_on: f.received_on, method: f.method }));
       if (!dForm.received_on.startsWith(month)) setMonth(dForm.received_on.slice(0, 7)); else await load();
     } catch (e) { setError(e instanceof Error ? e.message : t("common.error")); }
@@ -127,6 +140,7 @@ export default function StaffIncome({ t, isAdmin, canTax }: { t: T; isAdmin: boo
       await recordTaxPayment({ client_id: client.id, period: tForm.period, amount, paid_on: tForm.paid_on,
         method: tForm.method || null, reference: tForm.reference || null, notes: tForm.notes || null });
       setNotice(t("sinc.saved").replace("{amount}", money(amount)).replace("{client}", client.name).replace("{month}", monthLabel(tForm.period)));
+      setShow("all");
       setTForm((f) => ({ ...blankTax(), period: f.period, paid_on: f.paid_on, method: f.method }));
       if (!tForm.paid_on.startsWith(month)) setMonth(tForm.paid_on.slice(0, 7)); else await load();
     } catch (e) { setError(e instanceof Error ? e.message : t("common.error")); }
@@ -142,7 +156,7 @@ export default function StaffIncome({ t, isAdmin, canTax }: { t: T; isAdmin: boo
 
   const tabBtn = (k: Kind, icon: React.ReactNode, label: string) => (
     <button type="button" onClick={() => { setKind(k); setError(null); }} aria-pressed={kind === k}
-      className={`flex items-center gap-1 rounded px-2 py-0.5 text-[11.5px] font-semibold ${kind === k ? "bg-white text-[#057642] shadow-sm" : "text-slate-500 hover:text-slate-700"}`}>
+      className={`flex items-center gap-1 rounded px-2 py-0.5 text-[11.5px] font-semibold ${kind === k ? "bg-white text-[#0a66c2] shadow-sm" : "text-slate-500 hover:text-slate-700"}`}>
       {icon} {label}
     </button>
   );
@@ -150,28 +164,38 @@ export default function StaffIncome({ t, isAdmin, canTax }: { t: T; isAdmin: boo
   const submit = (
     <button type="submit" disabled={busy || (showTax && !clients)}
       title={t(showTax ? (isAdmin ? "sinc.hint_admin" : "sinc.hint_staff") : (isAdmin ? "sinc.hint_daily_admin" : "sinc.hint_daily_staff"))}
-      className="col-span-2 bg-[#057642] lg:col-span-1 flex shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-md px-2.5 py-1.5 text-[11.5px] font-semibold text-white disabled:opacity-50 lg:h-[26px] lg:py-0">
+      className="col-span-2 bg-[#0a66c2] lg:col-span-1 flex shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-md px-2.5 py-1.5 text-[11.5px] font-semibold text-white disabled:opacity-50 lg:h-[26px] lg:py-0">
       {busy ? <Spinner size={13} /> : <Plus size={13} />} {t(showTax ? "tinc.record" : "sinc.record_daily")}
     </button>
   );
 
   return (
-    <div>
-      <div className="hgv-rows overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 border-b border-gray-100 bg-slate-50/60 px-2 py-1">
-          <h2 className="flex items-center gap-1.5 text-[13px] font-semibold text-gray-800">
-            <Wallet size={14} className="text-[#057642]" /> {t("sinc.title")}
-          </h2>
-          {canTax && (
-            <div className="flex gap-0.5 rounded-md bg-slate-100 p-0.5">
+    <div className="space-y-2">
+      {/* The figures; a tap lists what each one counts */}
+      {daily === null ? <SmartCardBones n={canTax ? 4 : 2} small className={cards} /> : (
+        <div className={`hgv-fade-in ${cards}`}>
+          <SmartCard small title={t("sinc.today")} value={current ? `Rwf ${money(sum(todays))}` : "-"} note={current ? count(todays) : undefined} icon={CalendarDays}
+            pressed={show === "today"} onClick={() => { if (!current) setMonth(thisMonth()); pick("today"); }} />
+          <SmartCard small title={current ? t("sinc.month_total") : monthLabel(month)} value={`Rwf ${money(sum(rows))}`} note={count(rows)} icon={TrendingUp}
+            pressed={show === "all"} onClick={() => setShow("all")} />
+          {canTax && <>
+            <SmartCard small title={t("sinc.kind_daily")} value={`Rwf ${money(sum(ofKind("daily")))}`} note={count(ofKind("daily"))} icon={Wallet}
+              pressed={show === "daily"} onClick={() => pick("daily")} />
+            <SmartCard small title={t("sinc.kind_tax")} value={`Rwf ${money(sum(ofKind("tax")))}`} note={count(ofKind("tax"))} icon={Landmark}
+              pressed={show === "tax"} onClick={() => pick("tax")} />
+          </>}
+        </div>
+      )}
+
+      <div className={`${SMART_PANEL} ${isAdmin ? "hgv-grid-actions" : ""} !px-2 !pb-2 !pt-1.5`}>
+        <div className="mb-1 flex flex-wrap items-center gap-1.5 lg:grid lg:grid-cols-[1fr_auto_1fr]">
+          {canTax ? (
+            <div className="flex gap-0.5 rounded-md bg-slate-100 p-0.5 max-lg:order-last lg:justify-self-start">
               {tabBtn("daily", <Wallet size={12} />, t("sinc.kind_daily"))}
               {tabBtn("tax", <Landmark size={12} />, t("sinc.kind_tax"))}
             </div>
-          )}
-          <span className="text-[11.5px] text-slate-500">
-            {month === thisMonth() && <>{t("sinc.today")}: <b className="tabular-nums text-slate-800">{money(todayTotal)}</b> · </>}
-            {t("sinc.month_total")}: <b className="tabular-nums text-[#057642]">Rwf {money(total)}</b>
-          </span>
+          ) : <span className="max-lg:hidden" />}
+          <h2 className={`${SMART_TITLE} !text-[16px]`}>{t("sinc.title")}</h2>
           <div className="ml-auto flex gap-1">
             <input type="month" value={month} max={thisMonth()} onChange={(e) => e.target.value && setMonth(e.target.value)} aria-label={t("tinc.month")}
               className="rounded-md border border-gray-200 px-1.5 text-[11.5px] lg:h-[26px]" />
@@ -248,10 +272,10 @@ export default function StaffIncome({ t, isAdmin, canTax }: { t: T; isAdmin: boo
         )}
         {daily === null ? (
           <SkeletonRows rows={6} slim />
-        ) : rows.length === 0 ? (
+        ) : shown.length === 0 ? (
           <div className="py-6 text-center">
             <Wallet size={20} className="mx-auto mb-1 text-gray-200" />
-            <p className="text-xs font-semibold text-gray-400">{t("sinc.none")}</p>
+            <p className="text-xs font-semibold text-gray-400">{t(rows.length ? "common.no_data" : "sinc.none")}</p>
           </div>
         ) : (
           <div className="overflow-x-auto">
@@ -269,7 +293,7 @@ export default function StaffIncome({ t, isAdmin, canTax }: { t: T; isAdmin: boo
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {rows.map((r) => (
+                {shown.map((r) => (
                   <tr key={r.key} className="hover:bg-slate-50 [&>td]:px-1.5 [&>td]:py-px" title={r.notes ?? undefined}>
                     <td className="whitespace-nowrap tabular-nums">{r.day}</td>
                     <td>
@@ -277,7 +301,7 @@ export default function StaffIncome({ t, isAdmin, canTax }: { t: T; isAdmin: boo
                       {r.kind === "tax" && <span className="ml-1.5 whitespace-nowrap rounded bg-blue-50 px-1.5 py-px text-[10.5px] font-semibold text-[#0a66c2]">{r.sub}</span>}
                     </td>
                     <td>{r.payer || "-"}</td>
-                    <td className="whitespace-nowrap font-bold tabular-nums text-[#057642]">{money(r.amount)}</td>
+                    <td className="whitespace-nowrap font-bold tabular-nums text-[#0a66c2]">{money(r.amount)}</td>
                     <td className="whitespace-nowrap">{methodLabel(r.method)}</td>
                     <td>{r.reference || "-"}</td>
                     {isAdmin && <td className="whitespace-nowrap text-slate-500">{r.by ?? "-"}</td>}

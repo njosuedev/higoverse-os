@@ -3,30 +3,34 @@
 // Expenses page for Higoverse's staff: each employee records what was spent
 // (never a salary), attaches Word documents, and corrects what they recorded.
 // They see only their own; the totals, salaries and deleting stay with the
-// admin (HigoverseExpenses).
+// admin (HigoverseExpenses). Looks like the accountant's pages: SmartCard.
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Check, Pencil, Plus, Receipt, RefreshCw, X } from "lucide-react";
+import { CalendarDays, ChartPie, Check, FileWarning, Pencil, Plus, Receipt, RefreshCw, X } from "lucide-react";
 import { HV_CATEGORIES, getHvExpenses, saveHvExpense, type HvCategory, type HvExpense } from "@/lib/admin-api";
 import { useAutoRefresh } from "@/lib/hooks";
 import AmountInput from "@/app/components/ui/AmountInput";
 import Spinner from "@/app/components/ui/Spinner";
+import SmartCard, { SMART_GRID_SMALL, SMART_PANEL, SMART_TITLE, SmartCardBones } from "@/app/components/dashboard/SmartCard";
 import { SkeletonRows } from "@/app/components/ui/Skeleton";
 import { usePageLoading } from "@/lib/page-load";
 import { FileLinks, FilePicker, useExpenseFiles } from "./ExpenseFiles";
 
 type T = (k: string) => string;
+/** The card whose expenses are listed. */
+type Show = "all" | "today" | "top" | "nodoc";
 type Method = "" | "cash" | "mtn" | "bank";
 const CATEGORIES = HV_CATEGORIES.filter((c) => c !== "salary");
 const money = (n: number) => Math.round(n || 0).toLocaleString("en-US");
 const today = () => new Date().toISOString().slice(0, 10);
 const thisMonth = () => new Date().toISOString().slice(0, 7);
+const monthLabel = (p: string) => new Date(`${p}-01T00:00:00`).toLocaleDateString("en-GB", { month: "short", year: "numeric" });
 const methodLabel = (m: string | null) => (m === "mtn" ? "MTN MoMo" : m === "bank" ? "Bank" : m === "cash" ? "Cash" : "-");
 
 const input = "w-full h-8 rounded-md border border-slate-200 px-1.5 text-xs focus:outline-none focus:border-[#0a66c2] lg:h-[26px] lg:text-[11.5px]";
 const btn = "flex items-center justify-center gap-1 rounded-md border border-gray-200 px-2 py-1 text-[11.5px] font-medium text-gray-600 hover:bg-gray-50 disabled:opacity-40 lg:h-[26px] lg:py-0";
 // The form: two columns on phones, one line on computers.
-const formRow = "grid grid-cols-2 items-end gap-x-1.5 gap-y-1 border-b border-gray-100 px-2 py-1.5";
+const formRow = "grid grid-cols-2 items-end gap-x-1.5 gap-y-1 border-y border-gray-100 py-1.5";
 
 function Field({ label, children, wide }: { label: string; children: React.ReactNode; wide?: boolean }) {
   return <label className={`block min-w-0 ${wide ? "col-span-2 lg:col-span-1" : ""}`}><span className="block truncate text-[10.5px] font-medium leading-4 text-slate-500">{label}</span>{children}</label>;
@@ -37,6 +41,7 @@ const blank = () => ({ spent_on: today(), category: "transport" as HvCategory, d
 export default function StaffExpenses({ t }: { t: T }) {
   const [month, setMonth] = useState(thisMonth);
   const [rows, setRows] = useState<HvExpense[] | null>(null);
+  const [show, setShow] = useState<Show>("all");
   const [form, setForm] = useState(blank);
   const [editing, setEditing] = useState<HvExpense | null>(null);
   const files = useExpenseFiles(t);
@@ -87,7 +92,7 @@ export default function StaffExpenses({ t }: { t: T }) {
         setEditing(saved); setError(problem);
       } else {
         setNotice(t(editing ? "sexp.changed" : "sexp.saved").replace("{amount}", money(amount)).replace("{what}", what));
-        setEditing(null); files.reset();
+        setEditing(null); files.reset(); setShow("all");   // so the saved one is in the list
         setForm(editing ? blank() : { ...blank(), spent_on: form.spent_on, category: form.category, method: form.method });
       }
       if (period !== month) setMonth(period); else await load();
@@ -95,21 +100,40 @@ export default function StaffExpenses({ t }: { t: T }) {
     finally { setBusy(false); }
   }
 
-  const total = (rows ?? []).reduce((s, x) => s + x.amount, 0);
-  const todayTotal = (rows ?? []).filter((x) => x.spent_on === today()).reduce((s, x) => s + x.amount, 0);
+  // What the cards count, and what the list shows.
+  const current = month === thisMonth();
+  const all = rows ?? [];
+  const todays = current ? all.filter((x) => x.spent_on === today()) : [];
+  const noDoc = all.filter((x) => x.files.length === 0);
+  const byCategory = new Map<HvCategory, number>();
+  for (const x of all) byCategory.set(x.category, (byCategory.get(x.category) ?? 0) + x.amount);
+  const top = [...byCategory].sort((a, b) => b[1] - a[1])[0];
+  const sum = (list: HvExpense[]) => list.reduce((s, x) => s + x.amount, 0);
+  const count = (list: HvExpense[]) => `${list.length} ${t("common.records")}`;
+  const shown = show === "today" ? todays : show === "nodoc" ? noDoc : show === "top" ? all.filter((x) => x.category === top?.[0]) : all;
+  /** A second tap on a card lists everything again. */
+  const pick = (s: Show) => setShow((now) => (now === s ? "all" : s));
 
   return (
-    <div>
-      <div className={`hgv-rows overflow-hidden rounded-xl border bg-white shadow-sm ${editing ? "border-[#0a66c2]" : "border-gray-200"}`}>
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 border-b border-gray-100 bg-slate-50/60 px-2 py-1">
-          <h2 className="flex items-center gap-1.5 text-[13px] font-semibold text-gray-800">
-            {editing ? <Pencil size={14} className="text-[#0a66c2]" /> : <Receipt size={14} className="text-ink" />}
-            {t(editing ? "hvx.edit_expense" : "admin.tab_expenses")}
-          </h2>
-          <span className="text-[11.5px] text-slate-500">
-            {month === thisMonth() && <>{t("sinc.today")}: <b className="tabular-nums text-slate-800">{money(todayTotal)}</b> · </>}
-            {t("sinc.month_total")}: <b className="tabular-nums text-slate-900">Rwf {money(total)}</b>
-          </span>
+    <div className="space-y-2">
+      {/* The figures; a tap lists what each one counts */}
+      {rows === null ? <SmartCardBones n={4} small /> : (
+        <div className={`hgv-fade-in ${SMART_GRID_SMALL}`}>
+          <SmartCard small title={t("sinc.today")} value={current ? `Rwf ${money(sum(todays))}` : "-"} note={current ? count(todays) : undefined} icon={CalendarDays}
+            pressed={show === "today"} onClick={() => { if (!current) setMonth(thisMonth()); pick("today"); }} />
+          <SmartCard small title={current ? t("sinc.month_total") : monthLabel(month)} value={`Rwf ${money(sum(all))}`} note={count(all)} icon={Receipt}
+            pressed={show === "all"} onClick={() => setShow("all")} />
+          <SmartCard small title={t("sexp.top")} value={top ? `Rwf ${money(top[1])}` : "-"} note={top ? t(`hvx.cat_${top[0]}`) : t("common.no_data")} icon={ChartPie}
+            pressed={show === "top"} onClick={() => pick("top")} />
+          <SmartCard small title={t("sexp.no_doc")} value={noDoc.length.toLocaleString()} note={`Rwf ${money(sum(noDoc))}`} icon={FileWarning} tone={noDoc.length ? "orange" : "blue"}
+            pressed={show === "nodoc"} onClick={() => pick("nodoc")} />
+        </div>
+      )}
+
+      <div className={`${SMART_PANEL} hgv-grid-actions !px-2 !pb-2 !pt-1.5 ${editing ? "ring-1 ring-[#0a66c2]" : ""}`}>
+        <div className="mb-1 flex flex-wrap items-center gap-1.5 lg:grid lg:grid-cols-[1fr_auto_1fr]">
+          <span className="max-lg:hidden" />
+          <h2 className={`${SMART_TITLE} !text-[16px]`}>{t(editing ? "hvx.edit_expense" : "admin.tab_expenses")}</h2>
           <div className="ml-auto flex gap-1">
             <input type="month" value={month} max={thisMonth()} onChange={(e) => e.target.value && setMonth(e.target.value)} aria-label={t("hvx.month")}
               className="rounded-md border border-gray-200 px-1.5 text-[11.5px] lg:h-[26px]" />
@@ -174,10 +198,10 @@ export default function StaffExpenses({ t }: { t: T }) {
         </form>
         {rows === null ? (
           <SkeletonRows rows={6} slim />
-        ) : rows.length === 0 ? (
+        ) : shown.length === 0 ? (
           <div className="py-6 text-center">
             <Receipt size={20} className="mx-auto mb-1 text-gray-200" />
-            <p className="text-xs font-semibold text-gray-400">{t("hvx.none")}</p>
+            <p className="text-xs font-semibold text-gray-400">{t(all.length ? "common.no_data" : "hvx.none")}</p>
           </div>
         ) : (
           <div className="overflow-x-auto">
@@ -191,20 +215,20 @@ export default function StaffExpenses({ t }: { t: T }) {
                   <th>{t("hvx.method")}</th>
                   <th>{t("hvx.reference")}</th>
                   <th>{t("xfile.col")}</th>
-                  <th className="w-px bg-slate-50 sm:sticky sm:right-0" />
+                  <th className="w-px" />
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {rows.map((x) => (
+                {shown.map((x) => (
                   <tr key={x.id} title={x.notes ?? undefined} className={`group [&>td]:px-1.5 [&>td]:py-px ${editing?.id === x.id ? "bg-blue-50" : "hover:bg-slate-50"}`}>
                     <td className="whitespace-nowrap tabular-nums">{x.spent_on}</td>
                     <td className="font-semibold text-slate-800">{x.description}</td>
                     <td><span className="whitespace-nowrap rounded bg-amber-50 px-1.5 py-px text-[10.5px] font-semibold text-amber-800">{t(`hvx.cat_${x.category}`)}</span></td>
-                    <td className="whitespace-nowrap font-bold tabular-nums text-slate-900">{money(x.amount)}</td>
+                    <td className="whitespace-nowrap font-bold tabular-nums text-[#0a66c2]">{money(x.amount)}</td>
                     <td className="whitespace-nowrap">{methodLabel(x.method)}</td>
                     <td>{x.reference || "-"}</td>
                     <td><FileLinks t={t} files={x.files} onError={setError} /></td>
-                    <td className="whitespace-nowrap bg-white text-right group-hover:bg-slate-50 sm:sticky sm:right-0">
+                    <td className="whitespace-nowrap">
                       <button onClick={() => edit(x)} disabled={busy} aria-label={`${t("common.edit")} ${x.description ?? ""}`} title={t("common.edit")}
                         className="inline-flex items-center gap-1 rounded px-1 text-[11px] font-semibold text-[#0a66c2] hover:bg-blue-50 disabled:opacity-40">
                         <Pencil size={12} /> {t("common.edit")}
