@@ -125,7 +125,7 @@ export default function StaffHome({ t, lang }: { t: (k: string) => string; lang:
                 <YAxis tick={AXIS} axisLine={false} tickLine={false} tickFormatter={short} />
                 <ReferenceLine y={0} stroke="var(--hgv-chart-axis)" />
                 <Tooltip contentStyle={TOOLTIP_STYLE} itemStyle={{ color: "inherit" }} cursor={{ stroke: "var(--hgv-chart-axis)" }} formatter={tip} />
-                <Line type="linear" dataKey="total" name={t("hgr.total")} stroke={LINE} strokeWidth={2} dot={false}
+                <Line type="linear" dataKey="total" name={t("hgr.total")} stroke={LINE} strokeWidth={2} strokeDasharray="6 4" dot={false}
                   activeDot={{ r: 4, strokeWidth: 2, stroke: "var(--color-paper, #fff)" }} />
               </LineChart>
             </ResponsiveContainer>

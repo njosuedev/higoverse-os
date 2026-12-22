@@ -81,15 +81,6 @@ function PersonCell({ onOpen, title, children }: { onOpen?: () => void; title: s
     ? <button type="button" onClick={onOpen} title={title} className={`${row} rounded-lg text-left hover:underline`}>{children}</button>
     : <div className={row}>{children}</div>;
 }
-function timeAgo(s: string | null, t: (key: string) => string) {
-  if (!s) return t("admin.never");
-  const secs = Math.floor((Date.now() - parseUTC(s).getTime()) / 1000);
-  if (secs < 5)     return t("admin.just_now");
-  if (secs < 60)    return `${secs}${t("admin.ago_suffix_s")}`;
-  if (secs < 3600)  return `${Math.floor(secs / 60)}${t("admin.ago_suffix_m")}`;
-  if (secs < 86400) return `${Math.floor(secs / 3600)}${t("admin.ago_suffix_h")}`;
-  return `${Math.floor(secs / 86400)}${t("admin.ago_suffix_d")}`;
-}
 function isOnline(s: string | null) {
   return !!s && (Date.now() - parseUTC(s).getTime()) / 1000 < 300;
 }
@@ -142,13 +133,6 @@ function Field({ label, required, icon: Icon, error, hint, children }: {
   );
 }
 
-// ── Live refresh countdown: re-renders itself each second, not the page ──────
-function Countdown({ deadline, label }: { deadline: number; label: string }) {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => { const id = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(id); }, []);
-  return <>{label} {Math.max(0, Math.ceil((deadline - now) / 1000))}s</>;
-}
-
 // ── Confirm dialog ────────────────────────────────────────────────────────────
 interface ConfirmState {
   type: "delete-shop" | "delete-user";
@@ -196,7 +180,6 @@ function AdminPanel() {
   // TINs on the tax clients list: matching companies are marked "Tax client".
   const [taxTins, setTaxTins]             = useState<Set<string>>(new Set());
   const [editingUser, setEditingUser]     = useState<AdminUser | null>(null);
-  const [lastUpdated, setLastUpdated]     = useState<Date | null>(null);
 
   // Create-shop modal state
   const [showCreateShop, setShowCreateShop] = useState(false);
@@ -225,9 +208,8 @@ function AdminPanel() {
   const [creatingUser, setCreatingUser]       = useState(false);
   const [showUserPassword, setShowUserPassword] = useState(false);
 
-  // When the next silent refresh is due (shown by <Countdown>).
-  const [nextAt, setNextAt]               = useState(() => Date.now() + POLL_INTERVAL * 1000);
-  const nextAtRef                         = useRef(nextAt);
+  // When the next silent refresh is due; set by each load.
+  const nextAtRef                         = useRef(Infinity);
 
   useEffect(() => {
     if (!ready) return;
@@ -238,12 +220,11 @@ function AdminPanel() {
   const loadAll = useCallback(async (silent = false) => {
     if (!silent) setLoading(true); else setRefreshing(true);
     setError(null);
+    nextAtRef.current = Date.now() + POLL_INTERVAL * 1000;
     try {
       if (!isAdmin) {
         setUsers(await getAdminUsers());
-        setLastUpdated(new Date());
         nextAtRef.current = Date.now() + POLL_INTERVAL * 1000;
-        setNextAt(nextAtRef.current);
         return;
       }
       const [s, sh, u, ins, tc] = await Promise.all([
@@ -253,9 +234,7 @@ function AdminPanel() {
       setStats(s); setShops(sh); setUsers(u);
       if (ins) setInsights(ins);
       if (tc) setTaxTins(new Set(tc.map((c) => c.tin).filter((x): x is string => !!x)));
-      setLastUpdated(new Date());
       nextAtRef.current = Date.now() + POLL_INTERVAL * 1000;
-      setNextAt(nextAtRef.current);
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : t("admin.err_load"));
     } finally { setLoading(false); setRefreshing(false); }
@@ -643,10 +622,6 @@ function AdminPanel() {
             </div>
             <div className="flex items-center gap-2.5">
               <OnlineColleagues />
-              <div className="text-[11px] text-white/60 flex items-center gap-1.5">
-                {refreshing ? t("admin.updating") : <Countdown deadline={nextAt} label={t("admin.refreshes_in")} />}
-                {lastUpdated && !refreshing && <span className="text-white/30">· {timeAgo(lastUpdated.toISOString(), t)}</span>}
-              </div>
               <button onClick={() => loadAll(true)} disabled={loading || refreshing}
                 className="flex items-center gap-1.5 text-[11px] px-2.5 py-0.5 rounded-full bg-white/10 border border-white/15 text-white hover:bg-white/20 transition disabled:opacity-40 font-medium backdrop-blur-sm">
                 <RefreshCw size={11} className={refreshing ? "animate-spin" : ""} />
