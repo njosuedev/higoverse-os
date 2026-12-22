@@ -975,6 +975,7 @@ def test_staff_reach_nothing_else_in_the_panel(client):
                ("GET", "/api/v1/admin/tax-done"), ("PUT", "/api/v1/admin/tax-clients/{client_id}/done"),
                ("POST", "/api/v1/admin/tax-payments"), ("GET", "/api/v1/admin/tax-payments/recent"),
                ("GET", "/api/v1/admin/hv-incomes"), ("POST", "/api/v1/admin/hv-incomes"),
+               ("PATCH", "/api/v1/admin/hv-incomes/{income_id}"),
                ("GET", "/api/v1/admin/hv-expenses"), ("POST", "/api/v1/admin/hv-expenses"),
                ("PATCH", "/api/v1/admin/hv-expenses/{exp_id}"), ("POST", "/api/v1/admin/hv-expenses/{exp_id}/files"),
                ("GET", "/api/v1/admin/hv-expense-files/{file_id}"), ("DELETE", "/api/v1/admin/hv-expense-files/{file_id}"),
@@ -1065,9 +1066,16 @@ def test_every_staff_member_records_daily_income(client):
     # It counts as income in the admin's monthly summary.
     before = client.get("/api/v1/admin/hv-expenses/summary?period=2026-04", headers=h).json()["data"]["income"]
     assert before >= 45000
-    # Only the admin corrects or deletes.
-    body = {"received_on": "2026-04-03", "description": "Website setup", "amount": 50000}
-    assert client.patch(f"{url}/{x['id']}", headers=s, json=body).status_code == 403
+    # Each corrects only their own; the admin corrects any and alone deletes.
+    body = {"received_on": "2026-04-03", "description": "Website setup", "amount": 47000}
+    assert client.patch(f"{url}/{x['id']}", headers=other, json=body).status_code == 404
+    assert client.patch(f"{url}/{x['id']}", json=body).status_code in (401, 403)
+    assert client.patch(f"{url}/{x['id']}", headers=s, json={**body, "amount": 0}).status_code == 422
+    r = client.patch(f"{url}/{x['id']}", headers=s, json=body)
+    assert r.status_code == 200 and r.json()["data"]["amount"] == 47000 and r.json()["data"]["created_by"] == x["created_by"]
+    told = [n["kind"] for n in client.get("/api/v1/admin/hv-notifications", headers=h).json()["data"]["items"]]
+    assert "income_edit" in told
+    body["amount"] = 50000
     assert client.delete(f"{url}/{x['id']}", headers=s).status_code == 403
     assert client.patch(f"{url}/{x['id']}", headers=h, json=body).json()["data"]["amount"] == 50000
     assert client.get("/api/v1/admin/hv-expenses/summary?period=2026-04", headers=h).json()["data"]["income"] == before + 5000

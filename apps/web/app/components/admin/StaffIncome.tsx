@@ -4,13 +4,13 @@
 // day's income (a service, a sale, a one-off job…). Only employees the admin
 // allowed (and the admin) also record what a tax client paid; they still never
 // see the agreed fees: the server refuses a payment over what is owed without
-// naming any figure. Staff list only what they recorded; correcting and
-// deleting stay with the admin. Looks like the accountant's pages: SmartCard.
+// naming any figure. Staff list and correct only the daily income they
+// recorded; tax payments and deleting stay with the admin. Looks like the accountant's pages: SmartCard.
 
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { CalendarDays, Check, Landmark, Plus, RefreshCw, Trash2, TrendingUp, Wallet, X } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { CalendarDays, Check, Landmark, Pencil, Plus, RefreshCw, Trash2, TrendingUp, Wallet, X } from "lucide-react";
 import {
-  deleteHvIncome, getHvIncomes, getRecentTaxPayments, getTaxClients, recordHvIncome, recordTaxPayment,
+  deleteHvIncome, editHvIncome, getHvIncomes, getRecentTaxPayments, getTaxClients, recordHvIncome, recordTaxPayment,
   type HvIncome, type RecentTaxPayment, type TaxClient,
 } from "@/lib/admin-api";
 import { useAutoRefresh } from "@/lib/hooks";
@@ -66,6 +66,9 @@ export default function StaffIncome({ t, isAdmin, canTax }: { t: T; isAdmin: boo
   const [clients, setClients] = useState<TaxClient[] | null>(null);
   const [dForm, setDForm] = useState(blankDaily);
   const [tForm, setTForm] = useState(blankTax);
+  const [editing, setEditing] = useState<string | null>(null);   // the daily income being corrected
+  const formRef = useRef<HTMLFormElement>(null);
+  const whatRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -118,17 +121,33 @@ export default function StaffIncome({ t, isAdmin, canTax }: { t: T; isAdmin: boo
   const pick = (s: Show) => setShow((now) => (now === s ? "all" : s));
   const cards = canTax ? SMART_GRID_SMALL : "grid grid-cols-2 gap-2";
 
+  function edit(id: string) {
+    const x = daily?.find((d) => d.id === id);
+    if (!x) return;
+    setKind("daily"); setEditing(id); setConfirmDel(null); setError(null); setNotice(null);
+    setDForm({ received_on: x.received_on, description: x.description, payer: x.payer ?? "", amount: String(x.amount),
+      method: x.method ?? "", reference: x.reference ?? "", notes: x.notes ?? "" });
+    // After the daily form is on screen (the tax one may have been open).
+    requestAnimationFrame(() => {
+      formRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+      whatRef.current?.focus({ preventScroll: true });
+    });
+  }
+  function stopEditing() { setEditing(null); setDForm(blankDaily()); setError(null); }
+
   async function saveDaily() {
     const amount = Number(dForm.amount);
     if (!dForm.description.trim()) { setError(t("sinc.err_what")); return; }
     if (!(amount > 0)) { setError(t("tinc.err_amount")); return; }
     setBusy(true); setError(null); setNotice(null);
     try {
-      await recordHvIncome({ received_on: dForm.received_on, description: dForm.description, payer: dForm.payer || null, amount,
-        method: dForm.method || null, reference: dForm.reference || null, notes: dForm.notes || null });
-      setNotice(t("sinc.saved_daily").replace("{amount}", money(amount)).replace("{what}", dForm.description.trim()));
+      const entry = { received_on: dForm.received_on, description: dForm.description, payer: dForm.payer || null, amount,
+        method: dForm.method || null, reference: dForm.reference || null, notes: dForm.notes || null };
+      if (editing) await editHvIncome(editing, entry); else await recordHvIncome(entry);
+      setNotice(t(editing ? "sexp.changed" : "sinc.saved_daily").replace("{amount}", money(amount)).replace("{what}", dForm.description.trim()));
       setShow("all");   // so the new one is in the list
-      setDForm((f) => ({ ...blankDaily(), received_on: f.received_on, method: f.method }));
+      setEditing(null);
+      setDForm((f) => (editing ? blankDaily() : { ...blankDaily(), received_on: f.received_on, method: f.method }));
       if (!dForm.received_on.startsWith(month)) setMonth(dForm.received_on.slice(0, 7)); else await load();
     } catch (e) { setError(e instanceof Error ? e.message : t("common.error")); }
     finally { setBusy(false); }
@@ -153,24 +172,27 @@ export default function StaffIncome({ t, isAdmin, canTax }: { t: T; isAdmin: boo
 
   async function remove(id: string) {
     setBusy(true); setError(null);
-    try { await deleteHvIncome(id); setConfirmDel(null); await load(); }
+    try { await deleteHvIncome(id); setConfirmDel(null); if (editing === id) stopEditing(); await load(); }
     catch (e) { setError(e instanceof Error ? e.message : t("common.error")); }
     finally { setBusy(false); }
   }
 
   const tabBtn = (k: Kind, icon: React.ReactNode, label: string) => (
-    <button type="button" onClick={() => { setKind(k); setError(null); }} aria-pressed={kind === k}
+    <button type="button" onClick={() => { if (editing) stopEditing(); setKind(k); setError(null); }} aria-pressed={kind === k}
       className={`flex items-center gap-1 rounded px-2 py-0.5 text-[11.5px] font-semibold ${kind === k ? "bg-white text-[#0a66c2] shadow-sm" : "text-slate-500 hover:text-slate-700"}`}>
       {icon} {label}
     </button>
   );
   const showTax = canTax && kind === "tax";
   const submit = (
+    <span className="col-span-2 flex justify-end gap-1 lg:col-span-1">
+    {editing && <button type="button" onClick={stopEditing} disabled={busy} className={btn}>{t("common.cancel")}</button>}
     <button type="submit" disabled={busy || (showTax && !clients)}
       title={t(showTax ? (isAdmin ? "sinc.hint_admin" : "sinc.hint_staff") : (isAdmin ? "sinc.hint_daily_admin" : "sinc.hint_daily_staff"))}
-      className="col-span-2 bg-[#0a66c2] lg:col-span-1 flex shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-md px-2.5 py-1.5 text-[11.5px] font-semibold text-white disabled:opacity-50 lg:h-[26px] lg:py-0">
-      {busy ? <Spinner size={13} /> : <Plus size={13} />} {t(showTax ? "tinc.record" : "sinc.record_daily")}
+      className="flex-1 bg-[#0a66c2] flex shrink-0 items-center justify-center gap-1 whitespace-nowrap rounded-md px-2.5 py-1.5 text-[11.5px] font-semibold text-white disabled:opacity-50 lg:h-[26px] lg:py-0">
+      {busy ? <Spinner size={13} /> : editing ? <Check size={13} /> : <Plus size={13} />} {t(showTax ? "tinc.record" : editing ? "hvx.save" : "sinc.record_daily")}
     </button>
+    </span>
   );
 
   return (
@@ -191,7 +213,7 @@ export default function StaffIncome({ t, isAdmin, canTax }: { t: T; isAdmin: boo
         </div>
       )}
 
-      <div className={`${SMART_PANEL} ${isAdmin ? "hgv-grid-actions" : ""} !px-2 !pb-2 !pt-1.5`}>
+      <div className={`${SMART_PANEL} hgv-grid-actions !px-2 !pb-2 !pt-1.5 ${editing ? "ring-1 ring-[#0a66c2]" : ""}`}>
         <div className="mb-1 flex flex-wrap items-center gap-1.5 lg:grid lg:grid-cols-[1fr_auto_1fr]">
           {canTax ? (
             <div className="flex gap-0.5 rounded-md bg-slate-100 p-0.5 max-lg:order-last lg:justify-self-start">
@@ -199,7 +221,7 @@ export default function StaffIncome({ t, isAdmin, canTax }: { t: T; isAdmin: boo
               {tabBtn("tax", <Landmark size={12} />, t("sinc.kind_tax"))}
             </div>
           ) : <span className="max-lg:hidden" />}
-          <h2 className={`${SMART_TITLE} !text-[16px]`}>{t("sinc.title")}</h2>
+          <h2 className={`${SMART_TITLE} !text-[16px]`}>{t(editing ? "sinc.edit" : "sinc.title")}</h2>
           <div className="ml-auto flex gap-1">
             <input type="month" value={month} max={thisMonth()} onChange={(e) => e.target.value && setMonth(e.target.value)} aria-label={t("tinc.month")}
               className="rounded-md border border-gray-200 px-1.5 text-[11.5px] lg:h-[26px]" />
@@ -223,13 +245,13 @@ export default function StaffIncome({ t, isAdmin, canTax }: { t: T; isAdmin: boo
         )}
 
         {!showTax ? (
-          <form onSubmit={(e) => { e.preventDefault(); void saveDaily(); }}
+          <form ref={formRef} onSubmit={(e) => { e.preventDefault(); void saveDaily(); }}
             className={`${formRow} lg:grid-cols-[112px_minmax(0,1.4fr)_minmax(0,1fr)_100px_92px_100px_minmax(0,1fr)_auto]`}>
             <Field label={t("sinc.day")}>
               <input type="date" className={input} value={dForm.received_on} max={today()} onChange={(e) => e.target.value && setDForm({ ...dForm, received_on: e.target.value })} />
             </Field>
             <Field label={t("sinc.what")}>
-              <input className={input} value={dForm.description} maxLength={255} placeholder={t("sinc.what_ph")} onChange={(e) => setDForm({ ...dForm, description: e.target.value })} />
+              <input ref={whatRef} className={input} value={dForm.description} maxLength={255} placeholder={t("sinc.what_ph")} onChange={(e) => setDForm({ ...dForm, description: e.target.value })} />
             </Field>
             <Field label={t("sinc.payer")}>
               <input className={input} value={dForm.payer} maxLength={255} onChange={(e) => setDForm({ ...dForm, payer: e.target.value })} />
@@ -293,12 +315,12 @@ export default function StaffIncome({ t, isAdmin, canTax }: { t: T; isAdmin: boo
                   <th>{t("tinc.method")}</th>
                   <th>{t("tinc.reference")}</th>
                   {isAdmin && <th>{t("sinc.by")}</th>}
-                  {isAdmin && <th className="w-px" />}
+                  <th className="w-px" />
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {shown.map((r) => (
-                  <tr key={r.key} className="hover:bg-slate-50 [&>td]:px-1.5 [&>td]:py-px" title={r.notes ?? undefined}>
+                  <tr key={r.key} className={`[&>td]:px-1.5 [&>td]:py-px ${editing === r.id ? "bg-blue-50" : "hover:bg-slate-50"}`} title={r.notes ?? undefined}>
                     <td className="whitespace-nowrap tabular-nums">{r.day}</td>
                     <td>
                       <span className="font-semibold text-slate-800">{r.what}</span>
@@ -309,19 +331,23 @@ export default function StaffIncome({ t, isAdmin, canTax }: { t: T; isAdmin: boo
                     <td className="whitespace-nowrap">{methodLabel(r.method)}</td>
                     <td>{r.reference || "-"}</td>
                     {isAdmin && <td className="whitespace-nowrap text-slate-500">{r.by ?? "-"}</td>}
-                    {isAdmin && (
-                      <td className="whitespace-nowrap text-right">
-                        {r.kind === "daily" && (confirmDel === r.id ? (
+                    <td className="whitespace-nowrap text-right">
+                        {r.kind === "daily" && (isAdmin && confirmDel === r.id ? (
                           <span className="flex items-center justify-end gap-1">
                             <button onClick={() => void remove(r.id)} disabled={busy} className="rounded bg-red-600 px-2 py-0.5 text-[11px] font-semibold text-white">{t("common.delete")}</button>
                             <button onClick={() => setConfirmDel(null)} aria-label={t("common.cancel")} className="rounded p-1 text-gray-400 hover:bg-gray-100"><X size={12} /></button>
                           </span>
                         ) : (
-                          <button onClick={() => setConfirmDel(r.id)} disabled={busy} aria-label={t("common.delete")} title={t("common.delete")}
-                            className="rounded p-1 text-gray-400 hover:bg-red-50 hover:text-red-600"><Trash2 size={13} /></button>
+                          <span className="flex items-center justify-end gap-0.5">
+                          <button onClick={() => edit(r.id)} disabled={busy} aria-label={`${t("common.edit")} ${r.what}`} title={t("common.edit")}
+                            className="inline-flex items-center gap-1 rounded px-1 text-[11px] font-semibold text-[#0a66c2] hover:bg-blue-50 disabled:opacity-40">
+                            <Pencil size={12} /> {t("common.edit")}
+                          </button>
+                          {isAdmin && <button onClick={() => setConfirmDel(r.id)} disabled={busy} aria-label={t("common.delete")} title={t("common.delete")}
+                            className="rounded p-1 text-gray-400 hover:bg-red-50 hover:text-red-600"><Trash2 size={13} /></button>}
+                          </span>
                         ))}
-                      </td>
-                    )}
+                    </td>
                   </tr>
                 ))}
               </tbody>

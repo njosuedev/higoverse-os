@@ -577,6 +577,11 @@ export async function recordHvIncome(p: HvIncomeInput): Promise<HvIncome> {
   return (await adminRequest("/api/v1/admin/hv-incomes", { method: "POST", body: JSON.stringify(p) })).data;
 }
 
+/** Correct one (a staff member: only what they recorded). */
+export async function editHvIncome(id: string, p: HvIncomeInput): Promise<HvIncome> {
+  return (await adminRequest(`/api/v1/admin/hv-incomes/${id}`, { method: "PATCH", body: JSON.stringify(p) })).data;
+}
+
 /** Admin only. */
 export async function deleteHvIncome(id: string): Promise<void> {
   await adminRequest(`/api/v1/admin/hv-incomes/${id}`, { method: "DELETE" });

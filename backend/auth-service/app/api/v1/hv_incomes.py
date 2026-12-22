@@ -1,11 +1,11 @@
 """Higoverse's daily income other than tax clients' fees (a service, a sale,
 a one-off job…). Every Higoverse employee and the admin may record it; an
-employee lists only what they recorded, the admin lists everything and
-corrects or deletes. It counts as income in the admin's Expenses summary.
+employee lists and corrects only what they recorded; the admin lists and
+corrects everything, and alone deletes. It counts as income in the admin's Expenses summary.
 
 GET    /hv-incomes?month=YYYY-MM     that month's, newest recorded first
 POST   /hv-incomes
-PATCH  /hv-incomes/{id}              admin only
+PATCH  /hv-incomes/{id}              a staff member: only what they recorded
 DELETE /hv-incomes/{id}              admin only
 """
 import uuid as _uuid
@@ -87,19 +87,20 @@ def record_income(body: IncomeIn, db: Session = Depends(get_db), me: User = Depe
     return {"success": True, "data": _fmt(x)}
 
 
-def _get(db: Session, income_id: str) -> HvIncome:
+def _get(db: Session, income_id: str, me: User) -> HvIncome:
+    """The income, if this person may touch it (staff: only their own)."""
     try:
         x = db.query(HvIncome).filter(HvIncome.id == _uuid.UUID(income_id)).first()
     except ValueError:
         x = None
-    if not x:
+    if not x or (me.role != "admin" and x.created_by != me.email):
         raise HTTPException(status_code=404, detail="Income not found")
     return x
 
 
 @router.patch("/hv-incomes/{income_id}")
-def edit_income(income_id: str, body: IncomeIn, db: Session = Depends(get_db), admin: User = Depends(require_admin)):
-    x = _get(db, income_id)
+def edit_income(income_id: str, body: IncomeIn, db: Session = Depends(get_db), me: User = Depends(require_platform)):
+    x = _get(db, income_id, me)
     if not body.description:
         raise HTTPException(status_code=422, detail="Say what the income was for")
     fields = ("received_on", "description", "payer", "amount", "method", "reference", "notes")
@@ -110,8 +111,11 @@ def edit_income(income_id: str, body: IncomeIn, db: Session = Depends(get_db), a
     norm = lambda v: float(v) if isinstance(v, Decimal) else v if v is None else str(v)  # noqa: E731
     changed = {k: [norm(before[k]), norm(getattr(x, k))] for k in fields if norm(before[k]) != norm(getattr(x, k))}
     if changed:
-        _audit(db, admin, "income.edit", "income", x.id, x.description, changes=changed)
-        tell_recorder(db, admin, "income_fixed", x.description, x.created_by)
+        _audit(db, me, "income.edit", "income", x.id, x.description, changes=changed)
+        if x.created_by == me.email:
+            tell_admins(db, me, "income_edit", x.description)
+        else:
+            tell_recorder(db, me, "income_fixed", x.description, x.created_by)
     db.commit()
     db.refresh(x)
     return {"success": True, "data": _fmt(x)}
@@ -119,7 +123,7 @@ def edit_income(income_id: str, body: IncomeIn, db: Session = Depends(get_db), a
 
 @router.delete("/hv-incomes/{income_id}")
 def delete_income(income_id: str, db: Session = Depends(get_db), admin: User = Depends(require_admin)):
-    x = _get(db, income_id)
+    x = _get(db, income_id, admin)
     _audit(db, admin, "income.delete", "income", x.id, x.description, amount=float(x.amount), day=x.received_on.isoformat())
     tell_recorder(db, admin, "income_deleted", x.description, x.created_by)
     db.delete(x)
