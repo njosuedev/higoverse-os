@@ -1,5 +1,5 @@
 """Messages between the people of one business (owner and up to three
-employees), end-to-end encrypted: this service only stores and relays
+employees), or between Higoverse's own people, end-to-end encrypted: this service only stores and relays
 ciphertexts and public keys (see app/models/chat.py).
 
 PUT  /chat/devices                     register this device's public key
@@ -20,12 +20,15 @@ from pydantic import BaseModel, Field
 from sqlalchemy import and_, or_
 from sqlalchemy.orm import Session
 
+from app.core.activity_log import PLATFORM_ROOM
 from app.core.events import emit
 from app.core.security import get_current_user
 from app.db.database import get_db
 from app.models.chat import ChatAttachment, ChatDevice, ChatMessage, ChatMessageKey
 
 router = APIRouter(prefix="/chat", tags=["Messages"])
+
+PLATFORM_ROLES = {"admin", "hv_staff"}
 
 _MAX_TEXT = 24_000   # base64 of a few thousand characters of text
 _MAX_KEYS = 64       # devices a message can be wrapped for
@@ -65,6 +68,14 @@ class AttachmentIn(BaseModel):
 
 class ReadIn(BaseModel):
     with_user: str = Field(..., alias="with", max_length=64)
+
+
+def chat_user(user: dict = Depends(get_current_user)) -> dict:
+    """Higoverse's own people (admin and staff) belong to no business: they
+    write to each other in a room of their own, the live hub's too."""
+    if not user.get("shop_id") and user.get("role") in PLATFORM_ROLES:
+        return {**user, "shop_id": PLATFORM_ROOM}
+    return user
 
 
 def _shop(user: dict) -> str:
@@ -113,7 +124,7 @@ def _pair(shop: str, a: str, b: str):
 
 
 @router.put("/devices")
-def register_device(payload: DeviceIn, db: Session = Depends(get_db), user: dict = Depends(get_current_user)):
+def register_device(payload: DeviceIn, db: Session = Depends(get_db), user: dict = Depends(chat_user)):
     shop, me = _shop(user), str(user["user_id"])
     d = db.query(ChatDevice).filter(ChatDevice.id == payload.id).first()
     if d and (d.user_id != me or d.shop_id != shop):
@@ -129,7 +140,7 @@ def register_device(payload: DeviceIn, db: Session = Depends(get_db), user: dict
 
 
 @router.get("/devices")
-def list_devices(users: str = Query(..., max_length=2000), db: Session = Depends(get_db), user: dict = Depends(get_current_user)):
+def list_devices(users: str = Query(..., max_length=2000), db: Session = Depends(get_db), user: dict = Depends(chat_user)):
     shop = _shop(user)
     ids = [u for u in dict.fromkeys(x.strip() for x in users.split(",")) if u][:10]
     since = datetime.now(timezone.utc) - timedelta(days=_ACTIVE_DAYS)
@@ -150,7 +161,7 @@ def list_devices(users: str = Query(..., max_length=2000), db: Session = Depends
 
 
 @router.post("/messages")
-def send_message(payload: MessageIn, db: Session = Depends(get_db), user: dict = Depends(get_current_user)):
+def send_message(payload: MessageIn, db: Session = Depends(get_db), user: dict = Depends(chat_user)):
     shop, me = _shop(user), str(user["user_id"])
     if payload.recipient_id == me:
         raise HTTPException(status_code=400, detail="Choose someone to write to.")
@@ -192,7 +203,7 @@ def conversation(
     before: str | None = Query(None, max_length=40),
     limit: int = Query(40, ge=1, le=100),
     db: Session = Depends(get_db),
-    user: dict = Depends(get_current_user),
+    user: dict = Depends(chat_user),
 ):
     shop, me = _shop(user), str(user["user_id"])
     q = db.query(ChatMessage).filter(_pair(shop, me, with_user))
@@ -206,7 +217,7 @@ def conversation(
 
 
 @router.get("/conversations")
-def conversations(device_id: str = Query(..., max_length=64), db: Session = Depends(get_db), user: dict = Depends(get_current_user)):
+def conversations(device_id: str = Query(..., max_length=64), db: Session = Depends(get_db), user: dict = Depends(chat_user)):
     shop, me = _shop(user), str(user["user_id"])
     recent = (db.query(ChatMessage)
               .filter(ChatMessage.shop_id == shop, or_(ChatMessage.sender_id == me, ChatMessage.recipient_id == me))
@@ -227,7 +238,7 @@ def conversations(device_id: str = Query(..., max_length=64), db: Session = Depe
 
 
 @router.post("/read")
-def mark_read(payload: ReadIn, db: Session = Depends(get_db), user: dict = Depends(get_current_user)):
+def mark_read(payload: ReadIn, db: Session = Depends(get_db), user: dict = Depends(chat_user)):
     shop, me = _shop(user), str(user["user_id"])
     now = datetime.now(timezone.utc)
     n = (db.query(ChatMessage)
@@ -241,7 +252,7 @@ def mark_read(payload: ReadIn, db: Session = Depends(get_db), user: dict = Depen
 
 
 @router.post("/attachments")
-def upload_attachment(payload: AttachmentIn, db: Session = Depends(get_db), user: dict = Depends(get_current_user)):
+def upload_attachment(payload: AttachmentIn, db: Session = Depends(get_db), user: dict = Depends(chat_user)):
     shop, me = _shop(user), str(user["user_id"])
     a = ChatAttachment(shop_id=shop, uploader_id=me, data=payload.data)
     db.add(a)
@@ -250,7 +261,7 @@ def upload_attachment(payload: AttachmentIn, db: Session = Depends(get_db), user
 
 
 @router.get("/attachments/{attachment_id}")
-def get_attachment(attachment_id: str, db: Session = Depends(get_db), user: dict = Depends(get_current_user)):
+def get_attachment(attachment_id: str, db: Session = Depends(get_db), user: dict = Depends(chat_user)):
     a = db.query(ChatAttachment).filter(ChatAttachment.id == attachment_id, ChatAttachment.shop_id == _shop(user)).first()
     if not a:
         raise HTTPException(status_code=404, detail="File not found.")

@@ -1,4 +1,4 @@
-import { LayoutDashboard, Store, Users, Landmark, History, KeyRound, ScrollText, Receipt, Wallet } from "lucide-react";
+import { LayoutDashboard, Store, Users, Landmark, History, KeyRound, ScrollText, Receipt, Wallet, MessageCircle } from "lucide-react";
 
 // The platform admin's sections. The admin manages companies, the people in
 // them, Higoverse's own tax clients and Higoverse's own expenses — never a company's own sales, stock
@@ -11,6 +11,7 @@ export const ADMIN_TABS = [
   { key: "clients",  label: "admin.tab_clients",  icon: Landmark },
   { key: "income",   label: "admin.tab_income",   icon: Wallet },
   { key: "expenses", label: "admin.tab_expenses", icon: Receipt },
+  { key: "messages", label: "chat.title",         icon: MessageCircle },
   { key: "logs",     label: "admin.tab_logs",     icon: ScrollText },
   { key: "activity", label: "admin.tab_activity", icon: History },
   { key: "account",  label: "admin.tab_account",  icon: KeyRound },
@@ -19,7 +20,7 @@ export const ADMIN_TABS = [
 export type AdminTab = (typeof ADMIN_TABS)[number]["key"];
 
 // What a Higoverse employee sees of the panel (the server refuses the rest).
-const STAFF_TABS: readonly AdminTab[] = ["clients", "income", "expenses", "users", "account"];
+const STAFF_TABS: readonly AdminTab[] = ["clients", "income", "expenses", "messages", "users", "account"];
 
 /** The sections this person may open; the first one is where they start. */
 export function adminTabsFor(role: string | null | undefined) {

@@ -3,12 +3,15 @@
 import Link from "next/link";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
-import { ChevronDown, Globe, LogOut, Monitor, Moon, ShieldCheck, Sun, User as UserIcon } from "lucide-react";
+import { ChevronDown, Globe, LogOut, MessageCircle, Monitor, Moon, ShieldCheck, Sun, User as UserIcon } from "lucide-react";
 import { useAuth } from "@/lib/auth-context";
 import { useLanguage } from "@/lib/language-context";
 import { useThemePref } from "@/lib/theme";
 import { LANGUAGES } from "@/lib/i18n";
-import { useMyProfile } from "@/lib/my-profile";
+import { useAutoRefresh } from "@/lib/hooks";
+import { refreshMyProfile, useMyProfile } from "@/lib/my-profile";
+import { startChat, unreadTotal, useChat } from "@/lib/chat";
+import StaffBell, { BarBadge } from "@/app/components/admin/StaffBell";
 import { adminTabHref, adminTabsFor, toAdminTab, type AdminTab } from "@/lib/admin-nav";
 
 /** The platform admin's own frame: a dark bar marked "Admin", and the admin
@@ -37,19 +40,31 @@ function AdminBar() {
     return () => document.removeEventListener("mousedown", onOutside);
   }, []);
 
+  // Messages from colleagues arrive on every page of the panel.
+  useEffect(() => { if (user?.id) void startChat(); }, [user?.id]);
+  const unread = unreadTotal(useChat());
+
   const { profile } = useMyProfile();
+  useAutoRefresh(refreshMyProfile, 10 * 60_000, ["auth"]);
   const initial = (user?.name?.[0] ?? user?.email?.[0] ?? "A").toUpperCase();
 
   return (
     <header className="hgv-no-print fixed top-0 left-0 right-0 z-50 flex h-[calc(52px+env(safe-area-inset-top))] items-center justify-between bg-[#1d2226] pt-[env(safe-area-inset-top)] pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] text-white sm:pl-[max(1rem,env(safe-area-inset-left))] sm:pr-[max(1rem,env(safe-area-inset-right))]">
       <Link href="/admin" className="flex items-center gap-2.5 rounded-press focus:outline-none focus-visible:ring-2 focus-visible:ring-white">
         <img src="/higoverse-logo.png" alt="Higoverse" draggable={false} className="h-8 w-8 rounded-press object-cover" />
-        <span className="font-display text-[17px] font-semibold tracking-tight">Higoverse</span>
-        <span className="flex items-center gap-1 rounded-full bg-[#cc1016] px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide">
+        <span className="font-display text-[17px] font-semibold tracking-tight max-sm:hidden">Higoverse</span>
+        <span className="flex items-center gap-1 whitespace-nowrap rounded-full bg-[#cc1016] px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide">
           <ShieldCheck size={12} /> {user && user.role !== "admin" ? t(`role.${user.role}`) : t("nav.admin")}
         </span>
       </Link>
 
+      <div className="flex items-center gap-0.5">
+      <Link href={adminTabHref("messages")} title={t("chat.title")} aria-label={unread ? `${t("chat.title")} (${unread})` : t("chat.title")}
+        className="relative flex h-10 w-10 items-center justify-center rounded-full transition-colors hover:bg-white/10">
+        <MessageCircle size={19} />
+        <BarBadge n={unread} />
+      </Link>
+      <StaffBell />
       <div ref={ref} className="relative">
         <button onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-label={t("nav.open_menu")}
           className={`flex items-center gap-2 rounded-press px-2 py-1.5 transition-colors ${open ? "bg-white/15" : "hover:bg-white/10"}`}>
@@ -102,6 +117,7 @@ function AdminBar() {
           </div>
         )}
       </div>
+      </div>
     </header>
   );
 }
@@ -136,7 +152,8 @@ function AdminNav() {
       </aside>
 
       <nav aria-label={t("admin.panel_title")} className="hgv-tabbar md:hidden">
-        {tabs.map(({ key, label, icon: Icon }) => {
+        {/* On phones Messages is the icon in the bar above. */}
+        {tabs.filter((x) => x.key !== "messages").map(({ key, label, icon: Icon }) => {
           const active = current === key;
           return (
             <Link key={key} href={adminTabHref(key)} aria-current={active ? "page" : undefined} aria-label={t(label)}

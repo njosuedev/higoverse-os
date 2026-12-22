@@ -6,13 +6,14 @@
 // services, from any app). Opens on the accountants;
 // "Everyone" shows all. Two views: the timeline, and one line per person.
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, useRef } from "react";
 import { Download, RefreshCw, ScrollText, Search, ShieldAlert, UserRound, Users, X } from "lucide-react";
 import {
   getSystemLog, getSystemLogPeople, type AdminShop, type SystemLogEntry, type SystemLogFilter, type SystemLogPerson,
 } from "@/lib/admin-api";
 import { describeActivity, deviceName, isAccess } from "@/app/components/team/activity-format";
 import { SkeletonRows } from "@/app/components/ui/Skeleton";
+import { useAutoRefresh } from "@/lib/hooks";
 import { usePageLoading } from "@/lib/page-load";
 
 const ROLES = ["accountant", "", "owner", "manager", "cashier", "storekeeper", "admin"] as const;
@@ -46,6 +47,7 @@ export default function SystemLogs({ t, lang, shops }: { t: (k: string) => strin
   const [more, setMore] = useState(false);
   const [people, setPeople] = useState<SystemLogPerson[] | null>(null);
   const [busy, setBusy] = useState(false);
+  const older = useRef(false);
   const [error, setError] = useState<string | null>(null);
   usePageLoading(items === null && people === null && !error);
 
@@ -58,6 +60,7 @@ export default function SystemLogs({ t, lang, shops }: { t: (k: string) => strin
   }), [role, action, shopId, person, from, to, q]);
 
   const load = useCallback(async (before?: string) => {
+    if (before) older.current = true;
     setBusy(true); setError(null);
     try {
       if (view === "people") {
@@ -72,7 +75,9 @@ export default function SystemLogs({ t, lang, shops }: { t: (k: string) => strin
   }, [view, filter, t]);
 
   // eslint-disable-next-line react-hooks/set-state-in-effect -- loads when the tab opens or a filter changes
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => { older.current = false; void load(); }, [load]);
+  // New lines appear by themselves, unless someone is reading further back.
+  useAutoRefresh(() => { if (!older.current) void load(); }, 60_000);
 
   const locale = lang === "fr" ? "fr-FR" : lang === "zh" ? "zh-CN" : "en-GB";
   const days = useMemo(() => {

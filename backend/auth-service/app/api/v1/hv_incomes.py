@@ -19,6 +19,7 @@ from sqlalchemy.orm import Session
 
 from app.api.v1.admin import _audit, require_admin, require_platform
 from app.api.v1.tax_income import _period
+from app.core.notify import tell_admins, tell_recorder
 from app.db.deps import get_db
 from app.models.hv_income import HvIncome
 from app.models.user import User
@@ -80,6 +81,7 @@ def record_income(body: IncomeIn, db: Session = Depends(get_db), me: User = Depe
     db.add(x)
     db.flush()
     _audit(db, me, "income.create", "income", x.id, x.description, amount=float(x.amount), day=x.received_on.isoformat())
+    tell_admins(db, me, "income_new", x.description)
     db.commit()
     db.refresh(x)
     return {"success": True, "data": _fmt(x)}
@@ -109,6 +111,7 @@ def edit_income(income_id: str, body: IncomeIn, db: Session = Depends(get_db), a
     changed = {k: [norm(before[k]), norm(getattr(x, k))] for k in fields if norm(before[k]) != norm(getattr(x, k))}
     if changed:
         _audit(db, admin, "income.edit", "income", x.id, x.description, changes=changed)
+        tell_recorder(db, admin, "income_fixed", x.description, x.created_by)
     db.commit()
     db.refresh(x)
     return {"success": True, "data": _fmt(x)}
@@ -118,6 +121,7 @@ def edit_income(income_id: str, body: IncomeIn, db: Session = Depends(get_db), a
 def delete_income(income_id: str, db: Session = Depends(get_db), admin: User = Depends(require_admin)):
     x = _get(db, income_id)
     _audit(db, admin, "income.delete", "income", x.id, x.description, amount=float(x.amount), day=x.received_on.isoformat())
+    tell_recorder(db, admin, "income_deleted", x.description, x.created_by)
     db.delete(x)
     db.commit()
     return {"success": True}

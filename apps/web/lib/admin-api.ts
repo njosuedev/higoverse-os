@@ -440,6 +440,8 @@ export interface TaxDone {
   client_id: string; month: string;
   /** The finished taxes, as in TaxClient.tax_types. */
   taxes: string[];
+  /** Who finished each of them, and when (missing for older ones). */
+  marks?: Record<string, { by: string; at: string }>;
   /** The whole client is finished. */
   complete: boolean;
   by: string | null; at: string | null;
@@ -711,4 +713,22 @@ export async function downloadHvExpenseFile(f: HvExpenseFile): Promise<void> {
 export async function payHvSalaries(period: string, spent_on: string, method: HvExpense["method"]): Promise<{ paid: number; total: number }> {
   const res = await adminRequest("/api/v1/admin/hv-expenses/pay-salaries", { method: "POST", body: JSON.stringify({ period, spent_on, method }) });
   return res.data;
+}
+
+// ── Higoverse's own people: team, notifications and notices ──
+export interface HvColleague { id: string; name: string; role: string; is_active: boolean; job_title: string | null; photo: string | null }
+export interface HvNotif { id: string; kind: string; by: string | null; text: string | null; count: number; at: string; read: boolean }
+
+export async function getHvTeam(): Promise<HvColleague[]> {
+  return (await adminRequest("/api/v1/admin/hv-team")).data;
+}
+export async function getHvNotifications(): Promise<{ unread: number; items: HvNotif[] }> {
+  return (await adminRequest("/api/v1/admin/hv-notifications")).data;
+}
+export async function readHvNotifications(ids?: string[]): Promise<void> {
+  await adminRequest("/api/v1/admin/hv-notifications/read", { method: "POST", body: JSON.stringify(ids ? { ids } : {}) });
+}
+/** A notice to everyone, or to the people given. Returns how many got it. */
+export async function sendHvNotice(text: string, to?: string[]): Promise<number> {
+  return (await adminRequest("/api/v1/admin/hv-notifications", { method: "POST", body: JSON.stringify(to ? { text, to } : { text }) })).data.sent;
 }

@@ -39,6 +39,8 @@ import ProfileCard from "@/app/components/admin/ProfileCard";
 import PasswordCard from "@/app/components/admin/PasswordCard";
 import GrowthPanel from "@/app/components/admin/GrowthPanel";
 import CompanyDetail from "@/app/components/admin/CompanyDetail";
+import MessagesView from "@/app/components/chat/MessagesView";
+import OnlineColleagues from "@/app/components/admin/OnlineColleagues";
 import AuditLog from "@/app/components/admin/AuditLog";
 import SystemLogs from "@/app/components/admin/SystemLogs";
 import TaxClients from "@/app/components/admin/TaxClients";
@@ -639,6 +641,7 @@ function AdminPanel() {
               </div>
             </div>
             <div className="flex items-center gap-2.5">
+              <OnlineColleagues />
               <div className="text-[11px] text-white/60 flex items-center gap-1.5">
                 {refreshing ? t("admin.updating") : <Countdown deadline={nextAt} label={t("admin.refreshes_in")} />}
                 {lastUpdated && !refreshing && <span className="text-white/30">· {timeAgo(lastUpdated.toISOString(), t)}</span>}
@@ -1184,6 +1187,9 @@ function AdminPanel() {
         {/* ══ EXPENSES: Higoverse's own salaries and costs, month by month
                (staff: only the expenses they recorded, never salaries) ═══════ */}
         {tab === "expenses" && (isAdmin ? <HigoverseExpenses t={t} /> : <StaffExpenses t={t} />)}
+
+        {/* ══ MESSAGES: Higoverse's own people, privately ════════════════════ */}
+        {tab === "messages" && <MessagesView admin />}
 
         {/* ══ SYSTEM LOGS: what everyone did (accountants first) ═════════════ */}
         {tab === "logs" && <SystemLogs t={t} lang={lang} shops={shops} />}

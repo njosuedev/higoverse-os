@@ -977,11 +977,13 @@ def test_staff_reach_nothing_else_in_the_panel(client):
                ("GET", "/api/v1/admin/hv-incomes"), ("POST", "/api/v1/admin/hv-incomes"),
                ("GET", "/api/v1/admin/hv-expenses"), ("POST", "/api/v1/admin/hv-expenses"),
                ("PATCH", "/api/v1/admin/hv-expenses/{exp_id}"), ("POST", "/api/v1/admin/hv-expenses/{exp_id}/files"),
-               ("GET", "/api/v1/admin/hv-expense-files/{file_id}"), ("DELETE", "/api/v1/admin/hv-expense-files/{file_id}")}
-    from app.api.v1 import admin, hv_expenses, hv_incomes, tax_clients, tax_contracts, tax_done, tax_income, tax_stamps
+               ("GET", "/api/v1/admin/hv-expense-files/{file_id}"), ("DELETE", "/api/v1/admin/hv-expense-files/{file_id}"),
+               ("GET", "/api/v1/admin/hv-team"), ("GET", "/api/v1/admin/hv-notifications"),
+               ("POST", "/api/v1/admin/hv-notifications"), ("POST", "/api/v1/admin/hv-notifications/read")}
+    from app.api.v1 import admin, hv_expenses, hv_incomes, hv_notifications, tax_clients, tax_contracts, tax_done, tax_income, tax_stamps
     from app.api.v1.admin import require_admin
     checked = 0
-    for mod in (admin, hv_expenses, hv_incomes, tax_clients, tax_contracts, tax_done, tax_income, tax_stamps):
+    for mod in (admin, hv_expenses, hv_incomes, hv_notifications, tax_clients, tax_contracts, tax_done, tax_income, tax_stamps):
         for r in mod.router.routes:
             for m in r.methods - {"HEAD", "OPTIONS"}:
                 if (m, "/api/v1/admin" + r.path) in allowed:
@@ -1158,6 +1160,100 @@ def test_word_documents_on_an_expense(client):
     assert {"expense.attach", "expense.detach"} <= actions
 
 
+def test_staff_are_told_what_colleagues_do(client):
+    """Everyone hears about tax clients; money is told to the admins only,
+    and to whoever recorded it when it was corrected. Never an amount."""
+    h = _admin_h(client)
+    a_id, a_mail = _hv_staff(client, h)
+    b_id, b_mail = _hv_staff(client, h)
+    a, b = auth(_tokens(client, a_mail)[0]), auth(_tokens(client, b_mail)[0])
+    base = "/api/v1/admin"
+    bell = lambda who: client.get(f"{base}/hv-notifications", headers=who).json()["data"]  # noqa: E731
+    lines = lambda who: [(n["kind"], n["text"], n["count"]) for n in bell(who)["items"]]  # noqa: E731
+    c = client.post(f"{base}/tax-clients", headers=a, json={"name": "Bell One"}).json()["data"]
+    client.post(f"{base}/tax-clients", headers=a, json={"name": "Bell Two"})
+    assert lines(b) == [("client_new", "Bell Two", 2)] and bell(b)["unread"] == 1   # together in one line
+    assert lines(a) == []                                                          # never what you did yourself
+    client.patch(f"{base}/tax-clients/{c['id']}", headers=h, json={"monthly_fee": 77000})
+    assert "client_edit" not in [k for k, *_ in lines(a)]                          # a fee isn't announced
+    client.patch(f"{base}/tax-clients/{c['id']}", headers=h, json={"delegate": "Doe"})
+    assert lines(a) == [("client_edit", "Bell One", 1)]
+    # Money: the admins, and the one who recorded it.
+    x = client.post(f"{base}/hv-expenses", headers=a, json={"period": "2032-07", "category": "other", "description": "Bell taxi",
+                                                             "amount": 123456, "spent_on": "2032-07-01"}).json()["data"]
+    client.post(f"{base}/hv-incomes", headers=a, json={"received_on": "2026-07-01", "description": "Bell job", "amount": 654321})
+    assert not {"expense_new", "income_new"} & {k for k, *_ in lines(b)}
+    told = bell(h)["items"]
+    assert ("expense_new", "Bell taxi") in [(n["kind"], n["text"]) for n in told] and "123456" not in str(told) and "654321" not in str(told)
+    assert client.delete(f"{base}/hv-expenses/{x['id']}", headers=h).status_code == 200
+    assert lines(a)[0] == ("expense_deleted", "Bell taxi", 1)
+    # Reading is each person's own.
+    assert client.post(f"{base}/hv-notifications/read", headers=b, json={"ids": [n["id"] for n in bell(a)["items"]]}).json()["data"]["read"] == 0
+    assert client.post(f"{base}/hv-notifications/read", headers=a, json={}).json()["data"]["read"] == 2
+    assert bell(a)["unread"] == 0 and bell(b)["unread"] == 2   # new clients, one edited
+    # Someone notified can still be deleted.
+    assert client.delete(f"{base}/users/{b_id}", headers=h).status_code == 200
+
+
+def test_marked_taxes_reach_colleagues_live(client):
+    """Each finished tax keeps who finished it; colleagues hear about it, and
+    their open panels get the new state itself, without any figure."""
+    import json as _json
+    import time as _time
+
+    import psycopg2
+    h = _admin_h(client)
+    _, a_mail = _hv_staff(client, h)
+    _, b_mail = _hv_staff(client, h)
+    a, b = auth(_tokens(client, a_mail)[0]), auth(_tokens(client, b_mail)[0])
+    base, month = "/api/v1/admin", "2026-11"
+    c = client.post(f"{base}/tax-clients", headers=h, json={"name": "Live Ltd", "tax_types": ["vat", "paye"], "monthly_fee": 91000}).json()["data"]
+    client.post(f"{base}/hv-notifications/read", headers=b, json={})
+    live = psycopg2.connect(os.environ["SHOP_DB_URL"])
+    live.autocommit = True
+    live.cursor().execute("LISTEN hgv_events")
+    put = lambda who, **k: client.put(f"{base}/tax-clients/{c['id']}/done", headers=who, json={"month": month, **k}).json()["data"]  # noqa: E731
+    first = put(a, done=True, tax="vat")
+    second = put(b, done=True, tax="paye")
+    assert second["complete"] and second["marks"]["vat"] == first["marks"]["vat"]      # still the first person's
+    assert set(second["marks"]) == {"vat", "paye"} and second["marks"]["vat"]["at"] != second["marks"]["paye"]["at"]
+    assert put(a, done=False, tax="vat")["marks"].keys() == {"paye"}
+    news = lambda who: [(n["kind"], n["text"]) for n in client.get(f"{base}/hv-notifications", headers=who).json()["data"]["items"] if "Live Ltd (" in (n["text"] or "")]  # noqa: E731
+    assert news(b) == [("client_reopen", f"Live Ltd ({month})"), ("tax_marked", f"vat\nLive Ltd ({month})")]
+    assert news(a) == [("client_done", f"Live Ltd ({month})")]
+    _time.sleep(0.2)
+    live.poll()
+    got = [m for m in (_json.loads(n.payload) for n in live.notifies) if m["type"] == "tax.done"]
+    live.close()
+    assert [(m["shop_id"], m["data"]["added"], m["data"]["removed"], m["data"]["complete"]) for m in got] == [
+        ("@platform", ["vat"], [], False), ("@platform", ["paye"], [], True), ("@platform", [], ["vat"], False)]
+    assert "91000" not in str(got) and got[0]["data"]["client_id"] == c["id"]
+
+
+def test_notices_between_colleagues(client):
+    h = _admin_h(client)
+    a_id, a_mail = _hv_staff(client, h)
+    b_id, b_mail = _hv_staff(client, h)
+    a, b = auth(_tokens(client, a_mail)[0]), auth(_tokens(client, b_mail)[0])
+    url = "/api/v1/admin/hv-notifications"
+    got = lambda who: [n["text"] for n in client.get(url, headers=who).json()["data"]["items"] if n["kind"] == "notice"]  # noqa: E731
+    assert client.post(url, headers=a, json={"text": " Meeting at 9 "}).status_code == 201
+    assert got(b) == ["Meeting at 9"] and "Meeting at 9" in got(h) and got(a) == []
+    assert client.post(url, headers=a, json={"text": "Only you", "to": [b_id]}).json()["data"]["sent"] == 1
+    assert got(b) == ["Only you", "Meeting at 9"] and "Only you" not in got(h)
+    _, owner = _company()
+    o = auth(_tokens(client, owner)[0])
+    owner_id = _uid(owner)
+    for bad in ({"text": "  "}, {"text": "x" * 1001}, {"text": "x", "to": []}, {"text": "x", "to": [a_id]}, {"text": "x", "to": [str(owner_id)]}):
+        assert client.post(url, headers=a, json=bad).status_code == 422, str(bad)[:60]
+    # The team lists Higoverse's active people only, and companies reach none of it.
+    team = {m["id"]: m for m in client.get("/api/v1/admin/hv-team", headers=a).json()["data"]}
+    assert {a_id, b_id} <= set(team) and str(owner_id) not in team and "email" not in team[a_id]
+    for path in ("hv-team", "hv-notifications"):
+        assert client.get(f"/api/v1/admin/{path}", headers=o).status_code == 403
+    assert client.post(url, headers=o, json={"text": "x"}).status_code == 403
+
+
 def test_staff_turned_off_or_deleted_lose_access(client):
     h = _admin_h(client)
     uid, email = _hv_staff(client, h)
@@ -1318,7 +1414,8 @@ def test_tax_work_done_by_month(client):
     d = put(done=True, tax="vat").json()["data"]
     assert d["taxes"] == ["vat"] and d["complete"] is False and d["by"] == "Test Staff"
     assert put(done=True, tax="paye").json()["data"]["complete"] is True    # the last one finishes it
-    assert put(done=False, tax="vat").json()["data"] | {"at": 0} == d | {"taxes": ["paye"], "at": 0}
+    back = put(done=False, tax="vat").json()["data"]
+    assert back | {"at": 0, "marks": 0} == d | {"taxes": ["paye"], "at": 0, "marks": 0} and set(back["marks"]) == {"paye"}
     d = put(head=h, done=True).json()["data"]                              # the whole client at once
     assert d["complete"] and d["taxes"] == ["vat", "paye"]
     assert row("2020-01") is None                                          # other months untouched

@@ -14,6 +14,9 @@ export function setMyProfile(p: HvProfile) {
   listeners.forEach((l) => l());
 }
 
+/** Loads it again: changed on another device, or by the admin. */
+export function refreshMyProfile() { void getMyProfile().then(setMyProfile).catch(() => {}); }
+
 /** The signed-in Higoverse person's profile (null until loaded). */
 export function useMyProfile(): { profile: HvProfile | null; failed: boolean } {
   const [profile, setProfile] = useState(current);

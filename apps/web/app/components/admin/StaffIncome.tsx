@@ -85,7 +85,11 @@ export default function StaffIncome({ t, isAdmin, canTax }: { t: T; isAdmin: boo
   }, [month, canTax, t]);
   // eslint-disable-next-line react-hooks/set-state-in-effect -- loads when the page opens and when the month changes
   useEffect(() => { void load(); }, [load]);
-  useAutoRefresh(() => void load(), 5 * 60_000, ["auth"]);
+  useAutoRefresh(() => {
+    void load();
+    // A client a colleague just added can be chosen at once.
+    if (clients) getTaxClients().then((c) => setClients([...c].sort((a, b) => a.name.localeCompare(b.name)))).catch(() => {});
+  }, 5 * 60_000, ["auth"]);
   // The tax clients, once someone allowed opens the tax form.
   useEffect(() => {
     if (kind !== "tax" || !canTax || clients) return;

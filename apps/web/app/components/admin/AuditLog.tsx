@@ -2,11 +2,12 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
-  CheckCircle2, ClipboardPaste, History, KeyRound, Landmark, Paperclip, Pencil, Plus, RefreshCw, RotateCcw, Search, ShieldCheck, Store, ToggleLeft, ToggleRight, Trash2, UserCog, Users,
+  CheckCircle2, ClipboardPaste, History, KeyRound, Landmark, Paperclip, Pencil, Plus, RefreshCw, RotateCcw, Search, ShieldCheck, Store, ToggleLeft, ToggleRight, Trash2, UserCog, Users, Megaphone
 } from "lucide-react";
 import { getAdminAudit, type AuditEntry } from "@/lib/admin-api";
 import { fullDate } from "./insight-ui";
 import { SkeletonRows } from "@/app/components/ui/Skeleton";
+import { useAutoRefresh } from "@/lib/hooks";
 import { usePageLoading } from "@/lib/page-load";
 
 const ICONS: Record<string, typeof History> = {
@@ -20,6 +21,7 @@ const ICONS: Record<string, typeof History> = {
   "employee.create": Plus, "employee.edit": Pencil, "employee.delete": Trash2,
   "expense.create": Plus, "expense.edit": Pencil, "expense.delete": Trash2, "expense.attach": Paperclip, "expense.detach": Trash2,
   "income.create": Plus, "income.edit": Pencil, "income.delete": Trash2,
+  "notice.send": Megaphone,
   "stamp.company": Plus, "stamp.company_remove": Trash2, "stamp.client": Plus, "stamp.client_remove": Trash2,
 };
 
@@ -66,6 +68,7 @@ export default function AuditLog({ t, lang }: { t: (k: string) => string; lang: 
 
   // eslint-disable-next-line react-hooks/set-state-in-effect -- loads once when the tab opens
   useEffect(() => { void load(); }, [load]);
+  useAutoRefresh(() => void load(), 60_000, ["auth"]);
 
   const shown = useMemo(() => (rows ?? [])
     .filter((r) => kind === "all" || r.target_type === kind)

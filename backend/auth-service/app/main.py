@@ -22,6 +22,7 @@ from app.api.v1 import tax_done
 from app.api.v1 import tax_stamps
 from app.api.v1 import hv_expenses
 from app.api.v1 import hv_incomes
+from app.api.v1 import hv_notifications
 from app.api.v1 import hv_profile
 from app.api.v1 import mfa as mfa_routes
 from app.models.admin_mfa import AdminMfa
@@ -33,6 +34,7 @@ from app.models.tax_payment import TaxPayment
 from app.models.hv_expense import HvEmployee, HvExpense
 from app.models.hv_expense_file import HvExpenseFile
 from app.models.hv_income import HvIncome
+from app.models.hv_notification import HvNotification
 from app.models.platform_asset import PlatformAsset
 from app.models.hv_profile import HvProfile
 from app.models.tax_done import TaxDone
@@ -165,6 +167,12 @@ app.include_router(
 )
 
 app.include_router(
+    hv_notifications.router,
+    prefix="/api/v1/admin",
+    tags=["Admin"]
+)
+
+app.include_router(
     hv_profile.router,
     prefix="/api/v1/admin",
     tags=["Admin"]
@@ -221,8 +229,11 @@ def on_startup():
                 HvExpense.__table__.create(bind=engine, checkfirst=True)  # new table, nothing existing changes
                 HvExpenseFile.__table__.create(bind=engine, checkfirst=True)  # new table, after hv_expenses (FK)
                 HvIncome.__table__.create(bind=engine, checkfirst=True)  # new table, nothing existing changes
+                HvNotification.__table__.create(bind=engine, checkfirst=True)  # new table, nothing existing changes
                 HvProfile.__table__.create(bind=engine, checkfirst=True)  # new table, nothing existing changes
                 TaxDone.__table__.create(bind=engine, checkfirst=True)  # new table, nothing existing changes
+                with engine.begin() as conn:   # saved on its own: every read of the tax work needs it
+                    conn.execute(text("ALTER TABLE tax_done ADD COLUMN IF NOT EXISTS marks JSON"))
                 with engine.connect() as conn:
                     conn.execute(text("ALTER TABLE tax_clients ADD COLUMN IF NOT EXISTS tax_types JSON"))
                     conn.execute(text("ALTER TABLE tax_clients ADD COLUMN IF NOT EXISTS monthly_fee NUMERIC(14,2)"))

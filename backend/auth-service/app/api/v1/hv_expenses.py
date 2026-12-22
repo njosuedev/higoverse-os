@@ -41,6 +41,7 @@ from sqlalchemy.orm import Session
 from app.api.v1.admin import _audit, require_admin, require_platform
 from app.api.v1.tax_income import _month_end, _period, _shift
 from app.core.company import clean_phone
+from app.core.notify import tell_admins, tell_recorder
 from app.db.deps import get_db
 from app.models.hv_expense import HvEmployee, HvExpense
 from app.models.hv_expense_file import HvExpenseFile
@@ -370,6 +371,8 @@ def record_expense(body: ExpenseIn, db: Session = Depends(get_db), me: User = De
     db.add(x)
     db.flush()
     _audit(db, me, "expense.create", "expense", x.id, _label(x, emp), amount=float(x.amount), period=x.period, category=x.category)
+    if not emp:   # salaries aren't announced
+        tell_admins(db, me, "expense_new", x.description)
     db.commit()
     db.refresh(x)
     return {"success": True, "data": _fmt(x, {emp.id: emp.name} if emp else None)}
@@ -390,6 +393,11 @@ def edit_expense(exp_id: str, body: ExpenseIn, db: Session = Depends(get_db), me
     changed = {k: [before[k], after[k]] for k in keys if before[k] != after[k]}
     if changed:
         _audit(db, me, "expense.edit", "expense", x.id, _label(x, emp), changes=changed)
+        if not emp:
+            if x.created_by == me.email:
+                tell_admins(db, me, "expense_edit", x.description)
+            else:
+                tell_recorder(db, me, "expense_fixed", x.description, x.created_by)
     db.commit()
     db.refresh(x)
     return {"success": True, "data": _fmt(x, {emp.id: emp.name} if emp else None, _files(db, [x.id]))}
@@ -400,6 +408,8 @@ def delete_expense(exp_id: str, db: Session = Depends(get_db), admin: User = Dep
     x = _get_exp(db, exp_id, admin)
     emp = db.query(HvEmployee).filter(HvEmployee.id == x.employee_id).first() if x.employee_id else None
     _audit(db, admin, "expense.delete", "expense", x.id, _label(x, emp), amount=float(x.amount), period=x.period, category=x.category)
+    if not emp:
+        tell_recorder(db, admin, "expense_deleted", x.description, x.created_by)
     db.delete(x)
     db.commit()
     return {"success": True}

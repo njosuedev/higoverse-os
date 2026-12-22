@@ -401,6 +401,39 @@ def test_changed_signal_reaches_the_right_people():
     assert sorted(got) == [("acc", "expense"), ("boss", "auth"), ("owner", "expense"), ("owner", "sale")], got
 
 
+def test_higoverse_staff_write_to_each_other_only(client):
+    """Higoverse's own people have a message room of their own: colleagues
+    can write to each other, and neither side reaches a company's people."""
+    if SERVICE != "sale-service":
+        pytest.skip("sale-service only")
+    who = {n: str(uuid.uuid4()) for n in ("admin", "staff", "third", "owner")}
+    tok = {"admin": auth(token(None, "admin", user_id=who["admin"])), "staff": auth(token(None, "hv_staff", user_id=who["staff"])),
+           "third": auth(token(None, "hv_staff", user_id=who["third"])), "owner": auth(token(SHOP_A, "owner", user_id=who["owner"]))}
+    dev = {n: f"dev-{n}-{uuid.uuid4().hex[:8]}" for n in who}
+    for n in who:
+        r = client.put("/chat/devices", headers=tok[n], json={"id": dev[n], "public_key": "A" * 44, "label": "Web"})
+        assert r.status_code == 200, r.text[:200]
+    # A company account without a company still has no messages.
+    assert client.get("/chat/conversations?device_id=x", headers=auth(token(None, "owner"))).status_code == 400
+
+    def send(a, b):
+        return client.post("/chat/messages", headers=tok[a], json={
+            "recipient_id": who[b], "device_id": dev[a], "ciphertext": "c2VhbGVk", "nonce": "bm9uY2U=",
+            "keys": [{"device_id": dev[x], "wrapped": "d3JhcA==", "nonce": "bg=="} for x in (a, b)]})
+    assert send("staff", "admin").status_code == 200 and send("admin", "staff").status_code == 200
+    assert send("staff", "owner").status_code == 400 and send("owner", "staff").status_code == 400
+    talk = lambda a, b: client.get(f"/chat/messages?with={who[b]}&device_id={dev[a]}", headers=tok[a]).json()["data"]  # noqa: E731
+    assert len(talk("staff", "admin")) == 2 and talk("third", "admin") == [] and talk("owner", "staff") == []
+    assert client.get(f"/chat/devices?users={who['staff']}", headers=tok["owner"]).json()["data"] == []
+    conv = client.get(f"/chat/conversations?device_id={dev['admin']}", headers=tok["admin"]).json()["data"]
+    assert [(c["user_id"], c["unread"]) for c in conv] == [(who["staff"], 1)]
+    assert client.post("/chat/read", headers=tok["admin"], json={"with": who["staff"]}).json()["data"]["read"] == 1
+    # A file stays in the room.
+    f = client.post("/chat/attachments", headers=tok["staff"], json={"data": "x" * 32}).json()["data"]["id"]
+    assert client.get(f"/chat/attachments/{f}", headers=tok["admin"]).status_code == 200
+    assert client.get(f"/chat/attachments/{f}", headers=tok["owner"]).status_code == 404
+
+
 def test_rra_ledger_expenses_without_ebm(client):
     """An expense with no EBM keeps who was paid and why; it is listed for
     the RRA Tax Ledger with what is still missing, for this company only."""

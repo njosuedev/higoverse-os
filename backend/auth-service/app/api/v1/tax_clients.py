@@ -17,6 +17,7 @@ from sqlalchemy.orm import Session
 from app.core.taxes import clean_taxes
 from app.api.v1.admin import _audit, require_admin, require_client_editor, require_platform
 from app.core.company import clean_phone, clean_tin
+from app.core.notify import tell_everyone
 from app.db.deps import get_db
 from app.models.tax_client import TaxClient
 from app.models.tax_contract import TaxContract
@@ -158,6 +159,7 @@ def create_tax_client(body: TaxClientIn, db: Session = Depends(get_db), me: User
     db.add(c)
     db.flush()
     _audit(db, me, "client.create", "client", c.id, c.name)
+    tell_everyone(db, me, "client_new", c.name)
     db.commit()
     db.refresh(c)
     return {"success": True, "data": _for(me, _fmt(c))}
@@ -205,6 +207,8 @@ def update_tax_client(client_id: str, body: TaxClientPatch, db: Session = Depend
         setattr(c, f, changes[f])
     if changed:
         _audit(db, me, "client.edit", "client", c.id, c.name, fields=changed)
+    if set(changed) - {"monthly_fee"}:   # fees are between the admins
+        tell_everyone(db, me, "client_edit", c.name)
     db.commit()
     db.refresh(c)
     n = db.query(func.count(TaxContract.id)).filter(TaxContract.client_id == c.id).scalar() or 0
@@ -215,6 +219,7 @@ def update_tax_client(client_id: str, body: TaxClientPatch, db: Session = Depend
 def delete_tax_client(client_id: str, db: Session = Depends(get_db), admin: User = Depends(require_admin)):
     c = _get(db, client_id)
     _audit(db, admin, "client.delete", "client", c.id, c.name, tin=c.tin)
+    tell_everyone(db, admin, "client_deleted", c.name)
     db.delete(c)
     db.commit()
     return {"success": True}

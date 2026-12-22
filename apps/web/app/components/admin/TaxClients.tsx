@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertTriangle, Check, CheckCircle2, Circle, ClipboardPaste, Download, FileSignature, Landmark, Wallet, Pencil, Plus, RefreshCw, Search, Store, Trash2, X,
 } from "lucide-react";
@@ -8,7 +8,9 @@ import {
   createTaxClient, deleteTaxClient, fillMissingTaxContracts, getTaxClients, importTaxClients, updateTaxClient, isListedTax, TAX_TYPES, taxName,
   getTaxDone, setTaxDone, type AdminShop, type TaxClient, type TaxClientInput, type TaxDone,
 } from "@/lib/admin-api";
+import { getUser } from "@/lib/auth";
 import { useAutoRefresh } from "@/lib/hooks";
+import { onLive } from "@/lib/live";
 import { cleanTin, normalizePhone, prettyPhone, shopTin, tinError } from "@/lib/company";
 import TaxPicker from "@/app/components/admin/TaxPicker";
 import TaxContracts from "@/app/components/admin/TaxContracts";
@@ -202,6 +204,14 @@ function ImportDialog({ t, onClose, onDone }: { t: T; onClose: () => void; onDon
   );
 }
 
+/** The later of two states of one client's month. */
+const newer = (a: TaxDone | undefined, b: TaxDone) => (a?.at && b.at && Date.parse(a.at) > Date.parse(b.at) ? a : b);
+/** "Aline Uwase" → "AU" */
+const initials = (name: string) => name.trim().split(/\s+/).slice(0, 2).map((w) => w[0] ?? "").join("").toUpperCase();
+/** "Aline, 22 Dec, 14:05" */
+const markedBy = (m: { by: string; at: string } | undefined) =>
+  (m ? `${m.by}, ${new Date(m.at).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}` : "");
+
 /** Higoverse's own tax clients: who they are, who we deal with, how to reach them. */
 export default function TaxClients({ t, shops, onOpenCompany, onRows, initialQuery = "", isAdmin = true, canEdit = isAdmin }: {
   t: T; shops: AdminShop[];
@@ -260,7 +270,8 @@ export default function TaxClients({ t, shops, onOpenCompany, onRows, initialQue
   const loadDone = useCallback(async () => {
     try {
       const list = await getTaxDone(period);
-      setDone({ month: period, of: new Map(list.map((d) => [d.client_id, d])) });
+      // A mark that arrived live while this was loading is newer: keep it.
+      setDone((p) => ({ month: period, of: new Map(list.map((d) => [d.client_id, p?.month === period ? newer(p.of.get(d.client_id), d) : d])) }));
     } catch (e) { setError(e instanceof Error ? e.message : t("admin.err_load")); }
   }, [period, t]);
   // Colleagues mark clients too: their changes show at once.
@@ -273,11 +284,30 @@ export default function TaxClients({ t, shops, onOpenCompany, onRows, initialQue
     getTaxClients().then(setRows).catch(() => {});
   }, 60_000, ["auth"]);
 
+  // A tax marked by a colleague changes here the moment it is saved.
+  const [flash, setFlash] = useState<{ id: string; text: string; at: number } | null>(null);
+  const flashOff = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => {
+    const off = onLive((m) => {
+      if (m.type !== "tax.done" || !m.data) return;
+      const d = m.data as unknown as TaxDone & { client: string; added: string[]; removed: string[] };
+      setDone((p) => (p?.month === d.month ? { month: d.month, of: new Map(p.of).set(d.client_id, newer(p.of.get(d.client_id), d)) } : p));
+      const by = m.by as { id?: string; name?: string } | undefined;
+      const taxes = (d.added.length ? d.added : d.removed).map((x) => taxName(x, t)).join(", ");
+      if (by?.id === getUser()?.id) return;
+      setFlash({ id: d.month === period ? d.client_id : "", at: Date.now(), text: t(d.added.length || (d.complete && !d.removed.length) ? "done.live_marked" : "done.live_undone")
+        .replace("{by}", () => by?.name ?? "Higoverse").replace("{tax}", () => taxes || t("done.title")).replace("{client}", () => `${d.client} (${d.month})`) });
+      if (flashOff.current) clearTimeout(flashOff.current);
+      flashOff.current = setTimeout(() => setFlash(null), 8_000);
+    });
+    return () => { off(); if (flashOff.current) clearTimeout(flashOff.current); };
+  }, [period, t]);
+
   async function mark(c: TaxClient, value: boolean, taxCode?: string) {
     setMarking(c.id); setError(null);
     try {
       const d = await setTaxDone(c.id, period, value, taxCode);
-      setDone((p) => (p?.month === d.month ? { month: d.month, of: new Map(p.of).set(d.client_id, d) } : p));
+      setDone((p) => (p?.month === d.month ? { month: d.month, of: new Map(p.of).set(d.client_id, newer(p.of.get(d.client_id), d)) } : p));
     } catch (e) { setError(e instanceof Error ? e.message : t("admin.err_generic")); }
     finally { setMarking(null); }
   }
@@ -416,6 +446,9 @@ export default function TaxClients({ t, shops, onOpenCompany, onRows, initialQue
         </div>
       )}
 
+      <p aria-live="polite" className={flash ? "flex items-center gap-1.5 border-b border-gray-100 px-3 py-1 text-xs font-medium text-emerald-800" : "sr-only"}>
+        {flash && <><span aria-hidden="true" className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500" />{flash.text}</>}
+      </p>
       {error && <p className="px-4 py-3 text-sm text-red-600">{error}</p>}
       {notice && (
         <p className="flex items-center gap-2 border-b border-emerald-100 bg-emerald-50 px-4 py-2 text-sm text-emerald-800">
@@ -454,7 +487,7 @@ export default function TaxClients({ t, shops, onOpenCompany, onRows, initialQue
             </thead>
             <tbody className="divide-y divide-slate-100">
               {shown.map((r, i) => (
-                <tr key={r.id} className="group align-middle hover:bg-slate-50">
+                <tr key={r.id} className={`group align-middle transition-colors duration-700 ${flash?.id === r.id ? "bg-emerald-50" : "hover:bg-slate-50"}`}>
                   <td className="py-1 pl-3 pr-1 text-right tabular-nums text-slate-400">{i + 1}</td>
                   <td className="px-1.5 py-1">
                     <span className="flex items-center gap-1.5">
@@ -483,11 +516,12 @@ export default function TaxClients({ t, shops, onOpenCompany, onRows, initialQue
                       <span className="flex flex-wrap gap-1 max-sm:justify-end sm:min-w-[8.25rem] 2xl:min-w-[17rem]">
                         {r.tax_types.map((c) => {
                           const on = !!doneOf?.get(r.id)?.taxes.includes(c);
+                          const who = on ? markedBy(doneOf?.get(r.id)?.marks?.[c]) : "";
                           return (
                             <button key={c} onClick={() => void mark(r, !on, c)} disabled={!doneOf || marking === r.id} aria-pressed={on}
-                              title={t(on ? "done.undo" : "done.mark")}
+                              title={`${who ? `${who} · ` : ""}${t(on ? "done.undo" : "done.mark")}`}
                               className={`inline-flex items-center gap-1 whitespace-nowrap rounded px-1.5 py-px text-[11px] font-medium hover:underline ${on ? "bg-emerald-50 text-emerald-700" : "bg-blue-50 text-blue-700"}`}>
-                              {on && <Check size={11} className="shrink-0" />}{taxName(c, t)}
+                              {on && <Check size={11} className="shrink-0" />}{taxName(c, t)}{who && <span className="font-normal opacity-80">· {initials(doneOf!.get(r.id)!.marks![c].by)}</span>}
                             </button>
                           );
                         })}

@@ -1,21 +1,23 @@
 "use client";
 
 // Messages on the website and the desktop app: the business's people (owner
-// and up to three employees), end-to-end encrypted with lib/chat-crypto.ts.
+// and up to three employees), or Higoverse's own admin and staff, end-to-end encrypted with lib/chat-crypto.ts.
 // One store for the whole site (the menu's unread count, the Messages page,
 // global search), with its own live connection to sale-service's hub
 // (wss://…/svc/sales/ws), which sends chat events only to the two people.
 
 import { handleLiveEvent, playChime } from "@/lib/notifications";
 import { useSyncExternalStore } from "react";
-import { onLive } from "@/lib/live";
+import { onDataChanged, onLive } from "@/lib/live";
 import { authFetch } from "@/lib/session";
-import { getUser } from "@/lib/auth";
+import { getUser, isPlatformRole } from "@/lib/auth";
+import { adminTabHref } from "@/lib/admin-nav";
+import { getHvTeam } from "@/lib/admin-api";
 import { AUTH_API, SALE_API } from "@/lib/api-config";
 import { isDoc, loadDevice, openBody, openFile, seal, sealFile, securityCode, supported, unb64, type Device, type FileRef } from "@/lib/chat-crypto";
 import { compressImage, shrinkDataUrl } from "@/lib/image";
 
-export interface Member { id: string; name: string; role: string; is_active: boolean; email?: string }
+export interface Member { id: string; name: string; role: string; is_active: boolean; email?: string; job_title?: string | null; photo?: string | null }
 export interface Msg { id: string; from: string; to: string; text: string | null; at: string; readAt: string | null; pending?: boolean; files?: FileRef[] }
 interface Raw {
   id: string; sender_id: string; recipient_id: string; sender_device_id: string; sender_public_key: string | null;
@@ -70,12 +72,20 @@ async function api(base: string, path: string, init: RequestInit = {}) {
 }
 const chatApi = (path: string, init?: RequestInit) => api(SALE_API, `/chat${path}`, init);
 
+/** Higoverse's own people: colleagues from the admin panel, not a business. */
+const platform = () => isPlatformRole(getUser()?.role);
+/** Messages, or the conversation with someone. */
+export function chatHref(other?: string) {
+  if (platform()) return `${adminTabHref("messages")}${other ? `&with=${other}` : ""}`;
+  return other ? `/messages?with=${other}` : "/messages";
+}
+
 // ── Start ────────────────────────────────────────────────────────────────
 /** Sets up this browser for Messages (key pair, registered public key),
  *  loads the team and conversations, and connects live. Safe to call often. */
 export function startChat(): Promise<void> {
   const user = getUser();
-  if (!user?.id || !user.shop_id) return Promise.resolve();
+  if (!user?.id || (!user.shop_id && !platform())) return Promise.resolve();
   if (state.me && state.me !== user.id) { state = empty(); device = null; starting = null; closeLive(); }
   if (starting) return starting;
   starting = (async () => {
@@ -95,6 +105,7 @@ export function startChat(): Promise<void> {
 }
 
 export async function loadTeam() {
+  if (platform()) { set({ members: await getHvTeam() }); return; }
   const d = (await api(AUTH_API, "/api/v1/team")) as { members: Member[]; max_employees: number; employees: number; can_manage: boolean };
   set({ members: d.members, maxEmployees: d.max_employees, employees: d.employees, canManage: d.can_manage });
 }
@@ -131,6 +142,8 @@ export async function loadConversations() {
     unread[r.user_id] = r.unread;
   }
   set({ unread });
+  // Opened from a link before the counts were known.
+  if (openWith && document.visibilityState === "visible") void markRead(openWith);
 }
 
 /** The latest messages with [other], or older ones; true when there are more. */
@@ -316,11 +329,20 @@ export async function removeEmployee(id: string) {
 // ── Live ─────────────────────────────────────────────────────────────────
 let unlisten: (() => void) | null = null;
 
-function closeLive() { unlisten?.(); unlisten = null; }
+function closeLive() { unlisten?.(); unlisten = null; offTeam?.(); offTeam = null; }
+let offTeam: (() => void) | null = null;
+let teamSoon: ReturnType<typeof setTimeout> | null = null;
 
 /** Follows the tab's live connection (lib/live.ts). */
 function connectLive() {
   if (unlisten) return;
+  // A colleague added, renamed or turned off shows without a reload.
+  if (platform()) {
+    offTeam = onDataChanged((area) => {
+      if ((area && area !== "auth") || teamSoon) return;
+      teamSoon = setTimeout(() => { teamSoon = null; void loadTeam().catch(() => {}); }, 3_000);
+    });
+  }
   unlisten = onLive((msg) => {
     if (msg.type === "hello" || msg.type === "presence") {
       set({ online: (msg.online ?? []).map((u) => String(u.id)) });
@@ -371,6 +393,6 @@ function notifyNew(from: string, text: string | null) {
   const name = state.members.find((m) => m.id === from)?.name ?? "Higoverse";
   try {
     const n = new Notification(name, { body: text || "📷", tag: `chat-${from}`, icon: "/icon.png", silent: true });
-    n.onclick = () => { window.focus(); window.location.href = `/messages?with=${from}`; };
+    n.onclick = () => { window.focus(); window.location.href = chatHref(from); };
   } catch { /* not allowed here */ }
 }

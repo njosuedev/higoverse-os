@@ -31,6 +31,7 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.api.v1.admin import _audit, require_admin, require_tax_recorder
+from app.core.notify import tell_admins, tell_recorder
 from app.db.deps import get_db
 from app.models.tax_client import TaxClient
 from app.models.tax_contract import TaxContract
@@ -229,6 +230,7 @@ def record_payment(body: PaymentIn, db: Session = Depends(get_db), admin: User =
     db.add(p)
     db.flush()
     _audit(db, admin, "payment.create", "payment", p.id, client.name, amount=float(p.amount), period=p.period)
+    tell_admins(db, admin, "payment_new", client.name)
     db.commit()
     db.refresh(p)
     return {"success": True, "data": _fmt(p)}
@@ -271,6 +273,7 @@ def edit_payment(payment_id: str, body: PaymentEdit, db: Session = Depends(get_d
     if changed:
         client = db.query(TaxClient).filter(TaxClient.id == p.client_id).first()
         _audit(db, admin, "payment.edit", "payment", p.id, client.name if client else None, changes=changed)
+        tell_recorder(db, admin, "payment_fixed", client.name if client else None, p.created_by)
     db.commit()
     db.refresh(p)
     return {"success": True, "data": _fmt(p)}
@@ -286,6 +289,7 @@ def delete_payment(payment_id: str, db: Session = Depends(get_db), admin: User =
         raise HTTPException(status_code=404, detail="Payment not found")
     client = db.query(TaxClient).filter(TaxClient.id == p.client_id).first()
     _audit(db, admin, "payment.delete", "payment", p.id, client.name if client else None, amount=float(p.amount), period=p.period)
+    tell_recorder(db, admin, "payment_deleted", client.name if client else None, p.created_by)
     db.delete(p)
     db.commit()
     return {"success": True}
