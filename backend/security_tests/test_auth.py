@@ -975,16 +975,16 @@ def test_staff_reach_nothing_else_in_the_panel(client):
                ("GET", "/api/v1/admin/tax-done"), ("PUT", "/api/v1/admin/tax-clients/{client_id}/done"),
                ("POST", "/api/v1/admin/tax-payments"), ("GET", "/api/v1/admin/tax-payments/recent"),
                ("GET", "/api/v1/admin/hv-incomes"), ("POST", "/api/v1/admin/hv-incomes"),
-               ("PATCH", "/api/v1/admin/hv-incomes/{income_id}"),
+               ("PATCH", "/api/v1/admin/hv-incomes/{income_id}"), ("GET", "/api/v1/admin/hv-growth"),
                ("GET", "/api/v1/admin/hv-expenses"), ("POST", "/api/v1/admin/hv-expenses"),
                ("PATCH", "/api/v1/admin/hv-expenses/{exp_id}"), ("POST", "/api/v1/admin/hv-expenses/{exp_id}/files"),
                ("GET", "/api/v1/admin/hv-expense-files/{file_id}"), ("DELETE", "/api/v1/admin/hv-expense-files/{file_id}"),
                ("GET", "/api/v1/admin/hv-team"), ("GET", "/api/v1/admin/hv-notifications"),
                ("POST", "/api/v1/admin/hv-notifications"), ("POST", "/api/v1/admin/hv-notifications/read")}
-    from app.api.v1 import admin, hv_expenses, hv_incomes, hv_notifications, tax_clients, tax_contracts, tax_done, tax_income, tax_stamps
+    from app.api.v1 import admin, hv_expenses, hv_growth, hv_incomes, hv_notifications, tax_clients, tax_contracts, tax_done, tax_income, tax_stamps
     from app.api.v1.admin import require_admin
     checked = 0
-    for mod in (admin, hv_expenses, hv_incomes, hv_notifications, tax_clients, tax_contracts, tax_done, tax_income, tax_stamps):
+    for mod in (admin, hv_expenses, hv_growth, hv_incomes, hv_notifications, tax_clients, tax_contracts, tax_done, tax_income, tax_stamps):
         for r in mod.router.routes:
             for m in r.methods - {"HEAD", "OPTIONS"}:
                 if (m, "/api/v1/admin" + r.path) in allowed:
@@ -1061,7 +1061,12 @@ def test_every_staff_member_records_daily_income(client):
     for bad in ({"description": "", "amount": 1}, {"description": "X", "amount": 0}, {"description": "X", "amount": 1, "received_on": "2099-01-01"}):
         assert client.post(url, headers=s, json={"received_on": "2026-04-03", **bad}).status_code == 422, bad
     assert [i["id"] for i in client.get(f"{url}?month=2026-04", headers=s).json()["data"]] == [x["id"]]
-    assert client.get(f"{url}?month=2026-04", headers=other).json()["data"] == []
+    # The whole team sees it, without its notes.
+    client.patch(f"{url}/{x['id']}", headers=s, json={"received_on": "2026-04-03", "description": "Website setup", "payer": "Shop X",
+                                                      "amount": 45000, "method": "cash", "notes": "between us"})
+    row = lambda who: next(i for i in client.get(f"{url}?month=2026-04", headers=who).json()["data"] if i["id"] == x["id"])  # noqa: E731
+    assert row(other)["mine"] is False and row(other)["notes"] is None and row(other)["amount"] == 45000
+    assert row(s)["mine"] is True and row(s)["notes"] == row(h)["notes"] == "between us"
     assert x["id"] in [i["id"] for i in client.get(f"{url}?month=2026-04", headers=h).json()["data"]]
     # It counts as income in the admin's monthly summary.
     before = client.get("/api/v1/admin/hv-expenses/summary?period=2026-04", headers=h).json()["data"]["income"]
@@ -1111,9 +1116,9 @@ def test_staff_record_and_edit_their_own_expenses(client):
     assert client.patch(f"{url}/{x['id']}", headers=s, json=salary).status_code == 403
     paid = client.post(url, headers=h, json=salary).json()["data"]
     assert client.patch(f"{url}/{paid['id']}", headers=s, json=body).status_code == 404
-    # Each lists and edits only their own; the admin sees everyone's.
+    # Everyone lists the team's, never a salary; each edits only their own.
     lists = lambda who: [i["id"] for i in client.get(f"{url}?period=2032-04", headers=who).json()["data"]]  # noqa: E731
-    assert lists(s) == [x["id"]] and lists(other) == [] and {x["id"], paid["id"]} <= set(lists(h))
+    assert lists(s) == lists(other) == [x["id"]] and {x["id"], paid["id"]} <= set(lists(h))
     r = client.patch(f"{url}/{x['id']}", headers=s, json={**body, "amount": 6000})
     assert r.status_code == 200 and r.json()["data"]["amount"] == 6000
     assert client.patch(f"{url}/{x['id']}", headers=other, json=body).status_code == 404
@@ -1143,7 +1148,10 @@ def test_word_documents_on_an_expense(client):
     assert send(s, "a.docx", _docx(extra=["word/vbaProject.bin"])).status_code == 422
     assert send(s, "a.docx", b"x" * (10 * 1024 * 1024 + 1)).status_code == 413
     assert client.post(files, params={"name": "a.docx"}, content=doc).status_code in (401, 403)
-    # Whoever recorded the expense and the admin open it; nobody else.
+    # Whoever recorded the expense and the admin open it; colleagues only see there is one.
+    row = lambda who: next(i for i in client.get(f"{url}?period=2032-05", headers=who).json()["data"] if i["id"] == x["id"])  # noqa: E731
+    assert row(other)["files"] == [] and row(other)["file_count"] == 1 and not row(other)["mine"]
+    assert row(s)["files"] == [f] and row(s)["mine"] and row(s)["created_by_name"] == "Test Staff"
     one = f"/api/v1/admin/hv-expense-files/{f['id']}"
     for who in (s, h):
         r = client.get(one, headers=who)
@@ -1166,6 +1174,33 @@ def test_word_documents_on_an_expense(client):
     assert client.get(f"/api/v1/admin/hv-expense-files/{left[0]['id']}", headers=h).status_code == 404
     actions = {a["action"] for a in client.get("/api/v1/admin/audit", headers=h).json()["data"]}
     assert {"expense.attach", "expense.detach"} <= actions
+
+
+def test_daily_growth_without_salaries_or_tax_payments(client):
+    from datetime import datetime, timedelta, timezone
+    h = _admin_h(client)
+    s = auth(_tokens(client, _hv_staff(client, h, edit=False)[1])[0])
+    base = "/api/v1/admin"
+    day = datetime.now(timezone(timedelta(hours=2))).date()
+    grow = lambda who, n=30: client.get(f"{base}/hv-growth?days={n}", headers=who).json()["data"]  # noqa: E731
+    was = grow(s)
+    assert len(was["days"]) == 30 and was["days"][-1]["day"] == day.isoformat()
+    d, m = day.isoformat(), day.strftime("%Y-%m")
+    client.post(f"{base}/hv-incomes", headers=s, json={"received_on": d, "description": "Grow", "amount": 9000})
+    client.post(f"{base}/hv-expenses", headers=s, json={"period": m, "category": "other", "description": "Grow", "amount": 2500, "spent_on": d})
+    # Neither a salary nor what a tax client paid moves the figures.
+    e = client.post(f"{base}/hv-employees", headers=h, json={"name": "Grow person", "monthly_salary": 70000, "start_date": "2026-01-01"}).json()["data"]
+    assert client.post(f"{base}/hv-expenses", headers=h, json={"period": m, "category": "salary", "employee_id": e["id"], "amount": 70000, "spent_on": d}).status_code == 201
+    c = client.post(f"{base}/tax-clients", headers=h, json={"name": "Grow Ltd", "monthly_fee": 30000}).json()["data"]
+    client.post(f"{base}/tax-contracts", headers=h, json={"client_id": c["id"], "client_name": "Grow Ltd", "contract_date": "2026-01-01",
+                                                          "start_date": "2026-01-01", "monthly_fee": 30000})
+    assert client.post(f"{base}/tax-payments", headers=h, json={"client_id": c["id"], "period": m, "amount": 30000, "paid_on": d}).status_code == 201
+    now = grow(s)
+    assert now["days"][-1]["income"] - was["days"][-1]["income"] == 9000 and now["days"][-1]["expenses"] - was["days"][-1]["expenses"] == 2500
+    assert now["month"]["income"] - was["month"]["income"] == 9000 and now["month"]["expenses"] - was["month"]["expenses"] == 2500
+    assert now == grow(h) and len(grow(s, 90)["days"]) == 90
+    assert client.get(f"{base}/hv-growth?days=5000", headers=s).status_code == 422
+    assert client.get(f"{base}/hv-growth").status_code in (401, 403)
 
 
 def test_staff_are_told_what_colleagues_do(client):

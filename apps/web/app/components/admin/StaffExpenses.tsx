@@ -2,11 +2,11 @@
 
 // Expenses page for Higoverse's staff: each employee records what was spent
 // (never a salary), attaches Word documents, and corrects what they recorded.
-// They see only their own; the totals, salaries and deleting stay with the
+// They see the whole team's, a colleague's without its documents; salaries and deleting stay with the
 // admin (HigoverseExpenses). Looks like the accountant's pages: SmartCard.
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { CalendarDays, ChartPie, Check, FileWarning, Pencil, Plus, Receipt, RefreshCw, X } from "lucide-react";
+import { CalendarDays, ChartPie, Check, FileText, FileWarning, Pencil, Plus, Receipt, RefreshCw, X } from "lucide-react";
 import { HV_CATEGORIES, getHvExpenses, saveHvExpense, type HvCategory, type HvExpense } from "@/lib/admin-api";
 import { useAutoRefresh } from "@/lib/hooks";
 import AmountInput from "@/app/components/ui/AmountInput";
@@ -104,7 +104,7 @@ export default function StaffExpenses({ t }: { t: T }) {
   const current = month === thisMonth();
   const all = rows ?? [];
   const todays = current ? all.filter((x) => x.spent_on === today()) : [];
-  const noDoc = all.filter((x) => x.files.length === 0);
+  const noDoc = all.filter((x) => !(x.file_count ?? x.files.length));
   const byCategory = new Map<HvCategory, number>();
   for (const x of all) byCategory.set(x.category, (byCategory.get(x.category) ?? 0) + x.amount);
   const top = [...byCategory].sort((a, b) => b[1] - a[1])[0];
@@ -215,6 +215,7 @@ export default function StaffExpenses({ t }: { t: T }) {
                   <th>{t("hvx.method")}</th>
                   <th>{t("hvx.reference")}</th>
                   <th>{t("xfile.col")}</th>
+                  <th>{t("sinc.by")}</th>
                   <th className="w-px" />
                 </tr>
               </thead>
@@ -227,12 +228,15 @@ export default function StaffExpenses({ t }: { t: T }) {
                     <td className="whitespace-nowrap font-bold tabular-nums text-[#0a66c2]">{money(x.amount)}</td>
                     <td className="whitespace-nowrap">{methodLabel(x.method)}</td>
                     <td>{x.reference || "-"}</td>
-                    <td><FileLinks t={t} files={x.files} onError={setError} /></td>
+                    <td>{x.mine === false && x.file_count
+                      ? <span className="flex items-center gap-1 text-slate-500" title={t("sexp.has_docs")}><FileText size={11} /> {x.file_count}</span>
+                      : <FileLinks t={t} files={x.files} onError={setError} />}</td>
+                    <td className="whitespace-nowrap text-slate-500">{x.created_by_name ?? x.created_by ?? "-"}</td>
                     <td className="whitespace-nowrap">
-                      <button onClick={() => edit(x)} disabled={busy} aria-label={`${t("common.edit")} ${x.description ?? ""}`} title={t("common.edit")}
+                      {x.mine !== false && <button onClick={() => edit(x)} disabled={busy} aria-label={`${t("common.edit")} ${x.description ?? ""}`} title={t("common.edit")}
                         className="inline-flex items-center gap-1 rounded px-1 text-[11px] font-semibold text-[#0a66c2] hover:bg-blue-50 disabled:opacity-40">
                         <Pencil size={12} /> {t("common.edit")}
-                      </button>
+                      </button>}
                     </td>
                   </tr>
                 ))}

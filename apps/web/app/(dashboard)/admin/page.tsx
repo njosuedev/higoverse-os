@@ -46,6 +46,7 @@ import SystemLogs from "@/app/components/admin/SystemLogs";
 import TaxClients from "@/app/components/admin/TaxClients";
 import HigoverseExpenses from "@/app/components/admin/HigoverseExpenses";
 import StaffExpenses from "@/app/components/admin/StaffExpenses";
+import StaffHome from "@/app/components/admin/StaffHome";
 import StaffIncome from "@/app/components/admin/StaffIncome";
 import EditUserDialog from "@/app/components/admin/EditUserDialog";
 import { HealthBadge, ago } from "@/app/components/admin/insight-ui";
@@ -1181,11 +1182,14 @@ function AdminPanel() {
             onRows={onTaxRows} />
         )}
 
+        {/* ══ HOME of the staff: how Higoverse grows day by day ══════════════ */}
+        {tab === "home" && <StaffHome t={t} lang={lang} />}
+
         {/* ══ INCOME: record what a tax client paid (staff never see fees) ═══ */}
         {tab === "income" && <StaffIncome t={t} isAdmin={isAdmin} canTax={isAdmin || canRecordTaxPayments(users.find((u) => u.id === user.id))} />}
 
         {/* ══ EXPENSES: Higoverse's own salaries and costs, month by month
-               (staff: only the expenses they recorded, never salaries) ═══════ */}
+               (staff: the whole team's expenses, never salaries) ═══════ */}
         {tab === "expenses" && (isAdmin ? <HigoverseExpenses t={t} /> : <StaffExpenses t={t} />)}
 
         {/* ══ MESSAGES: Higoverse's own people, privately ════════════════════ */}

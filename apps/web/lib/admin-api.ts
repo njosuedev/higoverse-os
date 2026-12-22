@@ -564,10 +564,12 @@ export interface HvIncome {
   id: string; received_on: string; period: string; description: string; payer: string | null; amount: number;
   method: "cash" | "mtn" | "bank" | null; reference: string | null; notes: string | null;
   created_by: string | null; created_by_name: string | null; created_at: string | null;
+  /** Recorded by the person signed in. */
+  mine: boolean;
 }
 export type HvIncomeInput = Pick<HvIncome, "received_on" | "description" | "payer" | "amount" | "method" | "reference" | "notes">;
 
-/** A month's daily income (a staff member: only what they recorded). */
+/** A month's daily income, the whole team's. */
 export async function getHvIncomes(month: string): Promise<HvIncome[]> {
   const res = await adminRequest(`/api/v1/admin/hv-incomes?month=${month}`);
   return res?.data ?? [];
@@ -580,6 +582,17 @@ export async function recordHvIncome(p: HvIncomeInput): Promise<HvIncome> {
 /** Correct one (a staff member: only what they recorded). */
 export async function editHvIncome(id: string, p: HvIncomeInput): Promise<HvIncome> {
   return (await adminRequest(`/api/v1/admin/hv-incomes/${id}`, { method: "PATCH", body: JSON.stringify(p) })).data;
+}
+
+export interface HvGrowth {
+  days: { day: string; income: number; expenses: number }[];
+  /** This month so far, and the same days of last month. */
+  month: { income: number; expenses: number }; previous: { income: number; expenses: number };
+}
+
+/** Higoverse day by day, without salaries and tax clients' payments. */
+export async function getHvGrowth(days: number): Promise<HvGrowth> {
+  return (await adminRequest(`/api/v1/admin/hv-growth?days=${days}`)).data;
 }
 
 /** Admin only. */
@@ -651,7 +664,10 @@ export interface HvExpense {
   id: string; period: string; category: HvCategory; employee_id: string | null; employee_name: string | null;
   description: string | null; amount: number; spent_on: string; method: "cash" | "mtn" | "bank" | null;
   reference: string | null; notes: string | null; created_by: string | null; created_at: string | null;
+  /** Empty for a colleague's expense: `file_count` tells how many there are. */
   files: HvExpenseFile[];
+  /** Only in the list: recorded by the person signed in, by whom, and its documents. */
+  mine?: boolean; created_by_name?: string | null; file_count?: number;
 }
 
 export type HvExpenseIn = Pick<HvExpense, "period" | "category" | "employee_id" | "description" | "amount" | "spent_on" | "method" | "reference" | "notes">;

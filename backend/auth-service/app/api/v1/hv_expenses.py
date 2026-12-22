@@ -1,8 +1,9 @@
 """Higoverse's own spending: its employees' salaries and its other costs
 (rent, internet, transport…), seen month by month next to the income from
 tax clients. Salaries, employees, the totals and deleting are the platform
-admin's only. Higoverse's staff also record expenses, and list, correct and
-attach documents to the ones they recorded; a salary is never shown to them.
+admin's only. Higoverse's staff also record expenses and list the whole team's,
+and correct and attach documents to the ones they recorded (a colleague's
+documents are only counted); a salary is never shown to them.
 Every change is noted in the admin activity log. Names and salaries live
 only in the database.
 
@@ -10,7 +11,7 @@ GET    /hv-employees                       Higoverse's employees
 POST   /hv-employees
 PATCH  /hv-employees/{id}
 DELETE /hv-employees/{id}                  only one never paid (else set when they left)
-GET    /hv-expenses?period=YYYY-MM         the month's expenses (staff: their own)
+GET    /hv-expenses?period=YYYY-MM         the month's expenses (staff: without salaries)
 GET    /hv-expenses/summary?period=&months=6   the month's totals and the months before
 POST   /hv-expenses                        also staff, except salaries
 PATCH  /hv-expenses/{id}                   also staff, the ones they recorded
@@ -236,6 +237,16 @@ def _files(db: Session, exp_ids) -> dict:
     return out
 
 
+def _seen_by(row: dict, me: User, people: dict) -> dict:
+    """An expense as this person sees it in the list: a colleague's comes
+    without its notes and documents, only how many there are."""
+    row |= {"mine": row["created_by"] == me.email, "file_count": len(row["files"]),
+            "created_by_name": people.get(row["created_by"])}
+    if me.role != "admin" and not row["mine"]:
+        row |= {"notes": None, "files": []}
+    return row
+
+
 def _fmt(x: HvExpense, names: dict | None = None, files: dict | None = None) -> dict:
     return {
         "id": str(x.id), "period": x.period, "category": x.category,
@@ -306,10 +317,11 @@ def list_expenses(period: Optional[str] = None, db: Session = Depends(get_db), m
     if me.role == "admin":
         names = {e.id: e.name for e in db.query(HvEmployee).all()}
     else:
-        q = q.filter(HvExpense.created_by == me.email, HvExpense.category != "salary")
+        q = q.filter(HvExpense.category != "salary")
     rows = q.order_by(HvExpense.created_at.desc(), HvExpense.spent_on.desc()).all()  # the newest recorded first
     files = _files(db, [x.id for x in rows])
-    return {"success": True, "data": [_fmt(x, names, files) for x in rows]}
+    people = dict(db.query(User.email, User.name).filter(User.email.in_({x.created_by for x in rows if x.created_by})))
+    return {"success": True, "data": [_seen_by(_fmt(x, names, files), me, people) for x in rows]}
 
 
 @router.get("/hv-expenses/summary")

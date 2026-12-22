@@ -1,7 +1,7 @@
 """Higoverse's daily income other than tax clients' fees (a service, a sale,
-a one-off job…). Every Higoverse employee and the admin may record it; an
-employee lists and corrects only what they recorded; the admin lists and
-corrects everything, and alone deletes. It counts as income in the admin's Expenses summary.
+a one-off job…). Every Higoverse employee and the admin may record it; every
+one of them lists what the whole team recorded. An employee corrects only
+their own; the admin corrects everything, and alone deletes. It counts as income in the admin's Expenses summary.
 
 GET    /hv-incomes?month=YYYY-MM     that month's, newest recorded first
 POST   /hv-incomes
@@ -52,10 +52,13 @@ class IncomeIn(BaseModel):
         return v
 
 
-def _fmt(x: HvIncome) -> dict:
+def _fmt(x: HvIncome, me: User) -> dict:
+    """[x] for this person: a colleague's entry comes without its notes."""
+    mine = x.created_by == me.email
     return {
         "id": str(x.id), "received_on": x.received_on.isoformat(), "period": x.period, "description": x.description,
-        "payer": x.payer, "amount": float(x.amount), "method": x.method, "reference": x.reference, "notes": x.notes,
+        "payer": x.payer, "amount": float(x.amount), "method": x.method, "reference": x.reference, "notes": x.notes if mine or me.role == "admin" else None,
+        "mine": mine,
         "created_by": x.created_by, "created_by_name": x.created_by_name,
         "created_at": x.created_at.isoformat() if x.created_at else None,
     }
@@ -64,11 +67,8 @@ def _fmt(x: HvIncome) -> dict:
 @router.get("/hv-incomes")
 def list_incomes(month: Optional[str] = None, db: Session = Depends(get_db), me: User = Depends(require_platform)):
     month = _period(month) if month else date.today().strftime("%Y-%m")
-    q = db.query(HvIncome).filter(HvIncome.period == month)
-    if me.role != "admin":
-        q = q.filter(HvIncome.created_by == me.email)
-    rows = q.order_by(HvIncome.created_at.desc()).limit(1000).all()
-    return {"success": True, "data": [_fmt(x) for x in rows]}
+    rows = db.query(HvIncome).filter(HvIncome.period == month).order_by(HvIncome.created_at.desc()).limit(1000).all()
+    return {"success": True, "data": [_fmt(x, me) for x in rows]}
 
 
 @router.post("/hv-incomes", status_code=201)
@@ -84,7 +84,7 @@ def record_income(body: IncomeIn, db: Session = Depends(get_db), me: User = Depe
     tell_admins(db, me, "income_new", x.description)
     db.commit()
     db.refresh(x)
-    return {"success": True, "data": _fmt(x)}
+    return {"success": True, "data": _fmt(x, me)}
 
 
 def _get(db: Session, income_id: str, me: User) -> HvIncome:
@@ -118,7 +118,7 @@ def edit_income(income_id: str, body: IncomeIn, db: Session = Depends(get_db), m
             tell_recorder(db, me, "income_fixed", x.description, x.created_by)
     db.commit()
     db.refresh(x)
-    return {"success": True, "data": _fmt(x)}
+    return {"success": True, "data": _fmt(x, me)}
 
 
 @router.delete("/hv-incomes/{income_id}")

@@ -22,6 +22,7 @@ from app.api.v1 import tax_done
 from app.api.v1 import tax_stamps
 from app.api.v1 import hv_expenses
 from app.api.v1 import hv_incomes
+from app.api.v1 import hv_growth
 from app.api.v1 import hv_notifications
 from app.api.v1 import hv_profile
 from app.api.v1 import mfa as mfa_routes
@@ -150,6 +151,12 @@ app.include_router(
 
 app.include_router(
     hv_expenses.router,
+    prefix="/api/v1/admin",
+    tags=["Admin"]
+)
+
+app.include_router(
+    hv_growth.router,
     prefix="/api/v1/admin",
     tags=["Admin"]
 )

@@ -4,8 +4,8 @@
 // day's income (a service, a sale, a one-off job…). Only employees the admin
 // allowed (and the admin) also record what a tax client paid; they still never
 // see the agreed fees: the server refuses a payment over what is owed without
-// naming any figure. Staff list and correct only the daily income they
-// recorded; tax payments and deleting stay with the admin. Looks like the accountant's pages: SmartCard.
+// naming any figure. Staff list the whole team's daily income and correct
+// what they recorded; tax payments and deleting stay with the admin. Looks like the accountant's pages: SmartCard.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CalendarDays, Check, Landmark, Pencil, Plus, RefreshCw, Trash2, TrendingUp, Wallet, X } from "lucide-react";
@@ -51,7 +51,7 @@ function MethodSelect({ value, onChange }: { value: Method; onChange: (m: Method
 /** One line of the list: a day's income or a tax client's payment. */
 type Row = {
   key: string; kind: Kind; id: string; day: string; what: string; sub: string | null; payer: string | null;
-  amount: number; method: string | null; reference: string | null; notes: string | null; by: string | null; at: string;
+  amount: number; method: string | null; reference: string | null; notes: string | null; by: string | null; at: string; mine: boolean;
 };
 
 const blankDaily = () => ({ received_on: today(), description: "", payer: "", amount: "", method: "cash" as Method, reference: "", notes: "" });
@@ -102,11 +102,11 @@ export default function StaffIncome({ t, isAdmin, canTax }: { t: T; isAdmin: boo
   const rows = useMemo<Row[]>(() => {
     const a: Row[] = (daily ?? []).map((x) => ({
       key: `d${x.id}`, kind: "daily", id: x.id, day: x.received_on, what: x.description, sub: null, payer: x.payer,
-      amount: x.amount, method: x.method, reference: x.reference, notes: x.notes, by: x.created_by_name ?? x.created_by, at: x.created_at ?? x.received_on,
+      amount: x.amount, method: x.method, reference: x.reference, notes: x.notes, by: x.created_by_name ?? x.created_by, at: x.created_at ?? x.received_on, mine: x.mine,
     }));
     const b: Row[] = payments.filter((p) => p.paid_on.startsWith(month)).map((p) => ({
       key: `t${p.id}`, kind: "tax", id: p.id, day: p.paid_on, what: p.client_name ?? "-", sub: `${t("sinc.tax_for")} ${monthLabel(p.period)}`, payer: null,
-      amount: p.amount, method: p.method, reference: p.reference, notes: p.notes, by: p.created_by, at: p.created_at ?? p.paid_on,
+      amount: p.amount, method: p.method, reference: p.reference, notes: p.notes, by: p.created_by, at: p.created_at ?? p.paid_on, mine: false,
     }));
     return [...a, ...b].sort((x, y) => (y.day.localeCompare(x.day)) || y.at.localeCompare(x.at));
   }, [daily, payments, month, t]);
@@ -314,7 +314,7 @@ export default function StaffIncome({ t, isAdmin, canTax }: { t: T; isAdmin: boo
                   <th>{t("tinc.amount")}</th>
                   <th>{t("tinc.method")}</th>
                   <th>{t("tinc.reference")}</th>
-                  {isAdmin && <th>{t("sinc.by")}</th>}
+                  <th>{t("sinc.by")}</th>
                   <th className="w-px" />
                 </tr>
               </thead>
@@ -330,9 +330,9 @@ export default function StaffIncome({ t, isAdmin, canTax }: { t: T; isAdmin: boo
                     <td className="whitespace-nowrap font-bold tabular-nums text-[#0a66c2]">{money(r.amount)}</td>
                     <td className="whitespace-nowrap">{methodLabel(r.method)}</td>
                     <td>{r.reference || "-"}</td>
-                    {isAdmin && <td className="whitespace-nowrap text-slate-500">{r.by ?? "-"}</td>}
+                    <td className="whitespace-nowrap text-slate-500">{r.by ?? "-"}</td>
                     <td className="whitespace-nowrap text-right">
-                        {r.kind === "daily" && (isAdmin && confirmDel === r.id ? (
+                        {r.kind === "daily" && (isAdmin || r.mine) && (isAdmin && confirmDel === r.id ? (
                           <span className="flex items-center justify-end gap-1">
                             <button onClick={() => void remove(r.id)} disabled={busy} className="rounded bg-red-600 px-2 py-0.5 text-[11px] font-semibold text-white">{t("common.delete")}</button>
                             <button onClick={() => setConfirmDel(null)} aria-label={t("common.cancel")} className="rounded p-1 text-gray-400 hover:bg-gray-100"><X size={12} /></button>
