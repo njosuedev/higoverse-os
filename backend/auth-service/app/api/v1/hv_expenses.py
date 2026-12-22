@@ -1,8 +1,8 @@
 """Higoverse's own spending: its employees' salaries and its other costs
 (rent, internet, transport…), seen month by month next to the income from
-tax clients. Salaries, employees, the totals and deleting are the platform
+tax clients. Salaries, employees and the totals are the platform
 admin's only. Higoverse's staff also record expenses and list the whole team's,
-and correct and attach documents to the ones they recorded (a colleague's
+and correct, delete and attach documents to the ones they recorded (a colleague's
 documents are only counted); a salary is never shown to them.
 Every change is noted in the admin activity log. Names and salaries live
 only in the database.
@@ -15,7 +15,7 @@ GET    /hv-expenses?period=YYYY-MM         the month's expenses (staff: without 
 GET    /hv-expenses/summary?period=&months=6   the month's totals and the months before
 POST   /hv-expenses                        also staff, except salaries
 PATCH  /hv-expenses/{id}                   also staff, the ones they recorded
-DELETE /hv-expenses/{id}
+DELETE /hv-expenses/{id}                  also staff, the ones they recorded
 POST   /hv-expenses/{id}/files?name=       attaches a Word document (the body is the file)
 GET    /hv-expense-files/{id}              downloads it
 DELETE /hv-expense-files/{id}
@@ -416,12 +416,15 @@ def edit_expense(exp_id: str, body: ExpenseIn, db: Session = Depends(get_db), me
 
 
 @router.delete("/hv-expenses/{exp_id}")
-def delete_expense(exp_id: str, db: Session = Depends(get_db), admin: User = Depends(require_admin)):
-    x = _get_exp(db, exp_id, admin)
+def delete_expense(exp_id: str, db: Session = Depends(get_db), me: User = Depends(require_platform)):
+    x = _get_exp(db, exp_id, me)
     emp = db.query(HvEmployee).filter(HvEmployee.id == x.employee_id).first() if x.employee_id else None
-    _audit(db, admin, "expense.delete", "expense", x.id, _label(x, emp), amount=float(x.amount), period=x.period, category=x.category)
-    if not emp:
-        tell_recorder(db, admin, "expense_deleted", x.description, x.created_by)
+    _audit(db, me, "expense.delete", "expense", x.id, _label(x, emp), amount=float(x.amount), period=x.period, category=x.category)
+    if not emp:   # salaries aren't announced
+        if x.created_by == me.email:
+            tell_admins(db, me, "expense_own_deleted", x.description)
+        else:
+            tell_recorder(db, me, "expense_deleted", x.description, x.created_by)
     db.delete(x)
     db.commit()
     return {"success": True}

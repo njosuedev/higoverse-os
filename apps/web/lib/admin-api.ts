@@ -595,7 +595,7 @@ export async function getHvGrowth(days: number): Promise<HvGrowth> {
   return (await adminRequest(`/api/v1/admin/hv-growth?days=${days}`)).data;
 }
 
-/** Admin only. */
+/** Delete one (a staff member: only what they recorded). */
 export async function deleteHvIncome(id: string): Promise<void> {
   await adminRequest(`/api/v1/admin/hv-incomes/${id}`, { method: "DELETE" });
 }

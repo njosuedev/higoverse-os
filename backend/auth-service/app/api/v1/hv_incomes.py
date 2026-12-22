@@ -1,12 +1,12 @@
 """Higoverse's daily income other than tax clients' fees (a service, a sale,
 a one-off job…). Every Higoverse employee and the admin may record it; every
-one of them lists what the whole team recorded. An employee corrects only
-their own; the admin corrects everything, and alone deletes. It counts as income in the admin's Expenses summary.
+one of them lists what the whole team recorded. An employee corrects and
+deletes only their own; the admin any. It counts as income in the admin's Expenses summary.
 
 GET    /hv-incomes?month=YYYY-MM     that month's, newest recorded first
 POST   /hv-incomes
 PATCH  /hv-incomes/{id}              a staff member: only what they recorded
-DELETE /hv-incomes/{id}              admin only
+DELETE /hv-incomes/{id}              the same
 """
 import uuid as _uuid
 from datetime import date, timedelta
@@ -17,7 +17,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy.orm import Session
 
-from app.api.v1.admin import _audit, require_admin, require_platform
+from app.api.v1.admin import _audit, require_platform
 from app.api.v1.tax_income import _period
 from app.core.notify import tell_admins, tell_recorder
 from app.db.deps import get_db
@@ -122,10 +122,13 @@ def edit_income(income_id: str, body: IncomeIn, db: Session = Depends(get_db), m
 
 
 @router.delete("/hv-incomes/{income_id}")
-def delete_income(income_id: str, db: Session = Depends(get_db), admin: User = Depends(require_admin)):
-    x = _get(db, income_id, admin)
-    _audit(db, admin, "income.delete", "income", x.id, x.description, amount=float(x.amount), day=x.received_on.isoformat())
-    tell_recorder(db, admin, "income_deleted", x.description, x.created_by)
+def delete_income(income_id: str, db: Session = Depends(get_db), me: User = Depends(require_platform)):
+    x = _get(db, income_id, me)
+    _audit(db, me, "income.delete", "income", x.id, x.description, amount=float(x.amount), day=x.received_on.isoformat())
+    if x.created_by == me.email:
+        tell_admins(db, me, "income_own_deleted", x.description)
+    else:
+        tell_recorder(db, me, "income_deleted", x.description, x.created_by)
     db.delete(x)
     db.commit()
     return {"success": True}

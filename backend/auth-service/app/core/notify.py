@@ -19,7 +19,7 @@ logger = logging.getLogger("auth-service")
 KINDS = {
     "client_new", "client_edit", "client_done", "client_reopen", "client_deleted",   # everyone
     "tax_marked", "tax_undone",                                      # everyone; text is "tax\nclient (month)"
-    "expense_new", "expense_edit", "income_new", "income_edit", "payment_new",      # admins
+    "expense_new", "expense_edit", "expense_own_deleted", "income_new", "income_edit", "income_own_deleted", "payment_new",   # admins
     "expense_fixed", "expense_deleted", "income_fixed", "income_deleted", "payment_fixed", "payment_deleted",   # whoever recorded it
     "notice",                                                        # written by a colleague
 }

@@ -4,8 +4,8 @@
 // day's income (a service, a sale, a one-off job…). Only employees the admin
 // allowed (and the admin) also record what a tax client paid; they still never
 // see the agreed fees: the server refuses a payment over what is owed without
-// naming any figure. Staff list the whole team's daily income and correct
-// what they recorded; tax payments and deleting stay with the admin. Looks like the accountant's pages: SmartCard.
+// naming any figure. Staff list the whole team's daily income, and correct
+// and delete what they recorded; tax payments stay with the admin. Looks like the accountant's pages: SmartCard.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CalendarDays, Check, Landmark, Pencil, Plus, RefreshCw, Trash2, TrendingUp, Wallet, X } from "lucide-react";
@@ -332,7 +332,7 @@ export default function StaffIncome({ t, isAdmin, canTax }: { t: T; isAdmin: boo
                     <td>{r.reference || "-"}</td>
                     <td className="whitespace-nowrap text-slate-500">{r.by ?? "-"}</td>
                     <td className="whitespace-nowrap text-right">
-                        {r.kind === "daily" && (isAdmin || r.mine) && (isAdmin && confirmDel === r.id ? (
+                        {r.kind === "daily" && (isAdmin || r.mine) && (confirmDel === r.id ? (
                           <span className="flex items-center justify-end gap-1">
                             <button onClick={() => void remove(r.id)} disabled={busy} className="rounded bg-red-600 px-2 py-0.5 text-[11px] font-semibold text-white">{t("common.delete")}</button>
                             <button onClick={() => setConfirmDel(null)} aria-label={t("common.cancel")} className="rounded p-1 text-gray-400 hover:bg-gray-100"><X size={12} /></button>
@@ -343,8 +343,8 @@ export default function StaffIncome({ t, isAdmin, canTax }: { t: T; isAdmin: boo
                             className="inline-flex items-center gap-1 rounded px-1 text-[11px] font-semibold text-[#0a66c2] hover:bg-blue-50 disabled:opacity-40">
                             <Pencil size={12} /> {t("common.edit")}
                           </button>
-                          {isAdmin && <button onClick={() => setConfirmDel(r.id)} disabled={busy} aria-label={t("common.delete")} title={t("common.delete")}
-                            className="rounded p-1 text-gray-400 hover:bg-red-50 hover:text-red-600"><Trash2 size={13} /></button>}
+                          <button onClick={() => setConfirmDel(r.id)} disabled={busy} aria-label={t("common.delete")} title={t("common.delete")}
+                            className="rounded p-1 text-gray-400 hover:bg-red-50 hover:text-red-600"><Trash2 size={13} /></button>
                           </span>
                         ))}
                     </td>

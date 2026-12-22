@@ -975,7 +975,8 @@ def test_staff_reach_nothing_else_in_the_panel(client):
                ("GET", "/api/v1/admin/tax-done"), ("PUT", "/api/v1/admin/tax-clients/{client_id}/done"),
                ("POST", "/api/v1/admin/tax-payments"), ("GET", "/api/v1/admin/tax-payments/recent"),
                ("GET", "/api/v1/admin/hv-incomes"), ("POST", "/api/v1/admin/hv-incomes"),
-               ("PATCH", "/api/v1/admin/hv-incomes/{income_id}"), ("GET", "/api/v1/admin/hv-growth"),
+               ("PATCH", "/api/v1/admin/hv-incomes/{income_id}"), ("DELETE", "/api/v1/admin/hv-incomes/{income_id}"),
+               ("DELETE", "/api/v1/admin/hv-expenses/{exp_id}"), ("GET", "/api/v1/admin/hv-growth"),
                ("GET", "/api/v1/admin/hv-expenses"), ("POST", "/api/v1/admin/hv-expenses"),
                ("PATCH", "/api/v1/admin/hv-expenses/{exp_id}"), ("POST", "/api/v1/admin/hv-expenses/{exp_id}/files"),
                ("GET", "/api/v1/admin/hv-expense-files/{file_id}"), ("DELETE", "/api/v1/admin/hv-expense-files/{file_id}"),
@@ -1071,7 +1072,7 @@ def test_every_staff_member_records_daily_income(client):
     # It counts as income in the admin's monthly summary.
     before = client.get("/api/v1/admin/hv-expenses/summary?period=2026-04", headers=h).json()["data"]["income"]
     assert before >= 45000
-    # Each corrects only their own; the admin corrects any and alone deletes.
+    # Each corrects and deletes only their own; the admin any.
     body = {"received_on": "2026-04-03", "description": "Website setup", "amount": 47000}
     assert client.patch(f"{url}/{x['id']}", headers=other, json=body).status_code == 404
     assert client.patch(f"{url}/{x['id']}", json=body).status_code in (401, 403)
@@ -1081,7 +1082,12 @@ def test_every_staff_member_records_daily_income(client):
     told = [n["kind"] for n in client.get("/api/v1/admin/hv-notifications", headers=h).json()["data"]["items"]]
     assert "income_edit" in told
     body["amount"] = 50000
-    assert client.delete(f"{url}/{x['id']}", headers=s).status_code == 403
+    assert client.delete(f"{url}/{x['id']}", headers=other).status_code == 404
+    own = client.post(url, headers=s, json={**body, "description": "Typed twice"}).json()["data"]
+    assert client.delete(f"{url}/{own['id']}").status_code in (401, 403)
+    assert client.delete(f"{url}/{own['id']}", headers=s).status_code == 200
+    assert client.delete(f"{url}/{own['id']}", headers=s).status_code == 404
+    assert "income_own_deleted" in [n["kind"] for n in client.get("/api/v1/admin/hv-notifications", headers=h).json()["data"]["items"]]
     assert client.patch(f"{url}/{x['id']}", headers=h, json=body).json()["data"]["amount"] == 50000
     assert client.get("/api/v1/admin/hv-expenses/summary?period=2026-04", headers=h).json()["data"]["income"] == before + 5000
     assert client.delete(f"{url}/{x['id']}", headers=h).status_code == 200
@@ -1122,8 +1128,12 @@ def test_staff_record_and_edit_their_own_expenses(client):
     r = client.patch(f"{url}/{x['id']}", headers=s, json={**body, "amount": 6000})
     assert r.status_code == 200 and r.json()["data"]["amount"] == 6000
     assert client.patch(f"{url}/{x['id']}", headers=other, json=body).status_code == 404
-    assert client.delete(f"{url}/{x['id']}", headers=s).status_code == 403
+    for not_mine in (x, paid):   # a colleague's, a salary
+        assert client.delete(f"{url}/{not_mine['id']}", headers=other).status_code == 404
     assert client.get(f"{url}/summary?period=2032-04", headers=h).json()["data"]["other"] == 6000
+    assert client.delete(f"{url}/{x['id']}", headers=s).status_code == 200
+    assert lists(s) == [] and paid["id"] in lists(h)
+    assert "expense_own_deleted" in [n["kind"] for n in client.get("/api/v1/admin/hv-notifications", headers=h).json()["data"]["items"]]
 
 
 def test_word_documents_on_an_expense(client):

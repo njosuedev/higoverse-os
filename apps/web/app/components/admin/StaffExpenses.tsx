@@ -2,12 +2,12 @@
 
 // Expenses page for Higoverse's staff: each employee records what was spent
 // (never a salary), attaches Word documents, and corrects what they recorded.
-// They see the whole team's, a colleague's without its documents; salaries and deleting stay with the
+// They see the whole team's, a colleague's without its documents; salaries and the totals stay with the
 // admin (HigoverseExpenses). Looks like the accountant's pages: SmartCard.
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { CalendarDays, ChartPie, Check, FileText, FileWarning, Pencil, Plus, Receipt, RefreshCw, X } from "lucide-react";
-import { HV_CATEGORIES, getHvExpenses, saveHvExpense, type HvCategory, type HvExpense } from "@/lib/admin-api";
+import { CalendarDays, ChartPie, Check, FileText, FileWarning, Pencil, Plus, Receipt, RefreshCw, Trash2, X } from "lucide-react";
+import { HV_CATEGORIES, deleteHvExpense, getHvExpenses, saveHvExpense, type HvCategory, type HvExpense } from "@/lib/admin-api";
 import { useAutoRefresh } from "@/lib/hooks";
 import AmountInput from "@/app/components/ui/AmountInput";
 import Spinner from "@/app/components/ui/Spinner";
@@ -49,6 +49,7 @@ export default function StaffExpenses({ t }: { t: T }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [confirmDel, setConfirmDel] = useState<string | null>(null);
   const formRef = useRef<HTMLFormElement>(null);
   const whatRef = useRef<HTMLInputElement>(null);
   usePageLoading(rows === null);
@@ -64,7 +65,7 @@ export default function StaffExpenses({ t }: { t: T }) {
   useAutoRefresh(() => void load(), 5 * 60_000, ["auth"]);
 
   function edit(x: HvExpense) {
-    setEditing(x); setError(null); setNotice(null);
+    setEditing(x); setConfirmDel(null); setError(null); setNotice(null);
     setForm({ spent_on: x.spent_on, category: x.category, description: x.description ?? "", amount: String(x.amount),
       method: x.method ?? "", reference: x.reference ?? "", notes: x.notes ?? "" });
     files.reset(x.files);
@@ -97,6 +98,13 @@ export default function StaffExpenses({ t }: { t: T }) {
       }
       if (period !== month) setMonth(period); else await load();
     } catch (e) { setError(e instanceof Error ? e.message : t("common.error")); }
+    finally { setBusy(false); }
+  }
+
+  async function remove(id: string) {
+    setBusy(true); setError(null); setNotice(null);
+    try { await deleteHvExpense(id); setConfirmDel(null); if (editing?.id === id) stopEditing(); await load(); }
+    catch (e) { setError(e instanceof Error ? e.message : t("common.error")); }
     finally { setBusy(false); }
   }
 
@@ -233,10 +241,21 @@ export default function StaffExpenses({ t }: { t: T }) {
                       : <FileLinks t={t} files={x.files} onError={setError} />}</td>
                     <td className="whitespace-nowrap text-slate-500">{x.created_by_name ?? x.created_by ?? "-"}</td>
                     <td className="whitespace-nowrap">
-                      {x.mine !== false && <button onClick={() => edit(x)} disabled={busy} aria-label={`${t("common.edit")} ${x.description ?? ""}`} title={t("common.edit")}
+                      {x.mine !== false && (confirmDel === x.id ? (
+                        <span className="flex items-center justify-end gap-1">
+                          <button onClick={() => void remove(x.id)} disabled={busy} className="rounded bg-red-600 px-2 py-0.5 text-[11px] font-semibold text-white">{t("common.delete")}</button>
+                          <button onClick={() => setConfirmDel(null)} aria-label={t("common.cancel")} className="rounded p-1 text-gray-400 hover:bg-gray-100"><X size={12} /></button>
+                        </span>
+                      ) : (
+                        <span className="flex items-center justify-end gap-0.5">
+                      <button onClick={() => edit(x)} disabled={busy} aria-label={`${t("common.edit")} ${x.description ?? ""}`} title={t("common.edit")}
                         className="inline-flex items-center gap-1 rounded px-1 text-[11px] font-semibold text-[#0a66c2] hover:bg-blue-50 disabled:opacity-40">
                         <Pencil size={12} /> {t("common.edit")}
-                      </button>}
+                      </button>
+                      <button onClick={() => setConfirmDel(x.id)} disabled={busy} aria-label={`${t("common.delete")} ${x.description ?? ""}`} title={t("common.delete")}
+                        className="rounded p-1 text-gray-400 hover:bg-red-50 hover:text-red-600"><Trash2 size={13} /></button>
+                        </span>
+                      ))}
                     </td>
                   </tr>
                 ))}

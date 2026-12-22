@@ -7,7 +7,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
-  Area, AreaChart, Bar, BarChart, CartesianGrid, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis,
+  CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis,
 } from "recharts";
 import { CalendarDays, Receipt, Table2, TrendingDown, TrendingUp, Wallet, X } from "lucide-react";
 import { getHvGrowth, type HvGrowth } from "@/lib/admin-api";
@@ -17,8 +17,7 @@ import SmartCard, { SMART_GRID_SMALL, SMART_PANEL, SMART_TITLE, SmartCardBones }
 import { ChartSkeleton } from "@/app/components/ui/Skeleton";
 import { TOOLTIP_STYLE } from "./insight-ui";
 
-const S1 = "var(--hgv-series-1)";
-const S2 = "var(--hgv-series-2)";
+const LINE = "var(--hgv-series-1)";
 const GRID = "var(--hgv-chart-grid)";
 const AXIS = { fontSize: 11, fill: "var(--hgv-chart-axis)" };
 const LOCALE: Record<string, string> = { fr: "fr-FR", zh: "zh-CN", sw: "sw", rw: "en-GB", en: "en-GB" };
@@ -61,9 +60,6 @@ export default function StaffHome({ t, lang }: { t: (k: string) => string; lang:
   /** This month so far against the same days of last month. */
   const versus = (a: number, b: number) => (b > 0 ? `${a >= b ? "+" : ""}${Math.round(((a - b) / b) * 100)}% ${t("hgr.vs_last")}` : t("hgr.no_last"));
   const empty = rows.every((r) => !r.income && !r.expenses);
-  const legend = (color: string, label: string) => (
-    <span className="flex items-center gap-1.5 text-[11px] text-gray-600"><span className="inline-block h-2 w-2 rounded-sm" style={{ background: color }} /> {label}</span>
-  );
 
   return (
     <div className="space-y-2">
@@ -120,41 +116,20 @@ export default function StaffHome({ t, lang }: { t: (k: string) => string; lang:
         ) : empty ? (
           <p className="py-12 text-center text-xs font-semibold text-gray-400">{t("hgr.none")}</p>
         ) : (
-          <div className="space-y-3">
-            <figure>
-              <figcaption className="mb-1">
-                <p className="text-xs font-semibold text-gray-800">{t("hgr.total")}</p>
-                <p className="text-[11px] text-gray-500">{t("hgr.total_hint")}</p>
-              </figcaption>
-              <ResponsiveContainer width="100%" height={170}>
-                <AreaChart data={rows} margin={{ left: -8, right: 22, top: 8, bottom: 0 }}>
-                  <CartesianGrid vertical={false} stroke={GRID} />
-                  <XAxis dataKey="label" tick={AXIS} axisLine={false} tickLine={false} minTickGap={28} />
-                  <YAxis tick={AXIS} axisLine={false} tickLine={false} tickFormatter={short} />
-                  <ReferenceLine y={0} stroke="var(--hgv-chart-axis)" />
-                  <Tooltip contentStyle={TOOLTIP_STYLE} itemStyle={{ color: "inherit" }} cursor={{ stroke: "var(--hgv-chart-axis)" }} formatter={tip} />
-                  <Area type="linear" dataKey="total" name={t("hgr.total")} stroke={S1} strokeWidth={2} fill={S1} fillOpacity={0.12} dot={false}
-                    activeDot={{ r: 4, strokeWidth: 2, stroke: "var(--color-paper, #fff)" }} />
-                </AreaChart>
-              </ResponsiveContainer>
-            </figure>
-            <figure>
-              <figcaption className="mb-1 flex flex-wrap items-center gap-x-3">
-                <p className="text-xs font-semibold text-gray-800">{t("hgr.per_day")}</p>
-                {legend(S1, t("hgr.income"))}{legend(S2, t("hgr.expenses"))}
-              </figcaption>
-              <ResponsiveContainer width="100%" height={150}>
-                <BarChart data={rows} margin={{ left: -8, right: 22, top: 8, bottom: 0 }} barGap={2}>
-                  <CartesianGrid vertical={false} stroke={GRID} />
-                  <XAxis dataKey="label" tick={AXIS} axisLine={false} tickLine={false} minTickGap={28} />
-                  <YAxis tick={AXIS} axisLine={false} tickLine={false} tickFormatter={short} />
-                  <Tooltip contentStyle={TOOLTIP_STYLE} itemStyle={{ color: "inherit" }} cursor={{ fill: GRID, opacity: 0.5 }} formatter={tip} />
-                  <Bar dataKey="income" name={t("hgr.income")} fill={S1} radius={[4, 4, 0, 0]} maxBarSize={18} />
-                  <Bar dataKey="expenses" name={t("hgr.expenses")} fill={S2} radius={[4, 4, 0, 0]} maxBarSize={18} />
-                </BarChart>
-              </ResponsiveContainer>
-            </figure>
-          </div>
+          <figure>
+            <figcaption className="mb-1 text-[11px] text-gray-500">{t("hgr.total_hint")}</figcaption>
+            <ResponsiveContainer width="100%" height={280}>
+              <LineChart data={rows} margin={{ left: -8, right: 22, top: 8, bottom: 0 }}>
+                <CartesianGrid vertical={false} stroke={GRID} />
+                <XAxis dataKey="label" tick={AXIS} axisLine={false} tickLine={false} minTickGap={28} />
+                <YAxis tick={AXIS} axisLine={false} tickLine={false} tickFormatter={short} />
+                <ReferenceLine y={0} stroke="var(--hgv-chart-axis)" />
+                <Tooltip contentStyle={TOOLTIP_STYLE} itemStyle={{ color: "inherit" }} cursor={{ stroke: "var(--hgv-chart-axis)" }} formatter={tip} />
+                <Line type="linear" dataKey="total" name={t("hgr.total")} stroke={LINE} strokeWidth={2} dot={false}
+                  activeDot={{ r: 4, strokeWidth: 2, stroke: "var(--color-paper, #fff)" }} />
+              </LineChart>
+            </ResponsiveContainer>
+          </figure>
         )}
         <p className="mt-1 text-[10.5px] text-slate-500">{t("hgr.not_counted")}</p>
       </section>
