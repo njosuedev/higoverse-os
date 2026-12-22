@@ -971,7 +971,8 @@ def test_staff_reach_nothing_else_in_the_panel(client):
     assert client.get("/api/v1/admin/users", headers=s).status_code == 200
     allowed = {("GET", "/api/v1/admin/users"), ("GET", "/api/v1/admin/tax-clients"),
                ("POST", "/api/v1/admin/tax-clients"), ("PATCH", "/api/v1/admin/tax-clients/{client_id}"),
-               ("GET", "/api/v1/admin/tax-done"), ("PUT", "/api/v1/admin/tax-clients/{client_id}/done")}
+               ("GET", "/api/v1/admin/tax-done"), ("PUT", "/api/v1/admin/tax-clients/{client_id}/done"),
+               ("POST", "/api/v1/admin/tax-payments"), ("GET", "/api/v1/admin/tax-payments/recent")}
     from app.api.v1 import admin, hv_expenses, tax_clients, tax_contracts, tax_done, tax_income, tax_stamps
     from app.api.v1.admin import require_admin
     checked = 0
@@ -985,6 +986,39 @@ def test_staff_reach_nothing_else_in_the_panel(client):
     assert checked > 35
     for path in ("stats", "insights", "audit", "shops", "activity", "hv-employees", "hv-expenses", "tax-income", "tax-contracts"):
         assert client.get(f"/api/v1/admin/{path}", headers=s).status_code == 403, path
+
+
+def test_staff_record_income_without_seeing_fees(client):
+    h = _admin_h(client)
+    s = auth(_tokens(client, _hv_staff(client, h, edit=False)[1])[0])
+    other = auth(_tokens(client, _hv_staff(client, h, edit=False)[1])[0])
+    c = client.post("/api/v1/admin/tax-clients", headers=h, json={"name": "Paying client", "monthly_fee": 30000}).json()["data"]
+    r = client.post("/api/v1/admin/tax-contracts", headers=h, json={
+        "client_id": c["id"], "client_name": "Paying client", "contract_date": "2026-01-01", "start_date": "2026-01-01", "monthly_fee": 30000})
+    assert r.status_code == 201, r.text[:200]
+    pay = {"client_id": c["id"], "period": "2026-02", "paid_on": "2026-02-27", "method": "mtn"}
+    r = client.post("/api/v1/admin/tax-payments", headers=s, json={**pay, "amount": 10000, "reference": "MoMo 1"})
+    assert r.status_code == 201, r.text[:200]
+    # Over the fee: refused without naming the fee or what is left.
+    r = client.post("/api/v1/admin/tax-payments", headers=s, json={**pay, "amount": 25000})
+    assert r.status_code == 409 and "30,000" not in r.text and "20,000" not in r.text
+    assert client.post("/api/v1/admin/tax-payments", headers=s, json={**pay, "amount": 20000}).status_code == 201
+    r = client.post("/api/v1/admin/tax-payments", headers=s, json={**pay, "amount": 1})
+    assert r.status_code == 409 and "paid in full" in r.text and "30,000" not in r.text
+    # No contract yet for that month: nothing to receive.
+    assert client.post("/api/v1/admin/tax-payments", headers=s, json={**pay, "period": "2025-12", "amount": 1}).status_code == 409
+    # Each staff member lists their own; the admin lists everyone's.
+    mine = client.get("/api/v1/admin/tax-payments/recent", headers=s).json()["data"]
+    assert [p["amount"] for p in mine] == [20000, 10000] and mine[0]["client_name"] == "Paying client"
+    assert client.get("/api/v1/admin/tax-payments/recent", headers=other).json()["data"] == []
+    ids = {p["id"] for p in client.get("/api/v1/admin/tax-payments/recent", headers=h).json()["data"]}
+    assert {p["id"] for p in mine} <= ids
+    # Correcting, deleting and the income figures stay the admin's.
+    pid = mine[0]["id"]
+    assert client.patch(f"/api/v1/admin/tax-payments/{pid}", headers=s, json={**pay, "amount": 1}).status_code == 403
+    assert client.delete(f"/api/v1/admin/tax-payments/{pid}", headers=s).status_code == 403
+    for path in (f"tax-payments?client_id={c['id']}", f"tax-payments/balance?client_id={c['id']}&period=2026-02"):
+        assert client.get(f"/api/v1/admin/{path}", headers=s).status_code == 403
 
 
 def test_staff_turned_off_or_deleted_lose_access(client):

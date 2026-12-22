@@ -43,6 +43,7 @@ import AuditLog from "@/app/components/admin/AuditLog";
 import SystemLogs from "@/app/components/admin/SystemLogs";
 import TaxClients from "@/app/components/admin/TaxClients";
 import HigoverseExpenses from "@/app/components/admin/HigoverseExpenses";
+import StaffIncome from "@/app/components/admin/StaffIncome";
 import EditUserDialog from "@/app/components/admin/EditUserDialog";
 import { HealthBadge, ago } from "@/app/components/admin/insight-ui";
 import SetPasswordDialog from "@/app/components/ui/SetPasswordDialog";
@@ -1174,6 +1175,9 @@ function AdminPanel() {
           <TaxClients t={t} isAdmin={isAdmin} canEdit={isAdmin || canEditClients(users.find((u) => u.id === user.id))} shops={shops} onOpenCompany={setDetailId} initialQuery={params.get("tin") ?? ""}
             onRows={onTaxRows} />
         )}
+
+        {/* ══ INCOME: record what a tax client paid (staff never see fees) ═══ */}
+        {tab === "income" && <StaffIncome t={t} isAdmin={isAdmin} />}
 
         {/* ══ EXPENSES: Higoverse's own salaries and costs, month by month ═══ */}
         {tab === "expenses" && <HigoverseExpenses t={t} />}

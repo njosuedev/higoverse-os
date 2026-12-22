@@ -7,13 +7,18 @@ GET    /tax-income?period=YYYY-MM&months=6   the month's figures, each
                                              client's, and the months before
 GET    /tax-payments?client_id=              a client's payments, newest first
 GET    /tax-payments/balance?client_id=&period=   expected, paid and left for a month
-POST   /tax-payments
+GET    /tax-payments/recent                   the latest payments with client names
+                                             (staff: only the ones they recorded)
+POST   /tax-payments                          also Higoverse's staff (Income page)
 PATCH  /tax-payments/{id}                     correct a payment
 DELETE /tax-payments/{id}
 
 A month can't be paid for more than once: a payment is refused when it
 would take the month's total over the fee expected for it (and when no
 contract had started by then), so what is received stays accurate.
+
+Staff record what clients paid but never see the fees: their refusals don't
+name the fee or what is left, and they list only the payments they recorded.
 """
 import uuid as _uuid
 from datetime import date
@@ -25,7 +30,7 @@ from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
-from app.api.v1.admin import _audit, require_admin
+from app.api.v1.admin import _audit, require_admin, require_platform
 from app.db.deps import get_db
 from app.models.tax_client import TaxClient
 from app.models.tax_contract import TaxContract
@@ -179,22 +184,37 @@ def payments(client_id: Optional[str] = None, db: Session = Depends(get_db), _: 
     return {"success": True, "data": [_fmt(p) for p in rows]}
 
 
-def _check_room(db: Session, client_id, period: str, amount: float, without=None) -> None:
+def _check_room(db: Session, client_id, period: str, amount: float, without=None, staff: bool = False) -> None:
     """Refuses [amount] for [period] if it would take the month over its fee
     (or if nothing is owed for it). The client's row is locked so two payments
-    sent at once can't both pass."""
+    sent at once can't both pass. For [staff] the refusal names no figures."""
     db.query(TaxClient).filter(TaxClient.id == client_id).with_for_update().first()
     bal = _balance(db, client_id, period, without)
     if bal["expected"] <= 0:
         raise HTTPException(status_code=409, detail=f"No contract had started for {period}: nothing is owed for that month.")
+    if amount > bal["left"] + 0.005 and staff:
+        if bal["left"] <= 0:
+            raise HTTPException(status_code=409, detail=f"{period} is already paid in full for this client.")
+        raise HTTPException(status_code=409, detail=f"This is more than is left to pay for {period}. Check the amount, or ask the admin.")
     if amount > bal["left"] + 0.005:
         if bal["left"] <= 0:
             raise HTTPException(status_code=409, detail=f"{period} is already paid in full ({bal['paid']:,.0f} of {bal['expected']:,.0f} Rwf).")
         raise HTTPException(status_code=409, detail=f"Only {bal['left']:,.0f} Rwf is left to pay for {period} ({bal['paid']:,.0f} of {bal['expected']:,.0f} already paid).")
 
 
+@router.get("/tax-payments/recent")
+def recent_payments(limit: int = 100, db: Session = Depends(get_db), me: User = Depends(require_platform)):
+    """The latest payments, newest recorded first, with the client's name; a
+    staff member sees only the ones they recorded themselves."""
+    q = db.query(TaxPayment, TaxClient.name).outerjoin(TaxClient, TaxClient.id == TaxPayment.client_id)
+    if me.role != "admin":
+        q = q.filter(TaxPayment.created_by == me.email)
+    rows = q.order_by(TaxPayment.created_at.desc()).limit(max(1, min(limit, 500))).all()
+    return {"success": True, "data": [{**_fmt(p), "client_name": name} for p, name in rows]}
+
+
 @router.post("/tax-payments", status_code=201)
-def record_payment(body: PaymentIn, db: Session = Depends(get_db), admin: User = Depends(require_admin)):
+def record_payment(body: PaymentIn, db: Session = Depends(get_db), admin: User = Depends(require_platform)):
     try:
         cid = _uuid.UUID(body.client_id)
     except ValueError:
@@ -203,7 +223,7 @@ def record_payment(body: PaymentIn, db: Session = Depends(get_db), admin: User =
     if not client:
         raise HTTPException(status_code=404, detail="Client not found")
     period = _period(body.period)
-    _check_room(db, cid, period, float(body.amount))
+    _check_room(db, cid, period, float(body.amount), staff=admin.role != "admin")
     p = TaxPayment(client_id=cid, period=period, amount=body.amount, paid_on=body.paid_on,
                    method=body.method, reference=body.reference, notes=body.notes, created_by=admin.email)
     db.add(p)

@@ -548,6 +548,14 @@ export async function getTaxPayments(clientId: string): Promise<TaxPayment[]> {
   return res?.data ?? [];
 }
 
+export type RecentTaxPayment = TaxPayment & { client_name: string | null };
+
+/** The latest payments with client names (a staff member: only the ones they recorded). */
+export async function getRecentTaxPayments(limit = 100): Promise<RecentTaxPayment[]> {
+  const res = await adminRequest(`/api/v1/admin/tax-payments/recent?limit=${limit}`);
+  return res?.data ?? [];
+}
+
 /** What a client owes for a month: the expected fee, what's paid, what's left. */
 export async function getTaxPaymentBalance(clientId: string, period: string): Promise<{ period: string; expected: number; paid: number; left: number }> {
   const res = await adminRequest(`/api/v1/admin/tax-payments/balance?client_id=${encodeURIComponent(clientId)}&period=${period}`);
