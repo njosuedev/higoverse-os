@@ -3,6 +3,9 @@
 import AmountInput from "@/app/components/ui/AmountInput";
 import { useCovers } from "@/lib/covers";
 import { useEffect, useState } from "react";
+import RefundableChoice from "@/app/components/sales/RefundableChoice";
+import { refundWord } from "@/lib/deposit-terms";
+import { setDepositRefundable } from "@/lib/proforma-api";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { CalendarClock, Car, CarFront, Clock, Download, FileDown, Pencil, ReceiptText, ShieldAlert, ShieldCheck, ShieldQuestion, ShoppingCart, UserCheck, UserPen, UserX, Wallet, X } from "lucide-react";
@@ -392,6 +395,7 @@ function PendingForm({ v, currency, onClose, onSaved }: { v: Vehicle; currency: 
   const [price, setPrice] = useState(String(v.selling_price || ""));
   const [deposit, setDeposit] = useState("");
   const [method, setMethod] = useState<string>("cash");
+  const [refundable, setRefundable] = useState<boolean | null>(null);
   const [note, setNote] = useState("");
   const [tried, setTried] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -415,7 +419,8 @@ function PendingForm({ v, currency, onClose, onSaved }: { v: Vehicle; currency: 
     if (!(total > 0)) { notify(t("vehicle.price_invalid")); return; }
     if (!(first >= 0)) { notify(t("vehicle.deposit_invalid")); return; }
     if (first >= total) { notify(t("vehicle.deposit_is_full")); return; }
-    const deposits: Deposit[] = first > 0 ? [{ amount: first, method, date: today(), at: new Date().toISOString() }] : [];
+    if (first > 0 && refundable === null) { notify(t("deposit.err_refund")); return; }
+    const deposits: Deposit[] = first > 0 ? [{ amount: first, method, date: today(), at: new Date().toISOString(), refundable: refundable ?? undefined }] : [];
     setSaving(true);
     try {
       await patchAttributes(v.id, {
@@ -474,7 +479,10 @@ function PendingForm({ v, currency, onClose, onSaved }: { v: Vehicle; currency: 
         <div><label className={labelCls}>{t("vehicle.first_deposit")} ({currency})</label>
           <AmountInput min="0" className={`${inputCls} hgv-figure`} value={deposit} onChange={(e) => setDeposit(e.target.value)} placeholder="0" /></div>
       </div>
-      {Number(deposit) > 0 && <MethodPicker value={method} onChange={setMethod} />}
+      {Number(deposit) > 0 && <>
+        <MethodPicker value={method} onChange={setMethod} />
+        <RefundableChoice value={refundable} onChange={setRefundable} error={tried && refundable === null} />
+      </>}
       <div><label className={labelCls}>{t("vehicle.pending_note")}</label>
         <input className={inputCls} value={note} onChange={(e) => setNote(e.target.value)} placeholder={t("vehicle.pending_note_placeholder")} /></div>
       <p className="rounded-lg bg-paper-dim px-3 py-2 text-xs text-text-muted">{t("vehicle.fines_still_yours")}</p>
@@ -515,11 +523,13 @@ export function DepositForm({ v, currency, onClose, onSaved, onRefresh, onSellBy
   const [amount, setAmount] = useState("");
   const [method, setMethod] = useState<string>("cash");
   const [date, setDate] = useState(today());
+  const [refundable, setRefundable] = useState<boolean | null>(null);
+  const [tried, setTried] = useState(false);
   const [saving, setSaving] = useState(false);
   const n = Number(amount);
   const final = n > 0 && n >= pay.balance;
   // The deposit being changed (its position in the list) and its new values.
-  const [editing, setEditing] = useState<{ i: number; amount: string; method: string; date: string } | null>(null);
+  const [editing, setEditing] = useState<{ i: number; amount: string; method: string; date: string; refundable?: boolean } | null>(null);
 
   /** After deposits change: a fully paid car becomes the sale to the buyer. */
   async function finish(merged: Attributes, savedMsg: string) {
@@ -546,10 +556,15 @@ export function DepositForm({ v, currency, onClose, onSaved, onRefresh, onSellBy
         const j = old.at ? list.findIndex((d) => d.at === old.at) : editing.i;
         const cur = list[j];
         if (!cur || m > depositSummary(fresh, v.selling_price).balance + cur.amount) { problem = true; return {}; }
-        list[j] = { ...cur, amount: m, method: editing.method, date: editing.date || cur.date };
+        list[j] = { ...cur, amount: m, method: editing.method, date: editing.date || cur.date, refundable: editing.refundable };
         return { deposits: JSON.stringify(list) };
       });
       if (problem) { setA(merged); notify(t("vehicle.deposit_invalid")); return; }
+      // Recorded on a proforma: its own copy says the same.
+      const proformaId = (merged as Record<string, string | undefined>).proforma_id;
+      if (editing.refundable !== undefined && editing.refundable !== old.refundable && old.proforma_deposit_id && proformaId) {
+        await setDepositRefundable(proformaId, old.proforma_deposit_id, editing.refundable);
+      }
       setEditing(null);
       // Not fully paid yet: stay open so more deposits can be fixed.
       if (!depositSummary(merged, v.selling_price).full) { setA(merged); notify(t("vehicle.deposit_updated"), "success"); onRefresh(); return; }
@@ -560,13 +575,15 @@ export function DepositForm({ v, currency, onClose, onSaved, onRefresh, onSellBy
 
   async function save() {
     if (!(n > 0) || n > pay.balance) { notify(t("vehicle.deposit_invalid")); return; }
+    // The payment that completes the price is the sale: nothing to ask.
+    if (!final && refundable === null) { setTried(true); notify(t("deposit.err_refund")); return; }
     setSaving(true);
     try {
       let tooBig = false;
       const merged = await patchAttributes(v.id, (fresh) => {
         // Someone may have added a deposit meanwhile: check against the latest.
         if (n > depositSummary(fresh, v.selling_price).balance) { tooBig = true; return {}; }
-        return { deposits: JSON.stringify([...parseDeposits(fresh), { amount: n, method, date, at: new Date().toISOString() }]) };
+        return { deposits: JSON.stringify([...parseDeposits(fresh), { amount: n, method, date, at: new Date().toISOString(), refundable: final ? undefined : refundable ?? undefined }]) };
       });
       if (tooBig) { notify(t("vehicle.deposit_invalid")); onSaved(); return; }
       await finish(merged, t("vehicle.deposit_saved"));
@@ -670,6 +687,7 @@ export function DepositForm({ v, currency, onClose, onSaved, onRefresh, onSellBy
         {t("vehicle.pay_balance")} ({money(pay.balance)} {currency})
       </button>
       <MethodPicker value={method} onChange={setMethod} />
+      {!final && <RefundableChoice value={refundable} onChange={setRefundable} error={tried && refundable === null} />}
       {final && <p className="rounded-lg border border-ink/30 bg-ink/5 px-3 py-2 text-xs font-semibold text-text">{t("vehicle.final_payment_hint")}</p>}
       <div>
         <p className="text-xs font-bold uppercase tracking-wide text-text-muted">{t("vehicle.deposits_title")}</p>
@@ -686,6 +704,7 @@ export function DepositForm({ v, currency, onClose, onSaved, onRefresh, onSellBy
                       onChange={(e) => setEditing({ ...editing, date: e.target.value })} /></div>
                 </div>
                 <MethodPicker value={editing.method} onChange={(m) => setEditing({ ...editing, method: m })} />
+                <RefundableChoice value={editing.refundable} onChange={(v) => setEditing({ ...editing, refundable: v })} />
                 <div className="flex justify-end gap-2">
                   <button type="button" onClick={() => setEditing(null)} className="h-9 rounded-full border border-border-strong px-4 text-sm font-semibold text-text hover:bg-paper-dim">{t("common.cancel")}</button>
                   <button type="button" onClick={saveEdit} disabled={saving} className="h-9 rounded-full bg-ink px-4 text-sm font-semibold text-white hover:bg-ink-dark disabled:opacity-50">{t("common.save")}</button>
@@ -693,10 +712,10 @@ export function DepositForm({ v, currency, onClose, onSaved, onRefresh, onSellBy
               </li>
             ) : (
               <li key={`${d.at}-${i}`} className="flex items-center justify-between gap-2 px-3 py-1.5 text-sm">
-                <span className="text-text-muted">{d.date} · {t(`sales.pm_${d.method}`)}</span>
+                <span className="text-text-muted">{d.date} · {t(`sales.pm_${d.method}`)}{refundWord(d, t) && ` · ${refundWord(d, t)}`}</span>
                 <span className="flex items-center gap-1">
                   <span className="hgv-figure font-semibold text-text">{money(d.amount)}</span>
-                  <button type="button" onClick={() => setEditing({ i, amount: String(d.amount), method: d.method, date: d.date })}
+                  <button type="button" onClick={() => setEditing({ i, amount: String(d.amount), method: d.method, date: d.date, refundable: d.refundable })}
                     disabled={saving} title={t("vehicle.edit_deposit")} aria-label={t("vehicle.edit_deposit")}
                     className="rounded-full p-1 text-text-muted hover:bg-paper-dim hover:text-ink disabled:opacity-50">
                     <Pencil size={13} />

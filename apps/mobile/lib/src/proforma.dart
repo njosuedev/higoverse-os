@@ -7,6 +7,7 @@ import 'package:printing/printing.dart';
 
 import 'booked_sign.dart';
 import 'config.dart';
+import 'deposit_terms.dart';
 import 'format.dart';
 import 'forms.dart';
 import 'i18n.dart';
@@ -1055,6 +1056,7 @@ class _ProformaFormScreenState extends State<ProformaFormScreen> {
                 subtitle: Text([
                   '${_deposit!['date']}'.replaceAll('-', '.'),
                   if ('${_deposit!['reference']}'.isNotEmpty) '${_deposit!['reference']}',
+                  if (refundKey(_deposit!) != null) t(refundKey(_deposit!)!),
                   t('pf.balance_left', {'amount': money((_subtotal + _taxAmount - _n(_deposit!['amount'])).clamp(0, double.infinity), s.currency)}),
                 ].join(' · ')),
                 trailing: IconButton(
@@ -1148,7 +1150,7 @@ Future<Uint8List> proformaPdf(Map<String, dynamic> p, Session s, T t) async {
 
   final total = _n(p['grand_total']);
   final deposit = _n(p['deposit_amount']);
-  final terms = v(p['terms']).split('\n').map((x) => x.trim()).where((x) => x.isNotEmpty).toList();
+  final terms = depositTerms(v(p['terms']), proformaPayments(p).list).split('\n').map((x) => x.trim()).where((x) => x.isNotEmpty).toList();
 
   // A4 sheets like the dealer's paper proforma (and the website's print):
   // details, customer, vehicles and payment first; the last sheet carries the
@@ -1257,11 +1259,11 @@ Future<Uint8List> proformaPdf(Map<String, dynamic> p, Session s, T t) async {
           h2(t('pf.payment_terms')),
           grid([
             (t('pf.payment_method'), v(p['payment_method']), false), (t('pf.currency'), cur, false),
-            (t('pf.deposit'), groupDigits(deposit), false), (t('pf.balance_due'), groupDigits(total - deposit < 0 ? 0 : total - deposit), true),
+            (t(depositLabelKey(proformaPayments(p).list)), groupDigits(deposit), false), (t('pf.balance_due'), groupDigits(total - deposit < 0 ? 0 : total - deposit), true),
             // Every deposit received, as on a receipt.
             for (final (i, d) in proformaPayments(p).list.indexed)
               (t('pf.deposit_n', {'n': i + 1}),
-                  '${groupDigits(_n(d['amount']))} · ${t('pm.${d['method']}')} · ${'${d['date'] ?? ''}'.replaceAll('-', '.')}${'${d['reference'] ?? ''}'.isEmpty ? '' : ' · ${d['reference']}'}',
+                  '${groupDigits(_n(d['amount']))} · ${t('pm.${d['method']}')} · ${'${d['date'] ?? ''}'.replaceAll('-', '.')}${'${d['reference'] ?? ''}'.isEmpty ? '' : ' · ${d['reference']}'}${refundKey(d) == null ? '' : ' · ${t(refundKey(d)!)}'}',
                   false),
           ]),
         ],
@@ -1412,7 +1414,8 @@ const depositMethods = ['cash', 'mtn', 'airtel', 'bank', 'card'];
 
 /// Asks for a deposit / booking payment: amount (with quick 30 % / 50 % /
 /// full-balance picks), how it was paid, the date and a reference (MoMo
-/// transaction id, bank slip…). Returns {amount, method, date, reference}.
+/// transaction id, bank slip…). and whether it is refundable.
+/// Returns {amount, method, date, reference, refundable?}.
 ///
 /// With [initial] (a deposit already recorded) the sheet opens filled in to
 /// change it; [balance] is then what it may go up to.
@@ -1439,7 +1442,11 @@ class _DepositSheetState extends State<_DepositSheet> {
   final _amount = TextEditingController(), _ref = TextEditingController();
   String? _method;
   DateTime _date = DateTime.now();
+  bool? _refundable;
   bool _tried = false;
+
+  /// Asked for every deposit; one recorded before this was asked may stay unmarked.
+  bool get _needsRefundable => _refundable == null && widget.initial == null;
 
   @override
   void initState() {
@@ -1450,6 +1457,7 @@ class _DepositSheetState extends State<_DepositSheet> {
       _ref.text = '${d['reference'] ?? ''}';
       _method = depositMethods.contains('${d['method']}') ? '${d['method']}' : null;
       _date = DateTime.tryParse('${d['date'] ?? ''}') ?? _date;
+      _refundable = d['refundable'] is bool ? d['refundable'] as bool : null;
     }
   }
 
@@ -1504,6 +1512,10 @@ class _DepositSheetState extends State<_DepositSheet> {
             ]),
             if (_tried && _method == null)
               Padding(padding: const EdgeInsets.only(top: 6), child: Text(t('pf.err_deposit_method'), style: TextStyle(color: c.danger, fontSize: 12.5))),
+            SectionTitle(t('pf.refund_q')),
+            RefundableChips(value: _refundable, onChanged: (v) => setState(() => _refundable = v)),
+            if (_tried && _needsRefundable)
+              Padding(padding: const EdgeInsets.only(top: 6), child: Text(t('pf.err_refund'), style: TextStyle(color: c.danger, fontSize: 12.5))),
             SectionTitle(t('pf.deposit_date')),
             OutlinedButton.icon(
               icon: const Icon(PhosphorIconsRegular.calendarBlank, size: 18),
@@ -1530,12 +1542,13 @@ class _DepositSheetState extends State<_DepositSheet> {
               style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
               onPressed: () {
                 setState(() => _tried = true);
-                if (!_form.currentState!.validate() || _method == null) return;
+                if (!_form.currentState!.validate() || _method == null || _needsRefundable) return;
                 Navigator.pop(context, {
                   'amount': amount,
                   'method': _method,
                   'date': _ymd(_date),
                   'reference': _ref.text.trim(),
+                  if (_refundable != null) 'refundable': _refundable,
                 });
               },
               child: Text(widget.initial != null
@@ -1548,6 +1561,23 @@ class _DepositSheetState extends State<_DepositSheet> {
         ),
       ),
     );
+  }
+}
+
+/// Refundable or non-refundable: nothing is picked until someone does.
+class RefundableChips extends StatelessWidget {
+  const RefundableChips({super.key, required this.value, required this.onChanged});
+  final bool? value;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = T.of(context);
+    return Wrap(spacing: 6, runSpacing: 6, children: [
+      for (final v in const [true, false])
+        ChoiceChip(
+            label: Text(t(v ? 'pf.refundable' : 'pf.non_refundable')), selected: value == v, showCheckmark: false, onSelected: (_) => onChanged(v)),
+    ]);
   }
 }
 
@@ -1597,6 +1627,7 @@ class _PaymentsCard extends StatelessWidget {
                 subtitle: Text([
                   '${d['date'] ?? ''}'.replaceAll('-', '.'),
                   if ('${d['reference'] ?? ''}'.isNotEmpty) '${d['reference']}',
+                  if (refundKey(d) != null) t(refundKey(d)!),
                   if ('${d['by'] ?? ''}'.isNotEmpty) t('pf.recorded_by', {'name': '${d['by']}'}),
                 ].join(' · ')),
                 trailing: onRemove == null

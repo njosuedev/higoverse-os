@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:phosphor_icons/phosphor_icons.dart';
 
 import 'config.dart';
+import 'deposit_terms.dart';
 import 'format.dart';
 import 'forms.dart' show groupedDigits, parseAmount;
 import 'i18n.dart';
@@ -141,6 +142,7 @@ Map<String, dynamic> _deposit(Map<String, dynamic> d) => {
       'date': '${d['date'] ?? _today()}',
       'at': DateTime.now().toUtc().toIso8601String(),
       if ('${d['reference'] ?? ''}'.trim().isNotEmpty) 'reference': '${d['reference']}'.trim(),
+      if (d['refundable'] is bool) 'refundable': d['refundable'],
     };
 
 /// What happened to a deposit.
@@ -178,9 +180,15 @@ Future<DepositOutcome> editCarDeposit(Session s, Map<String, dynamic> vehicle, M
       'method': '${deposit['method'] ?? list[i]['method']}',
       'date': '${deposit['date'] ?? list[i]['date']}',
       'reference': ref,
+      if (deposit['refundable'] is bool) 'refundable': deposit['refundable'],
     }..removeWhere((k, v) => k == 'reference' && ref.isEmpty);
     return {'deposits': jsonEncode(list)};
   });
+  // Recorded on a proforma: its own copy says the same.
+  final proformaId = merged['proforma_id'] ?? '', depositId = '${old['proforma_deposit_id'] ?? ''}';
+  if (deposit['refundable'] is bool && deposit['refundable'] != old['refundable'] && proformaId.isNotEmpty && depositId.isNotEmpty) {
+    await s.api.put('${Svc.sales}/proforma/$proformaId/deposits/$depositId', {'refundable': deposit['refundable']});
+  }
   if (!carPayments(merged, vehicle['selling_price']).full) return DepositOutcome.saved;
   return await sellPaidCar(s, vehicle, merged, t) ? DepositOutcome.sold : DepositOutcome.noCustomer;
 }
@@ -482,6 +490,7 @@ class CarPaymentsCard extends StatelessWidget {
                         '${d['date'] ?? ''}'.replaceAll('-', '.'),
                         t('pm.${d['method']}'),
                         if ('${d['reference'] ?? ''}'.isNotEmpty) '${d['reference']}',
+                        if (refundKey(d) != null) t(refundKey(d)!),
                       ].join(' · '),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,

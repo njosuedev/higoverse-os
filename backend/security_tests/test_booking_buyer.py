@@ -153,3 +153,38 @@ def test_car_is_put_back_when_saving_fails(client, monkeypatch):
     monkeypatch.setattr(Session, "commit", boom)
     assert _change(client, _h(sid), car).status_code == 500
     assert CARS[car]["attributes"] == before
+
+
+def test_deposit_marked_refundable_on_proforma_and_car(client):
+    sid = str(uuid.uuid4())
+    car = _car()
+    pid = _proforma(sid, [car])
+    url = f"/proforma/{pid}/deposits/d1"
+    for choice in (False, True):
+        r = client.put(url, headers=_h(sid), json={"refundable": choice})
+        assert r.status_code == 200 and r.json()["data"]["deposits"][0]["refundable"] is choice
+        # Only the proforma's own deposit on the car, nothing else about it.
+        assert json.loads(json.loads(CARS[car]["attributes"])["deposits"]) == [{**DEPOSITS[0], "refundable": choice}, DEPOSITS[1]]
+    assert client.put(url, headers=_h(sid), json={}).status_code == 422
+    assert client.put(f"/proforma/{pid}/deposits/nope", headers=_h(sid), json={"refundable": True}).status_code == 404
+    assert client.put(url, headers=_h(str(uuid.uuid4())), json={"refundable": False}).status_code == 404   # another company
+
+
+def test_new_deposit_keeps_its_choice(client):
+    sid = str(uuid.uuid4())
+    car = _car()
+    pid = _proforma(sid, [car])
+    new = {"amount": 100, "method": "cash", "date": "2026-12-02"}
+    assert client.post(f"/proforma/{pid}/deposits", headers=_h(sid), json={**new, "refundable": False}).status_code == 200
+    r = client.post(f"/proforma/{pid}/deposits", headers=_h(sid), json=new)                       # an older phone app
+    assert [d.get("refundable") for d in r.json()["data"]["deposits"]] == [None, False, None]
+    assert [d.get("refundable") for d in json.loads(json.loads(CARS[car]["attributes"])["deposits"])] == [None, None, False, None]
+
+
+def test_sold_proforma_deposit_is_left_alone(client):
+    sid = str(uuid.uuid4())
+    pid = _proforma(sid, [_car()])
+    with SessionLocal() as db:
+        db.get(Proforma, pid).status = "sold"
+        db.commit()
+    assert client.put(f"/proforma/{pid}/deposits/d1", headers=_h(sid), json={"refundable": True}).status_code == 409

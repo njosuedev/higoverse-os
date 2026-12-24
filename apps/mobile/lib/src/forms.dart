@@ -13,6 +13,7 @@ import 'format.dart';
 import 'i18n.dart';
 import 'live/scoped_route.dart';
 import 'money_entry.dart';
+import 'proforma.dart' show RefundableChips;
 import 'reservation.dart';
 import 'screens/partners_screen.dart';
 import 'screens/purchases_screen.dart';
@@ -540,6 +541,7 @@ class _ReserveCarScreenState extends State<ReserveCarScreen> {
   final _form = GlobalKey<FormState>();
   late final _price = TextEditingController(text: amountText(_n(widget.vehicle['selling_price'])));
   final _deposit = TextEditingController();
+  bool? _refundable;
   final _note = TextEditingController();
   String _method = 'cash';
   Future<List<Map<String, dynamic>>>? _customers;
@@ -566,12 +568,13 @@ class _ReserveCarScreenState extends State<ReserveCarScreen> {
     if (_buyer == null) return say(context, t('form.pick_buyer'));
     if (!_form.currentState!.validate()) return;
     final first = parseAmount(_deposit.text) ?? 0;
+    if (first > 0 && _refundable == null) return say(context, t('pf.err_refund'));
     setState(() => _saving = true);
     try {
       await reserveCar(s, widget.vehicle,
           buyer: _buyer!,
           price: parseAmount(_price.text) ?? 0,
-          deposit: first > 0 ? {'amount': first, 'method': _method} : null,
+          deposit: first > 0 ? {'amount': first, 'method': _method, 'refundable': _refundable} : null,
           note: _note.text);
       if (!mounted) return;
       say(context, t('car.marked_pending'));
@@ -659,6 +662,7 @@ class _ReserveCarScreenState extends State<ReserveCarScreen> {
             t('pf.deposit_method'),
             Choices<String>(options: [for (final m in carDepositMethods) (m, payLabel(t, m))], value: _method, onChanged: (m) => setState(() => _method = m)),
           ),
+        if (first > 0) LabeledField(t('pf.refund_q'), RefundableChips(value: _refundable, onChanged: (v) => setState(() => _refundable = v))),
         LabeledField(t('car.pending_note'), textField(_note, hint: t('car.pending_note_placeholder'))),
         const SizedBox(height: 12),
         Text(t('car.fines_still_yours'), style: TextStyle(fontSize: 12, color: c.faint, height: 1.3)),

@@ -10,6 +10,7 @@
 
 import { qrBlockHtml } from "./doc-qr";
 import type { Proforma } from "./proforma-api";
+import { depositLabelKey, depositTerms, refundWord } from "./deposit-terms";
 
 export interface PrintShop {
   name: string;
@@ -187,7 +188,7 @@ export function proformaPrintHtml(
   // Every deposit received, as on a receipt (two per row).
   const deps = (p.deposits ?? []).map((d, i) => [
     `${t("deposit.n")} ${i + 1}`,
-    `${money(d.amount)} · ${esc(t(`sales.pm_${d.method}`))} · ${esc(dotDate(d.date))}${d.reference ? ` · ${esc(d.reference)}` : ""}`,
+    `${money(d.amount)} · ${esc(t(`sales.pm_${d.method}`))} · ${esc(dotDate(d.date))}${d.reference ? ` · ${esc(d.reference)}` : ""}${refundWord(d, t) ? ` · <b>${esc(refundWord(d, t))}</b>` : ""}`,
   ] as const);
   const depRows = Array.from({ length: Math.ceil(deps.length / 2) }, (_, i) => {
     const [a, b] = [deps[i * 2], deps[i * 2 + 1]];
@@ -197,7 +198,7 @@ export function proformaPrintHtml(
     <h2>${esc(t("proforma.payment_terms"))}</h2>
     <table class="grid keep">
       ${row(t("proforma.payment_method"), esc(p.payment_method || ""), t("proforma.currency"), cur)}
-      ${row(t("proforma.deposit"), money(paidDeposits), t("proforma.balance_due"), `<b>${money(due)}</b>`)}
+      ${row(t(depositLabelKey(p.deposits)), money(paidDeposits), t("proforma.balance_due"), `<b>${money(due)}</b>`)}
       ${depRows}
     </table>`;
 
@@ -218,7 +219,7 @@ export function proformaPrintHtml(
     ].join("");
   });
 
-  const terms = (p.terms || "").split("\n").map((s) => s.trim()).filter(Boolean);
+  const terms = depositTerms(p.terms || "", p.deposits).split("\n").map((s) => s.trim()).filter(Boolean);
   const closing = `
     ${p.bank_details ? `
       <table class="grid keep bank">

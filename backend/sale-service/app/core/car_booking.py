@@ -6,7 +6,7 @@ components/items/VehicleGrid.tsx, apps/mobile lib/src/reservation.dart):
 
   sale_status "pending", buyer_customer_id, buyer_name, buyer_phone,
   buyer_id_no, pending_since, pending_at, pending_note, agreed_price, and
-  deposits (JSON text: [{amount, method, date, at, reference?}]).
+  deposits (JSON text: [{amount, method, date, at, reference?, refundable?}]).
 
 Deposits copied from a proforma also carry `proforma_deposit_id`, so taking
 one off the proforma takes it off the car too. Once the cars' deposits
@@ -121,6 +121,8 @@ def book(p, deposits: list[dict], token: str) -> list[tuple[str, str | None, str
                      "at": d.get("at") or now, "proforma_deposit_id": d.get("id")}
             if d.get("reference"):
                 entry["reference"] = d["reference"]
+            if d.get("refundable") is not None:
+                entry["refundable"] = d["refundable"]
             car["deposits"].append(entry)
             left = round(left - take, 2)
 
@@ -220,6 +222,20 @@ def change_buyer(product: dict, customer_id: str, customer: dict, today: str, to
         "pending_note": " · ".join(x for x in (a.get("pending_note"), before) if x),
     }
     changes = [(product["id"], product.get("attributes"), json.dumps(new, ensure_ascii=False))]
+    _save(changes, token)
+    return changes
+
+
+def mark_refundable(p, deposit_id: str, refundable: bool, token: str) -> list[tuple[str, str | None, str]]:
+    """Marks a proforma's deposit refundable or not on the cars it was paid
+    on. Returns what changed, for `undo`."""
+    changes = []
+    for _, product, a, _ in _cars(p, token):
+        deps = car_deposits(a)
+        if any(d.get("proforma_deposit_id") == deposit_id for d in deps):
+            deps = [{**d, "refundable": refundable} if d.get("proforma_deposit_id") == deposit_id else d for d in deps]
+            new = {**a, "deposits": json.dumps(deps, ensure_ascii=False)}
+            changes.append((product["id"], product.get("attributes"), json.dumps(new, ensure_ascii=False)))
     _save(changes, token)
     return changes
 

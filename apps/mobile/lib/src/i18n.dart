@@ -82,6 +82,12 @@ const _weekdays = {
 const Map<String, Map<String, String>> _dict = {
   // ─── ENGLISH ─────────────────────────────────────────────
   'en': {
+    'pf.refund_q': 'Refundable?',
+    'pf.refundable': 'Refundable',
+    'pf.non_refundable': 'Non-refundable',
+    'pf.err_refund': 'Choose refundable or non-refundable',
+    'pf.deposit_no': 'Deposit amount (Non-refundable)',
+    'pf.deposit_mixed': 'Deposit amount',
     'pr.title': "Payroll",
     'pr.menu_sub': "Salaries, bonuses and advances",
     'pr.prev': "Previous month",
@@ -932,6 +938,12 @@ const Map<String, Map<String, String>> _dict = {
 
   // ─── KINYARWANDA ─────────────────────────────────────────
   'rw': {
+    'pf.refund_q': 'Isubizwa?',
+    'pf.refundable': 'Isubizwa',
+    'pf.non_refundable': 'Ntisubizwa',
+    'pf.err_refund': 'Hitamo niba avansi isubizwa cyangwa idasubizwa',
+    'pf.deposit_no': 'Avansi (ntisubizwa)',
+    'pf.deposit_mixed': 'Avansi',
     'pr.title': "Imishahara",
     'pr.menu_sub': "Imishahara, uduhimbazamusyi n'avansi",
     'pr.prev': "Ukwezi gushize",
@@ -1782,6 +1794,12 @@ const Map<String, Map<String, String>> _dict = {
 
   // ─── FRANÇAIS ────────────────────────────────────────────
   'fr': {
+    'pf.refund_q': 'Remboursable ?',
+    'pf.refundable': 'Remboursable',
+    'pf.non_refundable': 'Non remboursable',
+    'pf.err_refund': 'Choisissez remboursable ou non remboursable',
+    'pf.deposit_no': 'Acompte (non remboursable)',
+    'pf.deposit_mixed': 'Acompte',
     'pr.title': "Paie",
     'pr.menu_sub': "Salaires, primes et avances",
     'pr.prev': "Mois précédent",
@@ -2632,6 +2650,12 @@ const Map<String, Map<String, String>> _dict = {
 
   // ─── KISWAHILI ───────────────────────────────────────────
   'sw': {
+    'pf.refund_q': 'Inarejeshwa?',
+    'pf.refundable': 'Inarejeshwa',
+    'pf.non_refundable': 'Hairejeshwi',
+    'pf.err_refund': 'Chagua kama inarejeshwa au hairejeshwi',
+    'pf.deposit_no': 'Malipo ya awali (hayarejeshwi)',
+    'pf.deposit_mixed': 'Malipo ya awali',
     'pr.title': "Mishahara",
     'pr.menu_sub': "Mishahara, bonasi na malipo ya awali",
     'pr.prev': "Mwezi uliopita",
@@ -3482,6 +3506,12 @@ const Map<String, Map<String, String>> _dict = {
 
   // ─── 中文 ────────────────────────────────────────────────
   'zh': {
+    'pf.refund_q': '是否可退？',
+    'pf.refundable': '可退还',
+    'pf.non_refundable': '不可退还',
+    'pf.err_refund': '请选择可退还或不可退还',
+    'pf.deposit_no': '定金（不可退还）',
+    'pf.deposit_mixed': '定金',
     'pr.title': "工资",
     'pr.menu_sub': "工资、奖金和预支",
     'pr.prev': "上个月",

@@ -12,7 +12,7 @@ from app.models.proforma import Proforma
 from app.models.sale import Sale
 import uuid
 
-from app.schemas.proforma import BuyerChange, ProformaCreate, ProformaUpdate, ProformaSell, DepositIn
+from app.schemas.proforma import BuyerChange, ProformaCreate, ProformaUpdate, ProformaSell, DepositIn, DepositRefundable
 from app.core.security import get_current_user
 from app.core.product_client import get_product, update_product_stock
 from app.core.events import emit
@@ -199,6 +199,7 @@ def _deposit_entry(d: DepositIn, user: dict) -> dict:
         "reference": d.reference,
         "by": user.get("name") or user.get("email") or "",
         "at": datetime.now(timezone.utc).isoformat(),
+        **({} if d.refundable is None else {"refundable": d.refundable}),
     }
 
 
@@ -482,6 +483,37 @@ def add_deposit(
         raise
     db.refresh(proforma)
     return {"success": True, "message": "Deposit recorded", "data": _fmt(proforma)}
+
+
+@router.put("/{proforma_id}/deposits/{deposit_id}")
+def set_deposit_refundable(
+    proforma_id: str,
+    deposit_id: str,
+    payload: DepositRefundable,
+    db: Session = Depends(get_db),
+    user: dict = Depends(get_current_user),
+    authorization: str = Header(None),
+):
+    """Marks a recorded deposit refundable or not, on the proforma and on
+    the cars it was paid on. Its amount, date and method don't change."""
+    proforma = _get_or_404(db, proforma_id, user["shop_id"])
+    if proforma.status == "sold":
+        raise HTTPException(status_code=409, detail="This proforma is already sold.")
+    if not any(d.get("id") == deposit_id for d in proforma.deposits or []):
+        raise HTTPException(status_code=404, detail="Deposit not found")
+    proforma.deposits = [
+        {**d, "refundable": payload.refundable} if d.get("id") == deposit_id else d for d in proforma.deposits]
+    token = _token(authorization)
+    changed = (car_booking.mark_refundable(proforma, deposit_id, payload.refundable, token)
+               if _is_car(user) and proforma.status in _APPROVED else [])
+    try:
+        db.commit()
+    except Exception:
+        db.rollback()
+        car_booking.undo(changed, token)
+        raise
+    db.refresh(proforma)
+    return {"success": True, "message": "Deposit updated", "data": _fmt(proforma)}
 
 
 @router.delete("/{proforma_id}/deposits/{deposit_id}")

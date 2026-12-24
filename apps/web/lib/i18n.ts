@@ -11,6 +11,14 @@ export const LANGUAGES: { code: Lang; label: string; flag: string }[] = [
 const dict: Record<Lang, Record<string, string>> = {
   // ─── ENGLISH ─────────────────────────────────────────────
   en: {
+    "deposit.refund_q": "Refundable?",
+    "deposit.refundable": "Refundable",
+    "deposit.non_refundable": "Non-refundable",
+    "deposit.err_refund": "Choose refundable or non-refundable",
+    "deposit.refund_saved": "Deposit updated.",
+    "deposit.terms_note": "On the printed proforma, the sentence on deposits in these terms follows what you chose for the deposits.",
+    "proforma.deposit_no": "Deposit amount (Non-refundable)",
+    "proforma.deposit_mixed": "Deposit amount",
     "common.reconnecting": "Reconnecting…",
     "partners.col_activity": "Bought",
     "partners.bought_n": "{n} bought",
@@ -3190,6 +3198,14 @@ const dict: Record<Lang, Record<string, string>> = {
 
   // ─── KINYARWANDA ─────────────────────────────────────────
   rw: {
+    "deposit.refund_q": "Isubizwa?",
+    "deposit.refundable": "Isubizwa",
+    "deposit.non_refundable": "Ntisubizwa",
+    "deposit.err_refund": "Hitamo niba avansi isubizwa cyangwa idasubizwa",
+    "deposit.refund_saved": "Avansi yavuguruwe.",
+    "deposit.terms_note": "Kuri proforma icapwe, interuro ivuga kuri avansi ikurikiza ibyo wahisemo.",
+    "proforma.deposit_no": "Avansi (ntisubizwa)",
+    "proforma.deposit_mixed": "Avansi",
     "common.reconnecting": "Birongera guhuzwa…",
     "partners.col_activity": "Yaguze",
     "partners.bought_n": "{n} yaguzwe",
@@ -6349,6 +6365,14 @@ const dict: Record<Lang, Record<string, string>> = {
 
   // ─── FRANÇAIS ────────────────────────────────────────────
   fr: {
+    "deposit.refund_q": "Remboursable ?",
+    "deposit.refundable": "Remboursable",
+    "deposit.non_refundable": "Non remboursable",
+    "deposit.err_refund": "Choisissez remboursable ou non remboursable",
+    "deposit.refund_saved": "Acompte mis à jour.",
+    "deposit.terms_note": "Sur la proforma imprimée, la phrase sur les acomptes suit votre choix pour les acomptes.",
+    "proforma.deposit_no": "Acompte (non remboursable)",
+    "proforma.deposit_mixed": "Acompte",
     "common.reconnecting": "Reconnexion…",
     "partners.col_activity": "Achats",
     "partners.bought_n": "{n} acheté(s)",
@@ -9511,6 +9535,15 @@ const dict: Record<Lang, Record<string, string>> = {
 
   // ─── KISWAHILI ───────────────────────────────────────────
   sw: {
+    "deposit.refund_q": "Inarejeshwa?",
+    "deposit.refundable": "Inarejeshwa",
+    "deposit.non_refundable": "Hairejeshwi",
+    "deposit.err_refund": "Chagua kama inarejeshwa au hairejeshwi",
+    "deposit.refund_saved": "Malipo ya awali yamesasishwa.",
+    "deposit.terms_note": "Kwenye proforma iliyochapishwa, sentensi kuhusu malipo ya awali inafuata ulichochagua.",
+    "proforma.deposit_no": "Malipo ya awali (hayarejeshwi)",
+    "proforma.deposit_mixed": "Malipo ya awali",
+    "proforma.deposit": "Malipo ya awali (yanarejeshwa)",
     "common.reconnecting": "Inaunganisha tena…",
     "partners.col_activity": "Alinunua",
     "partners.bought_n": "{n} amenunua",
@@ -12327,6 +12360,15 @@ const dict: Record<Lang, Record<string, string>> = {
 
   // ─── 中文（简体） ────────────────────────────────────────
   zh: {
+    "deposit.refund_q": "是否可退？",
+    "deposit.refundable": "可退还",
+    "deposit.non_refundable": "不可退还",
+    "deposit.err_refund": "请选择可退还或不可退还",
+    "deposit.refund_saved": "定金已更新。",
+    "deposit.terms_note": "打印的形式发票上，条款中关于定金的句子会按您的选择显示。",
+    "proforma.deposit_no": "定金（不可退还）",
+    "proforma.deposit_mixed": "定金",
+    "proforma.deposit": "定金（可退还）",
     "common.reconnecting": "正在重新连接…",
     "partners.col_activity": "购买",
     "partners.bought_n": "已购 {n}",

@@ -113,7 +113,13 @@ export type Attributes = Partial<Record<VehicleField | VehicleStatusField, strin
 
 export const DEPOSIT_METHODS = ["cash", "mtn", "airtel", "bank", "card"] as const;
 
-export interface Deposit { amount: number; method: string; date: string; at: string; }
+export interface Deposit {
+  amount: number; method: string; date: string; at: string;
+  /** Not set on deposits recorded before this was asked. */
+  refundable?: boolean;
+  /** Set when it was recorded on a proforma: that proforma's deposit. */
+  proforma_deposit_id?: string;
+}
 
 export function parseDeposits(a: Attributes): Deposit[] {
   try {

@@ -65,7 +65,7 @@ export async function vehicleProforma(
   const currency = base?.currency || settings.currency || "RWF";
   const { price } = depositSummary(a, v.selling_price);
   const deposits: Deposit[] = parseDeposits(a).map((d) => ({
-    amount: d.amount, method: d.method as Deposit["method"], date: d.date, at: d.at,
+    amount: d.amount, method: d.method as Deposit["method"], date: d.date, at: d.at, refundable: d.refundable,
   }));
   const line = base?.lines.find((l) => l.product_id === v.id);
   const date = toDateStr(new Date());

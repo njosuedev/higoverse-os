@@ -44,6 +44,8 @@ export interface Deposit {
   /** YYYY-MM-DD, never in the future. */
   date: string;
   reference?: string;
+  /** Given back if the purchase doesn't go ahead; not set on older deposits. */
+  refundable?: boolean;
   by?: string;
   at?: string;
 }
@@ -156,6 +158,12 @@ export async function sellProforma(
 /** Records a deposit / booking payment (a pending car proforma's goes on its cars too). */
 export async function addDeposit(id: string, d: Omit<Deposit, "id" | "by" | "at">): Promise<Proforma> {
   const res = await saleRequest(`/proforma/${id}/deposits`, { method: "POST", body: JSON.stringify(d) });
+  return res.data;
+}
+
+/** Marks a recorded deposit refundable or not (on its cars too). */
+export async function setDepositRefundable(id: string, depositId: string, refundable: boolean): Promise<Proforma> {
+  const res = await saleRequest(`/proforma/${id}/deposits/${depositId}`, { method: "PUT", body: JSON.stringify({ refundable }) });
   return res.data;
 }
 

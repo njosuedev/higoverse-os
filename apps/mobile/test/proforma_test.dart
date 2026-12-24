@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:higoverse_inventory_mobile/src/i18n.dart';
 import 'package:higoverse_inventory_mobile/src/proforma.dart';
+import 'package:higoverse_inventory_mobile/src/deposit_terms.dart';
 import 'package:higoverse_inventory_mobile/src/session.dart';
 
 /// Pages in a PDF: one "/Type /Page" object each (not "/Pages").
@@ -55,6 +56,21 @@ void main() {
     expect(pay.paid, 8000000);
     expect(pay.balance, 12000000);
     expect(proformaPayments({'grand_total': 100}).balance, 100);
+  });
+
+  test('refundable or not: the label and the standard terms say what was chosen', () {
+    const std = '3. A deposit is required to confirm the order. Deposits are non-refundable unless the vehicle cannot be delivered within the agreed timeframe.';
+    const yes = {'refundable': true}, no = {'refundable': false}, unmarked = <String, dynamic>{};
+    expect(depositLabelKey([unmarked]), 'pf.deposit');
+    expect(depositLabelKey([yes]), 'pf.deposit');
+    expect(depositLabelKey([no, no]), 'pf.deposit_no');
+    expect(depositLabelKey([yes, no]), 'pf.deposit_mixed');
+    expect(depositLabelKey([no, unmarked]), 'pf.deposit_mixed');
+    expect(depositTerms(std, [unmarked]), std);
+    expect(depositTerms(std, [no]), std);
+    expect(depositTerms(std, [yes]), '3. A deposit is required to confirm the order. Deposits are refundable.');
+    expect(depositTerms(std, [yes, no]), contains('Deposits marked refundable are refundable'));
+    expect(depositTerms('Our own terms', [yes]), 'Our own terms');
   });
 
   test('deposits are listed on the PDF, still two sheets', () async {

@@ -20,6 +20,9 @@ class DepositIn(BaseModel):
     method: str
     date: str
     reference: str = ""
+    # Is it given back if the purchase doesn't go ahead? None: not said
+    # (older phone apps, and deposits recorded before this was asked).
+    refundable: bool | None = None
 
     @field_validator("method")
     @classmethod
@@ -46,6 +49,11 @@ class DepositIn(BaseModel):
         if len(v) > 60:
             raise ValueError("Reference: at most 60 characters")
         return v
+
+
+class DepositRefundable(BaseModel):
+    """Marks a deposit already recorded as refundable or not."""
+    refundable: bool
 
 
 class ProformaLine(BaseModel):

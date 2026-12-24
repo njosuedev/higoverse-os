@@ -9,6 +9,7 @@
 //
 // Pure: builds an HTML string.
 
+import { refundKind, refundWord } from "./deposit-terms";
 import type { Proforma } from "./proforma-api";
 import type { PrintShop } from "./proforma-print";
 
@@ -56,7 +57,12 @@ export function partialInvoiceHtml(p: Proforma, shop: PrintShop, t: T, opts: { a
   }).join("");
 
   const payments = (p.deposits ?? []).length > 1
-    ? row(t("invoice.payments"), (p.deposits ?? []).map((d) => `${longDate(d.date)}: ${money(d.amount)} ${cur} (${t(`sales.pm_${d.method}`)})`).join(" · "))
+    ? row(t("invoice.payments"), (p.deposits ?? []).map((d) => `${longDate(d.date)}: ${money(d.amount)} ${cur} (${[t(`sales.pm_${d.method}`), refundWord(d, t)].filter(Boolean).join(", ")})`).join(" · "))
+    : "";
+  // One answer for all of them; when they differ, each payment says its own.
+  const kind = refundKind(p.deposits);
+  const refund = kind === "yes" || kind === "no"
+    ? row(t("proforma.deposit_mixed"), t(kind === "yes" ? "deposit.refundable" : "deposit.non_refundable"))
     : "";
 
   return `<!doctype html><html><head><meta charset="utf-8"><title>${esc(t("invoice.title"))} · ${esc(invoiceNumber(p))} · ${esc(p.customer)}</title>
@@ -128,7 +134,7 @@ export function partialInvoiceHtml(p: Proforma, shop: PrintShop, t: T, opts: { a
     row(t("invoice.total"), `${money(total)} ${cur}`, t("invoice.paid"), `${money(paid)} ${cur}`) +
     row(t("invoice.balance"), `${money(balance)} ${cur}`, t("invoice.status"), status) +
     row(t("invoice.method"), methods, t("invoice.currency"), cur) +
-    payments +
+    payments + refund +
     (p.bank_details ? `<tr><th>${esc(t("invoice.bank"))}</th><td colspan="3" class="bank">${esc(p.bank_details)}</td></tr>` : ""))}
 
   <h2>${esc(t("invoice.signatures"))}</h2>

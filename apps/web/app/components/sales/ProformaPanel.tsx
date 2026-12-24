@@ -21,10 +21,11 @@ import DepositForm from "@/app/components/sales/DepositForm";
 import { bookedSignHtml } from "@/lib/booked-print";
 import { proformaPrintHtml, PROFORMA_TEMPLATES, PROFORMA_TEMPLATE_COLORS, savedProformaTemplate, saveProformaTemplate, type ProformaTemplate } from "@/lib/proforma-print";
 import {
-  listProformas, createProforma, updateProforma, approveProforma, sellProforma, deleteProforma, addDeposit, removeDeposit, depositTotals,
+  listProformas, createProforma, updateProforma, approveProforma, sellProforma, deleteProforma, addDeposit, setDepositRefundable, removeDeposit, depositTotals,
   proformaStage, PROFORMA_APPROVER_ROLES,
   type Proforma, type ProformaLine, type ProformaPayload, type Deposit,
 } from "@/lib/proforma-api";
+import { depositTerms, refundWord } from "@/lib/deposit-terms";
 import { matchesAmount } from "@/lib/amount-search";
 import {
   Plus, Trash2, Printer, X, FileText, User, Car, Wallet, ScrollText, Save, CheckCircle2,
@@ -432,6 +433,18 @@ export default function ProformaPanel({ onSold, startNew = false }: {
     finally { setBusy(false); }
   }
 
+  /** Marks a deposit refundable or not, e.g. one recorded before this was asked. */
+  async function markRefundable(d: Deposit, refundable: boolean) {
+    if (!current || !d.id) { setNewDeposit((n) => (n ? { ...n, refundable } : n)); return; }
+    setBusy(true);
+    try {
+      setCurrent(await setDepositRefundable(current.id, d.id, refundable));
+      await loadList();
+      notify(t("deposit.refund_saved"), "success");
+    } catch (e) { notify(apiDetail(e, t("common.error"))); }
+    finally { setBusy(false); }
+  }
+
   async function dropDeposit(d: Deposit) {
     if (!current || !d.id) { setNewDeposit(null); return; }
     if (!(await askConfirm({ message: t("deposit.remove_q"), danger: true }))) return;
@@ -831,10 +844,21 @@ export default function ProformaPanel({ onSold, startNew = false }: {
                 {deposits.length > 0 && (
                   <ul className="mt-2 divide-y divide-slate-100 border-t border-slate-100">
                     {deposits.map((d, i) => (
-                      <li key={d.id ?? i} className="flex items-center gap-2 py-1.5 text-sm">
+                      <li key={d.id ?? i} className="flex flex-wrap items-center gap-2 py-1.5 text-sm">
                         <span className="font-semibold tabular-nums">{money(d.amount)}</span>
                         <span className="text-slate-600">· {t(`sales.pm_${d.method}`)} · {dotDate(d.date)}{d.reference ? ` · ${d.reference}` : ""}</span>
                         {d.by && <span className="text-xs text-slate-400">· {d.by}</span>}
+                        {locked || (current && !d.id) ? (
+                          refundWord(d, t) && <span className="text-xs font-semibold text-slate-600">· {refundWord(d, t)}</span>
+                        ) : (
+                          <select aria-label={t("deposit.refund_q")} value={d.refundable === undefined ? "" : d.refundable ? "yes" : "no"}
+                            onChange={(e) => markRefundable(d, e.target.value === "yes")}
+                            className={`rounded-lg border bg-white px-2 py-1 text-xs font-semibold ${d.refundable === undefined ? "border-amber-400 text-amber-700" : "border-slate-200 text-slate-700"}`}>
+                            {d.refundable === undefined && <option value="" disabled>{t("deposit.refund_q")}</option>}
+                            <option value="yes">{t("deposit.refundable")}</option>
+                            <option value="no">{t("deposit.non_refundable")}</option>
+                          </select>
+                        )}
                         {current?.status !== "sold" && (!current || canRemoveDeposit) && (
                           <button type="button" onClick={() => dropDeposit(d)} title={t("deposit.remove")} aria-label={t("deposit.remove")}
                             className="ml-auto p-1 rounded text-slate-300 hover:text-red-500 hover:bg-red-50"><X size={13} /></button>
@@ -879,6 +903,7 @@ export default function ProformaPanel({ onSold, startNew = false }: {
           <section className="bg-white rounded-xl border border-slate-200 p-4">
             <h3 className="text-xs font-bold uppercase tracking-wide text-[#1f3a68] mb-3 flex items-center gap-2"><ScrollText size={14} /> {t("proforma.terms")}</h3>
             <textarea rows={8} className={input + " resize-y text-xs leading-relaxed"} value={form.terms} onChange={(e) => set("terms", e.target.value)} />
+            {depositTerms(form.terms, deposits) !== form.terms && <p className="mt-1 text-xs text-slate-500">{t("deposit.terms_note")}</p>}
             <label className={label + " mt-3"}>{t("proforma.notes")}</label>
             <textarea rows={2} className={input + " resize-y"} value={form.notes} onChange={(e) => set("notes", e.target.value)} />
           </section>
