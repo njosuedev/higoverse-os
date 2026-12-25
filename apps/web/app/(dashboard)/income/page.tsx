@@ -4,13 +4,15 @@
 // commissions, interest…), next to Expenses. "Money received" kept in
 // Expenses is counted here too (lib/income.ts); rentals are not: they are
 // recorded in Sales → Rentals. Reports and Home add income to the profit.
+// The owner of a car company also sees here the money received from car
+// sales and booking fees (lib/car-money.ts): read only, changed in Sales.
 
 import { useAutoRefresh } from "@/lib/hooks";
 import CurrencyAmountField from "@/app/components/finance/CurrencyAmountField";
 import { currencyForm, currencyPayload, isForeign, originalAmount, rememberRate, type PayCurrency } from "@/lib/currency";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { ArrowRightLeft, Download, FileSpreadsheet, FileText, Paperclip, Pencil, Plus, RefreshCw, Search, Trash2, TrendingUp, Upload, X, History } from "lucide-react";
+import { ArrowRightLeft, Download, ExternalLink, FileSpreadsheet, FileText, Paperclip, Pencil, Plus, RefreshCw, Search, Trash2, TrendingUp, Upload, X, History } from "lucide-react";
 import { SMART_PANEL, SMART_TITLE } from "@/app/components/dashboard/SmartCard";
 import { IncomeFigures, IncomeRows } from "@/app/components/dashboard/PageSkeletons";
 import { exportIncomeExpensePdf } from "@/lib/statement-pdf";
@@ -23,9 +25,10 @@ import { useAuth } from "@/lib/auth-context";
 import CorrectionHistory from "@/app/components/finance/CorrectionHistory";
 import { settingsRequest } from "@/lib/settings-api";
 import {
-  apiError, CORRECTION_ROLES, deleteIncome, EXPENSE_CATEGORIES, incomeProof, incomeTotals, INCOME_SOURCES, listIncomes, moveIncomeToExpense, saveIncome,
+  apiError, CAR_MONEY_SOURCES, CORRECTION_ROLES, deleteIncome, EXPENSE_CATEGORIES, incomeProof, incomeTotals, INCOME_SOURCES, isCarMoney, listIncomes, moveIncomeToExpense, saveIncome,
   type Income, type IncomeInput, type IncomeMethod, type IncomeSource, type IncomeTotals, type Scope,
 } from "@/lib/income";
+import { carMoney, seesCarMoney } from "@/lib/car-money";
 import { usePageLoading } from "@/lib/page-load";
 
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -38,6 +41,8 @@ type ExpenseMethod = "mtn" | "bank";
 interface Form { title: string; source: IncomeSource; amount: string; date: string; method: IncomeMethod | ""; payer: string; reference: string; notes: string; scope: Scope; currency: PayCurrency; rate: string }
 const emptyForm = (): Form => ({ title: "", source: "services", amount: "", date: ymd(new Date()), method: "", payer: "", reference: "", notes: "", scope: "rwanda", currency: "RWF", rate: "" });
 const asExpenseMethod = (m?: string | null): ExpenseMethod | "" => (m === "mtn" || m === "bank" ? m : "");
+
+const NOTHING: IncomeTotals = { total: 0, recorded: 0, recordedCount: 0, rentals: 0, rentalsCount: 0, fromExpenses: 0, abroad: 0, rwanda: 0 };
 
 export default function IncomePage() {
   const { t, layout } = useLanguage();
@@ -68,6 +73,8 @@ export default function IncomePage() {
   // correction history.
   const { user } = useAuth();
   const canCorrect = CORRECTION_ROLES.has(user?.role ?? "");
+  const withCarMoney = seesCarMoney(isCar, user?.role);
+  const [carMoneyMissing, setCarMoneyMissing] = useState(false);
   const [moving, setMoving] = useState<{ i: Income; category: string; method: ExpenseMethod | ""; reason: string } | null>(null);
   const [showHistory, setShowHistory] = useState(false);
   const [fileBusy, setFileBusy] = useState(false);
@@ -96,15 +103,20 @@ export default function IncomePage() {
   const load = useCallback(async (quiet = false) => {
     if (!quiet) setLoading(true);
     try {
-      const [list, tot] = await Promise.all([
+      let missing = false;
+      const [list, tot, fromSales] = await Promise.all([
         listIncomes({ from: from || undefined, to: to || undefined, search: searchQ }),
-        incomeTotals(from || undefined, to || undefined, false, { search: searchQ, source }),
+        isCarMoney(source) ? NOTHING : incomeTotals(from || undefined, to || undefined, false, { search: searchQ, source }),
+        withCarMoney ? carMoney({ from, to, search: searchQ }, t).catch(() => { missing = true; return [] as Income[]; }) : [],
       ]);
-      setItems(list);
-      setTotals(tot);
+      // Car sales and booking fees count in the page's totals like the rest.
+      const sold = fromSales.filter((i) => !source || i.source === source).reduce((s, i) => s + i.amount, 0);
+      setCarMoneyMissing(missing);
+      setItems([...list, ...fromSales].sort((a, b) => (b.income_date || "").slice(0, 10).localeCompare((a.income_date || "").slice(0, 10))));
+      setTotals({ ...tot, total: tot.total + sold, rwanda: tot.rwanda + sold });
     } catch (e) { if (!quiet) notify(apiDetail(e, t("common.error"))); }
     finally { if (!quiet) setLoading(false); }
-  }, [from, to, searchQ, source, t]);
+  }, [from, to, searchQ, source, withCarMoney, t]);
 
   useEffect(() => { void load(); }, [load]);
   useAutoRefresh(() => void load(true));
@@ -202,7 +214,7 @@ export default function IncomePage() {
 
   const inputCls = "w-full border border-slate-200 rounded-lg px-2.5 py-1.5 text-sm focus:outline-none focus:ring-1 focus:ring-[#0a66c2]/30 focus:border-[#0a66c2]";
   const label = (k: string, req = false) => <label className="block text-[11px] font-medium text-slate-500 mb-0.5">{t(k)}{req && <span className="text-red-400"> *</span>}</label>;
-  const methodLabel = (m?: string | null) => (m === "mtn" ? "MTN MoMo" : m === "bank" ? t("income.method_bank") : m === "cash" ? t("income.method_cash") : "");
+  const methodLabel = (m?: string | null) => (m === "mtn" ? "MTN MoMo" : m === "airtel" ? "Airtel Money" : m === "bank" ? t("income.method_bank") : m === "cash" ? t("income.method_cash") : "");
 
   return (
     <div className="min-h-screen">
@@ -215,7 +227,7 @@ export default function IncomePage() {
             <TrendingUp size={16} className="text-[#0a66c2] shrink-0" />
             <div className="mr-auto">
               <h1 className="text-sm font-bold text-slate-900">{t("income.title")}</h1>
-              <p className="text-xs text-slate-500">{t("income.hint")}</p>
+              <p className="text-xs text-slate-500">{t(withCarMoney ? "income.hint_car" : "income.hint")}</p>
             </div>
             <button onClick={() => setShowHistory(true)} title={t("move.history")} className="w-8 h-8 compact:w-6 compact:h-6 rounded-lg border border-slate-200 flex items-center justify-center text-slate-500 hover:text-slate-800">
               <History size={13} />
@@ -228,7 +240,7 @@ export default function IncomePage() {
                 ["template", Download, t("common.template"), () => withFile(() => downloadIncomeTemplate(isCar))],
                 ["excel", FileSpreadsheet, "Excel", () => withFile(() => exportIncomeExcel(rows, { from, to, currency, isCar }))],
                 ["pdf", FileText, "PDF", () => withFile(() => exportIncomePdf(rows, { from, to, currency, isCar }))],
-                ["statement", FileText, t("money.statement_pdf"), () => withFile(() => exportIncomeExpensePdf({ from, to, currency, isCar, scope: scopeFilter, search: searchQ }))],
+                ["statement", FileText, t("money.statement_pdf"), () => withFile(() => exportIncomeExpensePdf({ from, to, currency, isCar, scope: scopeFilter, search: searchQ, carMoney: withCarMoney }))],
               ] as const).map(([k, Icon, label, run]) => (
                 <button key={k} onClick={() => void run()} disabled={fileBusy || (k !== "template" && k !== "statement" && rows.length === 0)}
                   title={k === "statement" ? t("money.statement_hint") : undefined}
@@ -249,7 +261,7 @@ export default function IncomePage() {
             <select value={source} onChange={(e) => setSource(e.target.value as IncomeSource | "")}
               className="border border-slate-200 rounded-lg px-2 py-1.5 text-xs bg-white">
               <option value="">{t("income.all_sources")}</option>
-              {INCOME_SOURCES.map((s) => <option key={s} value={s}>{t(`income.src_${s}`)}</option>)}
+              {[...(withCarMoney ? CAR_MONEY_SOURCES : []), ...INCOME_SOURCES].map((s) => <option key={s} value={s}>{t(`income.src_${s}`)}</option>)}
             </select>
             {isCar && <select value={scopeFilter} onChange={(e) => setScopeFilter(e.target.value as Scope | "")}
               className="border border-slate-200 rounded-lg px-2 py-1.5 text-xs bg-white">
@@ -265,6 +277,10 @@ export default function IncomePage() {
             </div>
           </div>
         </div>
+
+        {carMoneyMissing && (
+          <p className="mb-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-800">{t("income.car_missing")}</p>
+        )}
 
         {/* Figures: no zeros before they are known */}
         {loading && rows.length === 0 ? <IncomeFigures /> : (
@@ -328,8 +344,9 @@ export default function IncomePage() {
                       <td className="px-2.5 py-1.5 font-semibold text-slate-800">{i.title}
                         {isCar && i.scope === "abroad" && <span className="ml-1.5 inline-flex rounded bg-indigo-50 border border-indigo-200 px-1 text-[10px] font-semibold text-indigo-700 align-middle">{t("scope.abroad_short")}</span>}
                         {i.corrected && <span title={t("move.corrected_tag_hint")} className="ml-1.5 inline-flex rounded bg-amber-50 border border-amber-200 px-1 text-[10px] font-semibold text-amber-700 align-middle">{t("move.corrected_tag")}</span>}
+                        {i.automatic && i.notes && <span className="ml-1.5 text-[11px] font-normal text-slate-500">{i.notes}</span>}
                       </td>
-                      <td className="whitespace-nowrap px-2.5 py-1.5 font-bold tabular-nums text-[#0a66c2]">+{money(i.amount)}
+                      <td className={`whitespace-nowrap px-2.5 py-1.5 font-bold tabular-nums ${i.amount < 0 ? "text-red-600" : "text-[#0a66c2]"}`}>{i.amount > 0 ? "+" : ""}{money(i.amount)}
                         {originalAmount(i) && <span className="ml-1.5 text-[10px] font-semibold text-slate-500" title={`1 ${i.currency} = ${i.exchange_rate} RWF`}>{originalAmount(i)}</span>}
                       </td>
                       <td className="whitespace-nowrap px-2.5 py-1.5">{t(`income.src_${i.source}`)}</td>
@@ -337,12 +354,14 @@ export default function IncomePage() {
                       <td className="whitespace-nowrap px-2.5 py-1.5">{methodLabel(i.payment_method) || "-"}</td>
                       <td className="px-2.5 py-1.5">{i.reference || "-"}</td>
                       <td className="px-2.5 py-1">
-                        <div className="flex gap-1">
+                        {i.automatic ? (
+                          <Link href="/sales" title={t("income.car_open")} aria-label={t("income.car_open")} className="w-8 h-8 compact:w-6 compact:h-6 rounded-lg border border-slate-200 flex items-center justify-center text-slate-600 hover:text-[#0a66c2]"><ExternalLink size={13} /></Link>
+                        ) : <div className="flex gap-1">
                           {i.has_proof && <button onClick={() => void showProof(i)} title={t("income.proof")} className="w-8 h-8 compact:w-6 compact:h-6 rounded-lg border border-slate-200 flex items-center justify-center text-slate-600 hover:text-blue-600"><Paperclip size={13} /></button>}
                           {canCorrect && <button onClick={() => setMoving({ i, category: "other", method: asExpenseMethod(i.payment_method), reason: "" })} title={t("move.to_expenses")} className="w-8 h-8 compact:w-6 compact:h-6 rounded-lg border border-slate-200 flex items-center justify-center text-slate-600 hover:text-[#0a66c2]"><ArrowRightLeft size={13} /></button>}
                           <button onClick={() => openEdit(i)} title={t("common.edit")} className="w-8 h-8 compact:w-6 compact:h-6 rounded-lg border border-slate-200 flex items-center justify-center text-slate-600 hover:text-blue-600"><Pencil size={13} /></button>
                           <button onClick={() => void remove(i)} title={t("common.delete")} className="w-8 h-8 compact:w-6 compact:h-6 rounded-lg border border-slate-200 flex items-center justify-center text-slate-600 hover:text-red-600"><Trash2 size={13} /></button>
-                        </div>
+                        </div>}
                       </td>
                     </tr>
                   ))}

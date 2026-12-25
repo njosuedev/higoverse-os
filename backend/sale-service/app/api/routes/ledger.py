@@ -5,6 +5,9 @@ with expense-service's /ledger/lines.
 GET /ledger/lines?to=YYYY-MM-DD   every posting up to that day (all history,
                                   so the page can work out opening balances)
 
+GET /ledger/received              the money received from car sales and booking
+                                  fees, for the Income page
+
 Nothing is stored: every line is worked out from the records the business
 already keeps, as balanced double entries (each transaction's debits equal
 its credits):
@@ -129,16 +132,9 @@ class Book:
             })
 
 
-@router.get("/lines")
-def ledger_lines(
-    to: str | None = None,
-    db: Session = Depends(get_db),
-    user: dict = Depends(require_ledger),
-    authorization: str = Header(None),
-):
-    shop = user["shop_id"]
+def build_book(db: Session, shop: str, token: str, to: str = "") -> tuple[Book, list[str]]:
+    """Every posting of the business up to that day, and what is missing."""
     book = Book(day_of(to) if to else "")
-    token = (authorization or "").replace("Bearer ", "")
     warnings: list[str] = []
 
     proformas = db.query(Proforma).filter(Proforma.shop_id == shop).all()
@@ -307,4 +303,60 @@ def ledger_lines(
                       [(RENTAL_DEPOSITS, held, 0), (CASH, 0, back), (RENTAL_INCOME, 0, held - back)], r.currency)
 
     book.lines.sort(key=lambda x: (x["date"], x["txn"]))
+    return book, warnings
+
+
+@router.get("/lines")
+def ledger_lines(
+    to: str | None = None,
+    db: Session = Depends(get_db),
+    user: dict = Depends(require_ledger),
+    authorization: str = Header(None),
+):
+    book, warnings = build_book(db, user["shop_id"], (authorization or "").replace("Bearer ", ""), to or "")
     return {"success": True, "data": {"lines": book.lines, "warnings": warnings}}
+
+
+METHOD_OF = {CASH: "cash", BANK: "bank", MTN: "mtn", AIRTEL: "airtel"}
+RECEIVED = {"deposit", "sale", "payment", "refund"}
+
+
+def received_rows(lines: list[dict], since: str = "") -> list[dict]:
+    """The money each deposit, sale, debt payment and refund brought in, one
+    row each, newest first. A sale counts only what was paid beyond the
+    booking fees it uses up: those are rows of their own, on the day they
+    were paid. Refunds are below zero. Rentals are left out."""
+    txns: dict[str, dict] = {}
+    for x in lines:
+        if x["type"] not in RECEIVED or (since and x["date"] < since):
+            continue
+        t = txns.setdefault(x["txn"], {
+            "id": x["txn"], "kind": x["type"], "date": x["date"], "name": x["name"], "memo": x["memo"], "num": x["num"],
+            "currency": x["currency"], "method": None, "amount": 0.0, "price": 0.0, "deposits_used": 0.0, "owed": 0.0,
+        })
+        net = x["debit"] - x["credit"]
+        if x["account"] in METHOD_OF:
+            t["amount"] = round(t["amount"] + net, 2)
+            t["method"] = METHOD_OF[x["account"]]
+        elif x["type"] == "sale":
+            key = {VEHICLE_SALES: "price", CUSTOMER_DEPOSITS: "deposits_used", RECEIVABLE: "owed"}.get(x["account"])
+            if key:
+                t[key] = round(abs(net), 2)
+    # A sale that brought no money that day is still listed; a refund of
+    # nothing is not.
+    rows = [t for t in txns.values() if t["amount"] or t["kind"] == "sale"]
+    rows.sort(key=lambda t: (t["date"], t["id"]), reverse=True)
+    return rows
+
+
+@router.get("/received")
+def money_received(
+    from_date: str | None = None,
+    to_date: str | None = None,
+    db: Session = Depends(get_db),
+    user: dict = Depends(require_ledger),
+    authorization: str = Header(None),
+):
+    """Money received from car sales and booking fees in a period."""
+    book, warnings = build_book(db, user["shop_id"], (authorization or "").replace("Bearer ", ""), to_date or "")
+    return {"success": True, "data": {"items": received_rows(book.lines, day_of(from_date) if from_date else ""), "warnings": warnings}}

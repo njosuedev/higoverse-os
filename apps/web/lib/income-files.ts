@@ -9,8 +9,9 @@ import { INCOME_SOURCES, saveIncome, type Income, type IncomeInput, type IncomeM
 
 const SOURCE_LABEL: Record<IncomeSource, string> = {
   rental: "Rentals", services: "Services", commission: "Commissions", transport: "Transport", interest: "Interest", other: "Other",
+  sale: "Car sales", booking: "Booking fees",
 };
-const METHOD_LABEL: Record<IncomeMethod, string> = { cash: "Cash", mtn: "MTN MoMo", bank: "Bank" };
+const METHOD_LABEL: Record<IncomeMethod, string> = { cash: "Cash", mtn: "MTN MoMo", bank: "Bank", airtel: "Airtel Money" };
 const day = (iso: string) => (iso || "").slice(0, 10);
 
 const COLUMNS = [
@@ -165,7 +166,7 @@ export async function exportIncomePdf(items: Income[], p: { from: string; to: st
   const total = items.reduce((s, i) => s + Number(i.amount), 0);
   const startY = pdfCompanyHeader(doc, shop, await imageForPdf(shop.logo_url), pt("pdf.income_report"),
     `${periodText(p.from, p.to)}  |  ${pt("pdf.records", { n: items.length })}  |  ${pt("pdf.total")} ${Math.round(total).toLocaleString()} ${p.currency}`);
-  const method = (m: IncomeMethod) => (m === "mtn" ? "MTN MoMo" : pt(m === "bank" ? "pdf.bank" : "pdf.cash"));
+  const method = (m: IncomeMethod) => (m === "mtn" ? "MTN MoMo" : m === "airtel" ? "Airtel Money" : pt(m === "bank" ? "pdf.bank" : "pdf.cash"));
   autoTable(doc, {
     startY,
     head: [[pt("pdf.date"), pt("pdf.title"), pt("pdf.source"), ...(p.isCar ? [pt("pdf.where")] : []), pt("pdf.amount", { cur: p.currency }), pt("pdf.paid_by"), pt("pdf.payer"), pt("pdf.reference"), pt("pdf.notes")]],

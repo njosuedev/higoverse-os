@@ -8,10 +8,15 @@ import { expenseRequest } from "@/lib/expense-api";
 import { listRentals, type Rental } from "@/lib/rental-api";
 
 /** "rental" stays a type only for income recorded before rentals moved to Sales. */
-export type IncomeSource = "rental" | "services" | "commission" | "transport" | "interest" | "other";
+export type IncomeSource = "rental" | "services" | "commission" | "transport" | "interest" | "other" | CarMoneySource;
+/** Car companies: worked out from Sales, never recorded here (lib/car-money.ts). */
+export type CarMoneySource = "sale" | "booking";
+export const CAR_MONEY_SOURCES: CarMoneySource[] = ["sale", "booking"];
+export const isCarMoney = (s: string): s is CarMoneySource => s === "sale" || s === "booking";
 /** Sources offered when recording income (rentals are recorded in Sales → Rentals). */
 export const INCOME_SOURCES: IncomeSource[] = ["services", "commission", "transport", "interest", "other"];
-export type IncomeMethod = "cash" | "mtn" | "bank";
+/** "airtel" only on money that comes from Sales. */
+export type IncomeMethod = "cash" | "mtn" | "bank" | "airtel";
 /** Where money went or came from: abroad (before the goods reach Rwanda) or in Rwanda. */
 export type Scope = "rwanda" | "abroad";
 
@@ -29,6 +34,8 @@ export interface Income {
   has_proof?: boolean;
   /** It came here from Expenses by a correction. */
   corrected?: boolean;
+  /** Comes from Sales (lib/car-money.ts): changed there, not here. */
+  automatic?: boolean;
   scope?: Scope;
   /** Paid in USD or CNY: what was paid and the rate; amount is in francs. */
   currency?: string | null;

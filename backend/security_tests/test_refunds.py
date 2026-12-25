@@ -250,6 +250,37 @@ def test_refunded_car_with_deposits_is_free_again(client):
     assert sm["revenue"] is None and sm["refunded"] is None
 
 
+def test_sales_and_booking_fees_received(client):
+    """What the Income page of a car company shows: a booking fee and the
+    rest of the price are counted once each; only the owner sees them."""
+    as_ = shop("car")
+    h = as_()
+    deposits = [{"amount": 2000, "method": "mtn", "date": "2026-11-02"}]
+    car = product(1, attributes=json.dumps({"sale_status": "pending", "buyer_customer_id": "c1", "deposits": json.dumps(deposits)}))
+    rows = get(client, h, "/ledger/received")["items"]
+    assert [(r["kind"], r["amount"], r["method"], r["date"]) for r in rows] == [("deposit", 2000, "mtn", "2026-11-02")]
+
+    s = sell(client, h, car, 1, 10_000, customer_id="c1", amount_paid=7000, payment_method="bank")
+    debt = client.post("/debts", headers=h, json={"debtor_name": "Eric", "amount_owed": 10_000, "amount_paid": 7000, "sale_id": s["id"]}).json()["data"]
+    client.put(f"/debts/{debt['id']}", headers=h, json={"amount_paid": 8500})
+    rows = {r["kind"]: r for r in get(client, h, "/ledger/received")["items"]}
+    assert {k: r["amount"] for k, r in rows.items()} == {"deposit": 2000, "sale": 5000, "payment": 1500}
+    assert (rows["sale"]["price"], rows["sale"]["deposits_used"], rows["sale"]["owed"]) == (10_000, 2000, 3000)
+
+    # The period: the booking fee alone, then everything but it.
+    old = get(client, h, "/ledger/received?from_date=2026-11-01&to_date=2026-11-30")["items"]
+    assert [r["kind"] for r in old] == ["deposit"]
+    assert "deposit" not in {r["kind"] for r in get(client, h, "/ledger/received?from_date=2026-11-03")["items"]}
+
+    # Refunded: all the money went back.
+    refund(client, h, s["id"])
+    assert sum(r["amount"] for r in get(client, h, "/ledger/received")["items"]) == 0
+
+    for role in ("manager", "cashier", "accountant"):
+        assert client.get("/ledger/received", headers=as_(role)).status_code == 403
+    assert client.get("/ledger/received", headers=shop("retail")()).status_code == 403
+
+
 def test_growth_chart_gives_the_shape_not_the_amounts(client):
     """Weekly candles of all sales so far, as a share of the highest point.
     A car company's accountant gets them and nothing else about the sales."""

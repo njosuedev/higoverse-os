@@ -18,6 +18,7 @@ import { notify } from "@/lib/dialogs";
 import { apiError, CORRECTION_ROLES, INCOME_SOURCES, moveExpenseToIncome, type IncomeSource } from "@/lib/income";
 import { useAuth } from "@/lib/auth-context";
 import { exportIncomeExpensePdf } from "@/lib/statement-pdf";
+import { seesCarMoney } from "@/lib/car-money";
 import { useExpensesOnly } from "@/lib/permissions";
 import CorrectionHistory from "@/app/components/finance/CorrectionHistory";
 import RraLedgerDialog from "@/app/components/finance/RraLedgerDialog";
@@ -1299,7 +1300,7 @@ export default function ExpenseManagementPage() {
                 <button disabled={statementBusy} title={t("money.statement_hint")}
                   onClick={async () => {
                     setStatementBusy(true);
-                    try { await exportIncomeExpensePdf({ from: dateFrom, to: dateTo, currency, isCar, scope: scopeParam, search: search.trim() }); }
+                    try { await exportIncomeExpensePdf({ from: dateFrom, to: dateTo, currency, isCar, scope: scopeParam, search: search.trim(), carMoney: seesCarMoney(isCar, user?.role) }); }
                     catch { await showAlert(t("common.error_title"), t("common.error")); }
                     finally { setStatementBusy(false); }
                   }}

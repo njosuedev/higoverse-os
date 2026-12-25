@@ -1,6 +1,7 @@
 // One PDF with the income and the expenses of a period, side by side in one
 // document: totals and the net at the top, then every income, then every
-// expense. Same rules as the Income and Expenses pages: money received kept
+// expense. For the owner of a car company the income includes the money
+// received from car sales and booking fees. Same rules as the Income and Expenses pages: money received kept
 // in Expenses counts as income, never as spending; amounts are in the
 // business's currency, with what was paid in USD or CNY beside it.
 
@@ -9,6 +10,7 @@ import { getPrintShop, imageForPdf, pdfCompanyHeader, periodText } from "@/lib/p
 import { pdfInLanguage, pt } from "@/lib/pdf-i18n";
 import { stampPdf } from "@/lib/printed-doc";
 import { originalAmount, type CurrencyInfo } from "@/lib/currency";
+import { carMoney } from "@/lib/car-money";
 import type { Scope } from "@/lib/income";
 
 interface Row extends CurrencyInfo {
@@ -42,9 +44,9 @@ async function all<T>(path: string, q: URLSearchParams): Promise<T[]> {
 const day = (iso: string) => (iso || "").slice(0, 10);
 const money = (n: number) => Math.round(Number(n) || 0).toLocaleString();
 const short = (s?: string | null, n = 40) => (s ? (s.length > n ? s.slice(0, n - 2) + "…" : s) : "-");
-const method = (m?: string | null) => (m === "mtn" ? "MTN MoMo" : m === "bank" ? pt("pdf.bank") : m === "cash" ? pt("pdf.cash") : "-");
+const method = (m?: string | null) => (m === "mtn" ? "MTN MoMo" : m === "airtel" ? "Airtel Money" : m === "bank" ? pt("pdf.bank") : m === "cash" ? pt("pdf.cash") : "-");
 
-export async function exportIncomeExpensePdf(p: { from: string; to: string; currency: string; isCar: boolean; scope?: Scope | ""; search?: string }) {
+export async function exportIncomeExpensePdf(p: { from: string; to: string; currency: string; isCar: boolean; scope?: Scope | ""; search?: string; carMoney?: boolean }) {
   const q = new URLSearchParams();
   const search = (p.search || "").trim();
   if (p.from) q.set("from_date", p.from);
@@ -53,9 +55,10 @@ export async function exportIncomeExpensePdf(p: { from: string; to: string; curr
   // The page's search, run on the server: only the matching records, and
   // the totals are theirs.
   if (search) q.set("search", search);
-  const [incomes, expenses] = await Promise.all([
+  const [incomes, expenses, carRows] = await Promise.all([
     all<IncomeRow>("/incomes", new URLSearchParams(q)),
     all<ExpenseRow>("/expenses", new URLSearchParams(q)),
+    p.carMoney && p.scope !== "abroad" ? carMoney({ from: p.from, to: p.to, search }, pt) : [],
   ]);
   const received = expenses.filter((e) => e.direction === "in");
   const spent = expenses.filter((e) => e.direction !== "in");
@@ -67,6 +70,10 @@ export async function exportIncomeExpensePdf(p: { from: string; to: string; curr
       date: day(i.income_date), title: i.title,
       kind: ["rental", "services", "commission", "transport", "interest", "other"].includes(i.source) ? pt(`pdf.src_${i.source}`) : i.source,
       where: where(i.scope), paidIn: originalAmount(i), method: method(i.payment_method), who: i.payer || "", amount: Number(i.amount),
+    })),
+    ...carRows.map((i) => ({
+      date: day(i.income_date), title: i.title, kind: pt(`pdf.src_${i.source}`), where: where(i.scope), paidIn: "",
+      method: method(i.payment_method), who: i.payer || "", amount: Number(i.amount),
     })),
     ...received.map((e) => ({
       date: day(e.expense_date), title: e.title, kind: pt("pdf.money_received"), where: where(e.scope),
