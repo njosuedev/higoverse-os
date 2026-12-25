@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -9,6 +10,7 @@ import 'package:higoverse_inventory_mobile/src/app_settings.dart';
 import 'package:higoverse_inventory_mobile/src/forms.dart';
 import 'package:higoverse_inventory_mobile/src/i18n.dart';
 import 'package:higoverse_inventory_mobile/src/ledger.dart';
+import 'package:higoverse_inventory_mobile/src/live/live.dart';
 import 'package:higoverse_inventory_mobile/src/money_entry.dart';
 import 'package:higoverse_inventory_mobile/src/refund.dart';
 import 'package:higoverse_inventory_mobile/src/rental_agreement.dart';
@@ -59,6 +61,13 @@ Map<String, dynamic> rental([Map<String, dynamic> more = const {}]) => {
 Map<String, Object> line(String txn, String date, String account, num debit, num credit, {String type = 'sale'}) =>
     {'txn': txn, 'date': date, 'type': type, 'num': txn, 'name': 'Jean', 'memo': 'BYD', 'account': account, 'debit': debit, 'credit': credit, 'currency': 'RWF'};
 
+/// Money from car sales (sale-service /ledger/received), none unless a test says so.
+List<Map<String, Object?>> received = [];
+List<String> receivedWarnings = [];
+Map<String, Object?> got(String id, String kind, int daysAgo, String memo, num amount, [Map<String, Object?> more = const {}]) => {
+      'id': id, 'kind': kind, 'date': day(daysAgo), 'name': 'Eric', 'memo': memo, 'num': '', 'method': 'airtel', 'amount': amount,
+      'price': 0, 'deposits_used': 0, 'owed': 0, ...more};
+
 /// What was sent to the server: "POST /path" and its body.
 final sent = <(String, dynamic)>[];
 final asked = <Uri>[];
@@ -85,6 +94,9 @@ Object answer(http.Request req) {
   if (p.endsWith('/products/products')) {
     return {'data': {'items': [{'id': 'p1', 'name': 'BYD Yuan Up', 'quantity': 1, 'attributes': '{"plate_no":"RAH123B","chassis_no":"LL3123"}'}], 'total': 1}};
   }
+  if (p.endsWith('/sales/ledger/received')) {
+    return {'data': {'warnings': receivedWarnings, 'items': received}};
+  }
   if (p.endsWith('/sales/ledger/lines')) {
     return {'data': {'warnings': [], 'lines': [
       line('S1', '2020-05-01', '1000', 1000000, 0), line('S1', '2020-05-01', '4000', 0, 1000000),
@@ -100,6 +112,14 @@ Object answer(http.Request req) {
     return {'data': {'quantity': q, 'left': 3, 'total': q * 1000, 'money_back': q * 1000, 'off_debt': 0, 'debt_unknown': false}};
   }
   return {'data': {}};
+}
+
+/// A live connection whose events the test sends itself.
+class FakeLive extends Live {
+  FakeLive() : super(sessionOf());
+  final sender = StreamController<LiveEvent>.broadcast();
+  @override
+  Stream<LiveEvent> get events => sender.stream;
 }
 
 Session sessionOf({String layout = 'car', String role = 'owner'}) => Session(
@@ -220,6 +240,65 @@ void main() {
     expect(sent.single.$2, containsPair('amount', 140000));
     expect(sent.single.$2, containsPair('foreign_amount', 100));
     expect(sent.single.$2, containsPair('income_date', '${day()}T00:00:00'));
+  });
+
+  testWidgets('income: a car company\'s owner sees sales and booking fees, read only', (tester) async {
+    addTearDown(() {
+      received = [];
+      receivedWarnings = [];
+    });
+    received = [
+      got('sale:1', 'sale', 0, 'BYD Yuan', 18000000, {'price': 25000000, 'deposits_used': 2000000, 'owed': 5000000}),
+      got('cardep:1', 'deposit', 3, 'Deposit on BYD Yuan RAB 1', 2000000),
+      got('refund:2', 'refund', 1, 'Refund: Vitz', -500000),
+    ];
+    await open(tester, const IncomeScreen());
+    expect(find.textContaining('19,845,000'), findsOneWidget); // 345,000 recorded + 19,500,000
+    expect(find.textContaining('5 records'), findsOneWidget);
+    expect(find.text('BYD Yuan RAB 1'), findsOneWidget);
+    expect(find.text('Refund: Vitz'), findsOneWidget);
+    await tester.tap(find.text('BYD Yuan'));
+    await tester.pumpAndSettle();
+    expect(find.text('Price 25,000,000 · booking fees 2,000,000 · still owed 5,000,000'), findsOneWidget);
+    expect(find.text('Airtel'), findsOneWidget);
+    expect(find.text('Edit'), findsNothing);
+    expect(find.text('Delete'), findsNothing);
+
+    // Part of it can't be read: the screen says so and counts none of it.
+    receivedWarnings = ['vehicles_unreachable'];
+    await open(tester, const IncomeScreen());
+    expect(find.textContaining('could not be loaded'), findsOneWidget);
+    expect(find.text('BYD Yuan'), findsNothing);
+    receivedWarnings = [];
+
+    for (final s in [sessionOf(role: 'manager'), sessionOf(layout: 'retail')]) {
+      await open(tester, const IncomeScreen(), session: s);
+      expect(find.text('BYD Yuan'), findsNothing);
+      expect(asked.where((u) => u.path.endsWith('/received')), isEmpty);
+    }
+  });
+
+  testWidgets('income: a sale recorded elsewhere appears by itself', (tester) async {
+    addTearDown(() => received = []);
+    final live = FakeLive();
+    await open(tester, LiveScope(live: live, child: const IncomeScreen()));
+    expect(find.text('BYD Yuan'), findsNothing);
+    received = [got('sale:1', 'sale', 0, 'BYD Yuan', 18000000)];
+
+    asked.clear();
+    live.sender.add(LiveEvent('changed', data: {'area': 'supplier'})); // nothing to do with income
+    await tester.pump(const Duration(seconds: 1));
+    expect(asked, isEmpty);
+
+    for (var i = 0; i < 3; i++) {
+      live.sender.add(LiveEvent('changed', data: {'area': 'sale'}));
+    }
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 700));
+    await settle(tester);
+    expect(find.text('BYD Yuan'), findsOneWidget);
+    expect(find.textContaining('18,345,000'), findsOneWidget);
+    expect(asked.where((u) => u.path.endsWith('/received')).length, 1); // one reload for all three
   });
 
   testWidgets('income entered by mistake moves to expenses, with a reason', (tester) async {
@@ -400,6 +479,8 @@ void main() {
   });
 
   testWidgets('a small phone: nothing overflows, in any language', (tester) async {
+    addTearDown(() => received = []);
+    received = [got('sale:1', 'sale', 0, 'BYD Yuan', 18000000, {'price': 25000000, 'deposits_used': 2000000, 'owed': 5000000})];
     for (final lang in supportedLangs) {
       for (final screen in [
         const IncomeScreen(), const IncomeFormScreen(), IncomeFormScreen(income: incomes[0]), const ExpensesScreen(), const ExpenseFormScreen(),

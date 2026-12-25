@@ -2,11 +2,13 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../car_money.dart';
 import '../config.dart';
 import '../expense_proof.dart';
 import '../format.dart';
 import '../forms.dart';
 import '../i18n.dart';
+import '../live/live.dart';
 import '../live/scoped_route.dart';
 import '../money_entry.dart';
 import '../session.dart';
@@ -16,7 +18,8 @@ import '../widgets.dart';
 void openIncome(BuildContext context) => pushScoped<void>(context, const IncomeScreen());
 
 /// Money earned outside sales (services, commissions, interest…), the
-/// website's Income page. Same people as Expenses.
+/// website's Income page. Same people as Expenses. The owner of a car company
+/// also sees the money from car sales and booking fees (car_money.dart).
 class IncomeScreen extends StatefulWidget {
   const IncomeScreen({super.key});
 
@@ -24,7 +27,7 @@ class IncomeScreen extends StatefulWidget {
   State<IncomeScreen> createState() => _IncomeScreenState();
 }
 
-class _IncomeScreenState extends State<IncomeScreen> {
+class _IncomeScreenState extends State<IncomeScreen> with LiveListener {
   static const _periods = [(7, 'sales.7d'), (30, 'sales.30d'), (90, 'exp.90d')];
   static const _pageSize = 100;
   int _days = 30, _limit = _pageSize;
@@ -33,9 +36,12 @@ class _IncomeScreenState extends State<IncomeScreen> {
   String _scope = ''; // '' everywhere, 'rwanda', 'abroad' (car companies)
   List<Map<String, dynamic>>? _items;
   int _count = 0;
+  List<Map<String, dynamic>> _fromSales = const [];
+  bool _salesMissing = false;
   Map _sum = const {};
   Object? _error;
   int _gen = 0;
+  final _debounce = Debouncer(const Duration(milliseconds: 600));
 
   @override
   void didChangeDependencies() {
@@ -45,10 +51,20 @@ class _IncomeScreenState extends State<IncomeScreen> {
 
   @override
   void dispose() {
+    _debounce.dispose();
     _typing?.cancel();
     _q.dispose();
     super.dispose();
   }
+
+  /// Someone saved something: an income or a booking fee kept with the car, or
+  /// a sale, a proforma deposit, a debt payment or a refund.
+  @override
+  void onLive(LiveEvent e) {
+    if (e.isResync || (e.type == 'changed' && _areas.contains(e.data['area']))) _debounce(() => _load(quiet: true));
+  }
+
+  static const _areas = {'expense', 'sale', 'product'};
 
   Future<void> _load({bool quiet = false}) async {
     final gen = ++_gen;
@@ -59,13 +75,23 @@ class _IncomeScreenState extends State<IncomeScreen> {
       });
     }
     final range = lastDays(_days);
-    final api = SessionScope.of(context).api;
+    final s = SessionScope.of(context);
+    final t = T.of(context);
+    final api = s.api;
     final filter = {'from_date': range.from, 'to_date': range.to, if (_q.text.trim().isNotEmpty) 'search': _q.text.trim()};
+    var missing = false;
     try {
+      final carMoney = !seesCarMoney(s) || _scope == 'abroad'
+          ? Future.value(const <Map<String, dynamic>>[])
+          : loadCarMoney(s, t, from: range.from, to: range.to, search: _q.text).catchError((Object _) {
+              missing = true;
+              return const <Map<String, dynamic>>[];
+            });
       final answers = await Future.wait([
         api.get('${Svc.expenses}/incomes', query: {...filter, 'page': '1', 'limit': '$_limit', if (_scope.isNotEmpty) 'scope': _scope}),
         api.get('${Svc.expenses}/incomes/summary', query: filter),
       ]);
+      final fromSales = await carMoney;
       if (!mounted || gen != _gen) return;
       final data = (answers[0] as Map)['data'] as Map? ?? {};
       setState(() {
@@ -73,6 +99,8 @@ class _IncomeScreenState extends State<IncomeScreen> {
           for (final e in data['items'] as List? ?? [])
             if (e is Map) Map<String, dynamic>.from(e)
         ];
+        _fromSales = fromSales;
+        _salesMissing = missing;
         _count = numOf(data['total']).toInt();
         _sum = (answers[1] as Map)['data'] as Map? ?? {};
         _error = null;
@@ -87,12 +115,28 @@ class _IncomeScreenState extends State<IncomeScreen> {
     }
   }
 
+  /// The incomes loaded so far with the money from Sales, newest first. While
+  /// older incomes are still to load, rows from Sales older than those shown
+  /// wait for them.
+  List<Map<String, dynamic>> _merged(List<Map<String, dynamic>> recorded) {
+    if (_fromSales.isEmpty) return recorded;
+    String day(Map e) => '${e['income_date'] ?? ''}'.padRight(10).substring(0, 10);
+    final oldest = recorded.length < _count && recorded.isNotEmpty ? day(recorded.last) : '';
+    final rows = [...recorded, for (final e in _fromSales) if (day(e).compareTo(oldest) >= 0) e].indexed.toList()
+      ..sort((a, b) {
+        final byDay = day(b.$2).compareTo(day(a.$2));
+        return byDay != 0 ? byDay : a.$1 - b.$1;
+      });
+    return [for (final x in rows) x.$2];
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = T.of(context);
     final c = Hgv.of(context);
     final s = SessionScope.of(context);
-    final items = _items;
+    final items = _items == null ? null : _merged(_items!);
+    final sold = _fromSales.fold<num>(0, (sum, e) => sum + numOf(e['amount']));
     final kept = numOf(_sum['from_expenses']);
     return Scaffold(
       appBar: AppBar(title: Text(t('income.title'))),
@@ -140,10 +184,16 @@ class _IncomeScreenState extends State<IncomeScreen> {
                         children: [
                           FigureTile(
                             label: t('income.total'),
-                            value: money(numOf(_sum[_scope.isEmpty ? 'total_income' : _scope]), s.currency),
-                            detail: '${groupDigits(_count)} ${t('income.records')}',
+                            value: money(numOf(_sum[_scope.isEmpty ? 'total_income' : _scope]) + sold, s.currency),
+                            detail: '${groupDigits(_count + _fromSales.length)} ${t('income.records')}',
                             icon: Icons.trending_up,
                           ),
+                          if (_salesMissing)
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
+                              child: Text(t('income.car_missing'),
+                                  style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: c.danger)),
+                            ),
                           if (kept > 0 && _scope.isEmpty)
                             Padding(
                               padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
@@ -170,13 +220,14 @@ class _IncomeScreenState extends State<IncomeScreen> {
                                       if (parseTimestamp(e['income_date']) case final d?) t.date(d),
                                       if ('${e['payer'] ?? ''}'.isNotEmpty) '${e['payer']}',
                                       if (s.isCar && e['scope'] == 'abroad') t('scope.abroad_short'),
+                                      if (e['automatic'] == true && e['notes'] != null) '${e['notes']}',
                                     ].join(' · ')),
                                     trailing: AmountWithOriginal(e),
                                   ),
                                 ],
                               ]),
                             ),
-                            if (items.length < _count)
+                            if (_items!.length < _count)
                               LoadMoreButton(onTap: () {
                                 _limit += _pageSize;
                                 return _load(quiet: true);
@@ -253,7 +304,7 @@ class AmountWithOriginal extends StatelessWidget {
   Widget build(BuildContext context) {
     final original = originalAmount(record);
     return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.end, children: [
-      Text(money(numOf(record['amount']), SessionScope.of(context).currency), style: const TextStyle(fontWeight: FontWeight.w800)),
+      Text(money(numOf(record['amount']), SessionScope.of(context).currency), style: TextStyle(fontWeight: FontWeight.w800, color: numOf(record['amount']) < 0 ? Hgv.of(context).danger : null)),
       if (original.isNotEmpty) Text(original, style: TextStyle(fontSize: 11.5, color: Hgv.of(context).muted)),
     ]);
   }
@@ -326,48 +377,53 @@ Future<bool> showIncomeSheet(BuildContext context, Map<String, dynamic> e) async
           if (text('reference').isNotEmpty) InfoRow(t('income.reference'), text('reference')),
           if (text('notes').isNotEmpty) InfoRow(t('sale.notes'), text('notes')),
           const SizedBox(height: 14),
-          if (e['has_proof'] == true) ...[
+          // From Sales: changed there, never here.
+          if (e['automatic'] == true)
+            Text(t('income.car_open'), style: TextStyle(color: c.muted))
+          else ...[
+            if (e['has_proof'] == true) ...[
+              OutlinedButton.icon(
+                onPressed: () async {
+                  try {
+                    await showExpenseProof(sheet, '${e['id']}', kind: 'incomes');
+                  } catch (err) {
+                    if (sheet.mounted) say(sheet, errorText(t, err));
+                  }
+                },
+                icon: const Icon(Icons.attach_file),
+                label: Text(t('exp.view_proof')),
+              ),
+              const SizedBox(height: 10),
+            ],
+            FilledButton.icon(
+              onPressed: () async => done(await pushScoped<bool>(sheet, IncomeFormScreen(income: e)) == true),
+              icon: const Icon(Icons.edit_outlined),
+              label: Text(t('app.edit')),
+            ),
+            if (mayCorrect(s)) ...[
+              const SizedBox(height: 10),
+              OutlinedButton.icon(
+                onPressed: () async => done(await moveRecord(sheet, e, toIncome: false)),
+                icon: const Icon(Icons.swap_horiz),
+                label: Text(t('move.to_expenses')),
+              ),
+            ],
+            const SizedBox(height: 10),
             OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(foregroundColor: c.danger, side: BorderSide(color: c.danger)),
               onPressed: () async {
+                if (!await confirmBox(sheet, t('income.delete_q'), body: text('title'), yes: t('app.delete'))) return;
                 try {
-                  await showExpenseProof(sheet, '${e['id']}', kind: 'incomes');
+                  await s.api.delete('${Svc.expenses}/incomes/${e['id']}');
+                  done(true);
                 } catch (err) {
                   if (sheet.mounted) say(sheet, errorText(t, err));
                 }
               },
-              icon: const Icon(Icons.attach_file),
-              label: Text(t('exp.view_proof')),
-            ),
-            const SizedBox(height: 10),
-          ],
-          FilledButton.icon(
-            onPressed: () async => done(await pushScoped<bool>(sheet, IncomeFormScreen(income: e)) == true),
-            icon: const Icon(Icons.edit_outlined),
-            label: Text(t('app.edit')),
-          ),
-          if (mayCorrect(s)) ...[
-            const SizedBox(height: 10),
-            OutlinedButton.icon(
-              onPressed: () async => done(await moveRecord(sheet, e, toIncome: false)),
-              icon: const Icon(Icons.swap_horiz),
-              label: Text(t('move.to_expenses')),
+              icon: const Icon(Icons.delete_outline),
+              label: Text(t('app.delete')),
             ),
           ],
-          const SizedBox(height: 10),
-          OutlinedButton.icon(
-            style: OutlinedButton.styleFrom(foregroundColor: c.danger, side: BorderSide(color: c.danger)),
-            onPressed: () async {
-              if (!await confirmBox(sheet, t('income.delete_q'), body: text('title'), yes: t('app.delete'))) return;
-              try {
-                await s.api.delete('${Svc.expenses}/incomes/${e['id']}');
-                done(true);
-              } catch (err) {
-                if (sheet.mounted) say(sheet, errorText(t, err));
-              }
-            },
-            icon: const Icon(Icons.delete_outline),
-            label: Text(t('app.delete')),
-          ),
         ]),
       );
     },
