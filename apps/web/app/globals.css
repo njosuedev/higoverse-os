@@ -92,6 +92,15 @@
   --radius-press: 8px;
 }
 
+/* Example text in an empty field: a faded version of the field's own text
+   colour (light and dark), so an empty field never looks filled in. The greys
+   above are dark on purpose; this wins over the placeholder:text-… classes.
+   hgv-pick: a dropdown still on its empty "Choose…" option fades the same way. */
+input::placeholder,
+textarea::placeholder { color: color-mix(in srgb, currentColor 45%, transparent) !important; opacity: 1; }
+select.hgv-pick:has(option[value=""]:checked) { color: color-mix(in srgb, var(--color-text) 45%, transparent); }
+select.hgv-pick option { color: var(--color-text); }
+
 /* ── FORCE LIGHT MODE — ignore OS dark preference ───────── */
 html {
   /* Light by default; the dark theme (bottom of this file) switches it. */
@@ -304,7 +313,7 @@ html:not([data-pos="off"]) .hgv-frame-accountant { display: none; }
   font-weight: 500;
   color: var(--color-text);
 }
-.hgv-search-input::placeholder { color: var(--color-text-faint); font-weight: 400; }
+.hgv-search-input::placeholder { font-weight: 400; }
 .hgv-search-clear {
   display: flex;
   flex-shrink: 0;
@@ -942,8 +951,6 @@ html[data-theme="dark"] textarea { background-color: var(--surface-2); color: va
 html[data-theme="dark"] :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), select, textarea):focus { border-color: #555555; }
 /* …except a field inside a search or filter pill: the pill is the box. */
 html[data-theme="dark"] :is(body, .fixed.inset-0, [role="dialog"]) :is(.hgv-search, .hgv-filter) :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), select) { background-color: transparent !important; }
-html[data-theme="dark"] input::placeholder,
-html[data-theme="dark"] textarea::placeholder { color: var(--color-text-faint); }
 html[data-theme="dark"] option { background-color: var(--elevated); color: var(--color-text); }
 
 /* fixed brand colours written as raw hex in the pages */

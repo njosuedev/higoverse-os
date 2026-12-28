@@ -774,7 +774,7 @@ function ItemManagementPage() {
         </label>
         {f.type === "select" ? (
           <>
-            <select className={inputCls} value={value} onChange={(e) => set(e.target.value)}>
+            <select className={`${inputCls} hgv-pick`} value={value} onChange={(e) => set(e.target.value)}>
               {/* Car type and condition start on Jeep / Used, so no empty "-" choice
                   (kept only to show an older car saved without one). */}
               {(f.key === "color" || !value) && (
@@ -1451,7 +1451,7 @@ function ItemManagementPage() {
                   {isCar ? (
                     // Car companies pick the name from Settings → Car names (managed by the owner).
                     <>
-                      <select className={inputCls} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })}>
+                      <select className={`${inputCls} hgv-pick`} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })}>
                         <option value="">{t(carNames.length ? "cars.pick_name" : "cars.no_names")}</option>
                         {[...carNames, ...(form.name && !carNames.some((n) => n.toLowerCase() === form.name.toLowerCase()) ? [form.name] : [])].map((n) => (
                           <option key={n} value={n}>{n}</option>
