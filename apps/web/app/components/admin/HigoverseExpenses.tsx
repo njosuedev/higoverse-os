@@ -7,7 +7,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  Banknote, Building2, Car, Check, CreditCard, Download, Ellipsis, Landmark, Laptop, Megaphone, Pencil, Plus, Receipt,
+  Banknote, Building2, Car, Check, CreditCard, Download, Ellipsis, Landmark, Laptop, Megaphone, Pencil, Plus, Printer, Receipt,
   RefreshCw, Trash2, UserPlus, Users, Wifi, X, Zap,
 } from "lucide-react";
 import {
@@ -19,6 +19,7 @@ import AmountInput from "@/app/components/ui/AmountInput";
 import Spinner from "@/app/components/ui/Spinner";
 import { SkeletonRows, StatSkeleton } from "@/app/components/ui/Skeleton";
 import { usePageLoading } from "@/lib/page-load";
+import { exportHvPayrollPdf } from "@/lib/hv-payroll-pdf";
 import { FileLinks, FilePicker, useExpenseFiles } from "./ExpenseFiles";
 
 type T = (k: string) => string;
@@ -470,6 +471,17 @@ export default function HigoverseExpenses({ t }: { t: T }) {
     a.click(); URL.revokeObjectURL(url);
   }
 
+  // The month's payroll list to sign: everyone owed a salary that month, paid or not.
+  const payroll = summary?.period === period ? summary.staff.filter((s) => s.owed > 0) : [];
+  async function payrollPdf() {
+    setError(null);
+    try {
+      await exportHvPayrollPdf(period, payroll.map((s) => ({
+        name: s.name, amount: s.owed, position: employees.find((e) => e.id === s.employee_id)?.position ?? null,
+      })));
+    } catch (e) { setError(e instanceof Error ? e.message : t("common.error")); }
+  }
+
   const top = useMemo(() => Math.max(1, ...(summary?.history ?? []).map((h) => Math.max(h.total, h.income))), [summary]);
   const card = (label: string, value: string, sub: string, tone: string) => (
     <div className={`min-w-0 rounded-xl border border-slate-200 bg-white px-2.5 py-1.5 ${tone.includes("red") ? "hgv-warn" : ""}`}>
@@ -632,6 +644,7 @@ export default function HigoverseExpenses({ t }: { t: T }) {
               {t("hvx.pay_all").replace("{total}", money(summary.salaries_left))}
             </button>
           )}
+          <button onClick={() => void payrollPdf()} disabled={!payroll.length} className={btn}><Printer size={12} /> {t("payroll.print_sheet")}</button>
           <button onClick={() => setEmployee("new")} className={btn}><UserPlus size={12} /> {t("hvx.add_employee")}</button>
         </div>
         {rows === null && employees.length === 0 ? (
