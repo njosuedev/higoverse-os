@@ -19,7 +19,7 @@ import AmountInput from "@/app/components/ui/AmountInput";
 import Spinner from "@/app/components/ui/Spinner";
 import { SkeletonRows, StatSkeleton } from "@/app/components/ui/Skeleton";
 import { usePageLoading } from "@/lib/page-load";
-import { exportHvPayrollPdf } from "@/lib/hv-payroll-pdf";
+import { exportHvPayrollExcel, exportHvPayrollPdf } from "@/lib/hv-payroll-pdf";
 import { FileLinks, FilePicker, useExpenseFiles } from "./ExpenseFiles";
 
 type T = (k: string) => string;
@@ -473,12 +473,16 @@ export default function HigoverseExpenses({ t }: { t: T }) {
 
   // The month's payroll list to sign: everyone owed a salary that month, paid or not.
   const payroll = summary?.period === period ? summary.staff.filter((s) => s.owed > 0) : [];
-  async function payrollPdf() {
+  async function payrollFile(save: typeof exportHvPayrollPdf) {
     setError(null);
     try {
-      await exportHvPayrollPdf(period, payroll.map((s) => ({
-        name: s.name, amount: s.owed, position: employees.find((e) => e.id === s.employee_id)?.position ?? null,
-      })));
+      await save(period, payroll.map((s) => {
+        const e = employees.find((x) => x.id === s.employee_id);
+        // The day the salary was paid (the last one, if paid in parts); empty until it's fully paid.
+        const date = s.status === "paid" ? (rows ?? []).filter((x) => x.category === "salary" && x.employee_id === s.employee_id && x.period === period)
+          .map((x) => x.spent_on).sort().pop() ?? null : null;
+        return { date, name: s.name, position: e?.position ?? null, phone: e?.phone ?? null, amount: s.owed };
+      }));
     } catch (e) { setError(e instanceof Error ? e.message : t("common.error")); }
   }
 
@@ -644,7 +648,8 @@ export default function HigoverseExpenses({ t }: { t: T }) {
               {t("hvx.pay_all").replace("{total}", money(summary.salaries_left))}
             </button>
           )}
-          <button onClick={() => void payrollPdf()} disabled={!payroll.length} className={btn}><Printer size={12} /> {t("payroll.print_sheet")}</button>
+          <button onClick={() => void payrollFile(exportHvPayrollPdf)} disabled={!payroll.length} className={btn}><Printer size={12} /> {t("payroll.print_sheet")}</button>
+          <button onClick={() => void payrollFile(exportHvPayrollExcel)} disabled={!payroll.length} title={t("rra.excel")} aria-label={`${t("payroll.print_sheet")}: ${t("rra.excel")}`} className={btn}><Download size={12} /> {t("common.excel")}</button>
           <button onClick={() => setEmployee("new")} className={btn}><UserPlus size={12} /> {t("hvx.add_employee")}</button>
         </div>
         {rows === null && employees.length === 0 ? (
