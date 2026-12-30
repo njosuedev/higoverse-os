@@ -730,7 +730,7 @@ class _ProformaFormScreenState extends State<ProformaFormScreen> {
       _lines[i].vehicle = {
         for (final k in ['car_type', 'year', 'color', 'chassis_no', 'plate_no'])
           if ((a[k] ?? '').isNotEmpty) k: a[k]!,
-        if ((a['battery_range'] ?? '').isNotEmpty) 'energy': 'Full electric',
+        if ((a['battery_range'] ?? '').isNotEmpty) ...{'energy': 'Full electric', 'battery_range': a['battery_range']!},
         for (final k in ['mileage', 'condition'])
           if ((a[k] ?? '').isNotEmpty) k: a[k]!,
       };
@@ -1188,6 +1188,8 @@ Future<Uint8List> proformaPdf(Map<String, dynamic> p, Session s, T t) async {
           (t('pf.year'), v(l['year']), false), (t('pf.energy'), v(l['energy']), false),
           (t('pf.colour'), v(l['color']), false), (t('pf.condition'), v(l['condition']).isEmpty ? '' : t('pf.condition_${v(l['condition'])}'), false),
           (t('pf.mileage'), v(l['mileage']), false), (t('pf.qty'), groupDigits(_n(l['qty'])), false),
+          // With an empty pair, so the rows below keep their places.
+          if (v(l['battery_range']).isNotEmpty) ...[('${t('vehicle.range')} (km)', v(l['battery_range']), false), ('', '', false)],
           (t('pf.chassis'), v(l['chassis_no']), false), (t('pf.plate'), v(l['plate_no']), false),
           (t('sale.unit_price'), money(_n(l['unit_price']), cur), false), (t('pf.total_price'), money(_n(l['qty']) * _n(l['unit_price']), cur), true),
         ]),
@@ -1739,10 +1741,10 @@ class _ExternalProformaScreenState extends State<ExternalProformaScreen> {
             InfoRow(t('pf.qty'), groupDigits(n(l['qty']))),
             for (final (k, key) in const [
               ('car_type', 'pf.genre'), ('year', 'pf.year'), ('color', 'pf.colour'), ('mileage', 'pf.mileage'),
-              ('energy', 'pf.energy'), ('condition', 'pf.condition'), ('chassis_no', 'pf.chassis'), ('plate_no', 'pf.plate'),
+              ('energy', 'pf.energy'), ('battery_range', 'vehicle.range'), ('condition', 'pf.condition'), ('chassis_no', 'pf.chassis'), ('plate_no', 'pf.plate'),
             ])
               if (v(l[k]).isNotEmpty)
-                InfoRow(t(key), k == 'condition' && const {'new', 'used'}.contains(v(l[k])) ? t('pf.condition_${v(l[k])}') : v(l[k])),
+                InfoRow(t(key), k == 'condition' && const {'new', 'used'}.contains(v(l[k])) ? t('pf.condition_${v(l[k])}') : k == 'battery_range' ? '${v(l[k])} km' : v(l[k])),
           ],
         ]),
       ]),

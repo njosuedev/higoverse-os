@@ -68,6 +68,7 @@ class ProformaLine(BaseModel):
     color: str | None = None
     mileage: str | None = None
     energy: str | None = None
+    battery_range: str | None = None   # km
     chassis_no: str | None = None
     plate_no: str | None = None
     condition: str | None = None

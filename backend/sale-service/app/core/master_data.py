@@ -74,6 +74,7 @@ def vehicle_line(line: dict, token: str) -> dict:
         "mileage": str(a.get("mileage") or ""),
         "condition": a.get("condition") or "",
         "energy": a.get("energy") or ("Full electric" if a.get("battery_range") else ""),
+        "battery_range": str(a.get("battery_range") or ""),
     }
 
 

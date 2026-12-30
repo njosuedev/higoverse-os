@@ -525,7 +525,7 @@ def _check_code(code: str, user: dict, db: Session) -> tuple[str, dict]:
 
 
 # No prices: another business only learns what is offered, not for how much.
-_LINE_KEYS = ("product_name", "qty", "car_type", "year", "color", "mileage", "energy",
+_LINE_KEYS = ("product_name", "qty", "car_type", "year", "color", "mileage", "energy", "battery_range",
               "chassis_no", "plate_no", "condition")
 
 

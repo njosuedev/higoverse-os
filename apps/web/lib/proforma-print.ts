@@ -164,6 +164,7 @@ export function proformaPrintHtml(
       ${row(t("vehicle.year"), esc(l.year || ""), t("proforma.energy"), esc(l.energy || ""))}
       ${row(t("proforma.colour"), esc(l.color || ""), t("proforma.condition"), esc(l.condition ? t(`proforma.condition_${l.condition}`) : ""))}
       ${row(t("proforma.mileage"), esc(l.mileage || ""), t("proforma.quantity"), esc(l.qty))}
+      ${l.battery_range ? row(t("vehicle.battery_range"), esc(l.battery_range)) : ""}
       ${row(t("vehicle.chassis_no"), esc(l.chassis_no || ""), t("vehicle.plate_no"), esc(l.plate_no || ""))}
       ${row(t("proforma.col_price"), `${money(l.unit_price)} ${cur}`, t("proforma.total_price"), `<b>${money(l.unit_price * l.qty)} ${cur}</b>`)}
     </table>`;

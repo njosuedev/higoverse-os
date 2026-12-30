@@ -306,7 +306,7 @@ export default function ProformaPanel({ onSold, startNew = false }: {
         car_type: a.car_type ? carTypeLabel(t, a.car_type) : "",
         year: a.year ?? "", color: a.color ?? "",
         chassis_no: a.chassis_no ?? "", plate_no: a.plate_no ?? "",
-        energy: a.battery_range ? "Full electric" : "",
+        energy: a.battery_range ? "Full electric" : "", battery_range: a.battery_range ?? "",
         mileage: (a as Record<string, string>).mileage ?? "", condition: (a as Record<string, string>).condition ?? "",
       } : {}),
     });
@@ -475,8 +475,20 @@ export default function ProformaPanel({ onSold, startNew = false }: {
   // (The picker only shows in the editor, after load, so no server/client mismatch.)
   const [template, setTemplate] = useState<ProformaTemplate>(savedProformaTemplate);
   function pickTemplate(v: ProformaTemplate) { setTemplate(v); saveProformaTemplate(v); }
-  function printProforma(p: Proforma) {
-    const html = proformaPrintHtml(p, { ...shop, address: formatPublicAddress(shop.address) }, t, isCar, { autoPrint: true, qr: printPrefs.showQr, template });
+  /** Proformas saved before the battery range was kept: taken from the car. */
+  async function withBatteryRange(p: Proforma): Promise<Proforma> {
+    if (!isCar) return p;
+    const lines = await Promise.all(p.lines.map(async (l) => {
+      if (l.battery_range || !l.product_id) return l;
+      try {
+        const a = parseAttributes((await itemRequest(`/products/${l.product_id}`))?.data?.attributes);
+        return a.battery_range ? { ...l, battery_range: a.battery_range } : l;
+      } catch { return l; }   // printed without it
+    }));
+    return { ...p, lines };
+  }
+  async function printProforma(p: Proforma) {
+    const html = proformaPrintHtml(await withBatteryRange(p), { ...shop, address: formatPublicAddress(shop.address) }, t, isCar, { autoPrint: true, qr: printPrefs.showQr, template });
     // Only the browser's print preview shows; no extra window.
     printHtml(html);
   }
@@ -782,6 +794,7 @@ export default function ProformaPanel({ onSold, startNew = false }: {
                         <Info label={t("vehicle.year")} value={l.year} />
                         <Info label={t("proforma.colour")} value={l.color} />
                         <Info label={t("proforma.energy")} value={l.energy} />
+                        {l.battery_range && <Info label={t("vehicle.battery_range")} value={l.battery_range} />}
                         <Info label={t("proforma.mileage")} value={l.mileage} />
                         <Info label={t("proforma.condition")} value={l.condition ? t(`proforma.condition_${l.condition}`) : ""} />
                         <div className="col-span-2"><Info label={t("vehicle.chassis_no")} value={l.chassis_no} /></div>

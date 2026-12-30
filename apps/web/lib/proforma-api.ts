@@ -31,6 +31,8 @@ export interface ProformaLine {
   color?: string | null;
   mileage?: string | null;
   energy?: string | null;
+  /** In km; not on proformas saved before it was kept. */
+  battery_range?: string | null;
   chassis_no?: string | null;
   plate_no?: string | null;
   condition?: string | null;
